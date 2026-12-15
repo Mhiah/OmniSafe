@@ -1,0 +1,18 @@
+[package]
+name = "omnisafe"
+description = "One Stellar contract that holds many customers' funds, each balance spendable only with that customer's own ML-DSA-87 post-quantum key."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+ml-dsa = { version = "0.1.2", default-features = false, features = ["alloc"] }
