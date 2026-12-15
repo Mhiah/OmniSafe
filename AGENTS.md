@@ -13,7 +13,11 @@ docs/MESSAGES.md for the exact signed bytes.
 | --- | --- |
 | `contracts/safe` | The ML-DSA-87 contract account (`__check_auth`, rotation, recovery) |
 | `contracts/mover` | Creates the safe and moves the funds in one call |
+| `scripts/lib/omnisafe.mjs` | JavaScript client: keys, messages, list, move, spend, close |
+| `scripts/demo.mjs` | One-command testnet demo |
+| `scripts/test/` | Offline JavaScript tests and the shared message vectors |
 | `docs/MESSAGES.md` | Exact bytes each key signs |
+| `CLAUDE.md` | Extra rules for Claude Code sessions |
 
 ## Requirements
 
@@ -27,6 +31,17 @@ rustup target add wasm32v1-none
 stellar contract build   # must come first: the mover's tests deploy the built safe
 cargo test
 ```
+
+JavaScript client tests (offline, no network):
+
+```bash
+npm install
+npm test
+```
+
+They check the same message vectors as the Rust tests
+(`scripts/test/vectors.json`), so the contract and the client build identical
+signed bytes.
 
 To print measured CPU and memory costs:
 

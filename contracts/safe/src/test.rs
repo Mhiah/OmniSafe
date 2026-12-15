@@ -6,7 +6,9 @@ extern crate std;
 
 use crate::{setup_msg, Error, Safe, SafeClient, SafeSignature, CONTEXT, KEY_LEN, SIG_LEN};
 use ml_dsa::{ExpandedSigningKey, MlDsa87};
-use soroban_sdk::{auth::Context, testutils::Ledger, Address, Bytes, BytesN, Env, IntoVal, Vec};
+use soroban_sdk::{
+    auth::Context, testutils::Ledger, Address, Bytes, BytesN, Env, IntoVal, String, Vec,
+};
 use std::{println, vec::Vec as StdVec};
 
 const DELAY: u64 = 60;
@@ -366,4 +368,57 @@ fn authorization_cost_fits_network_limits() {
         budget.memory_bytes_cost()
     );
     assert!(cpu < 400_000_000);
+}
+
+// ------------------------------------------------- shared message vectors
+
+/// The JavaScript client's tests check the same vectors
+/// (scripts/test/vectors.json), so the contract and the client provably build
+/// the same bytes for each signed message.
+#[test]
+fn message_bytes_match_the_shared_vectors() {
+    const NETWORK_ID: &str = "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472";
+    const SETUP: &str = "0000001000000001000000060000000f0000000b6f6d6e69736166655f7631000000000d00000020cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000000f0000000573657475700000000000000d0000002001010101010101010101010101010101010101010101010101010101010101010000000d00000020020202020202020202020202020202020202020202020202020202020202020200000005000000000000003c";
+    const ROTATE: &str = "0000001000000001000000060000000f0000000b6f6d6e69736166655f7631000000000d00000020cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472000000120000000103a04295c631bef1ba615aee8646ba4468229af60544c3968cfb89d1283a0f2e0000000f00000006726f7461746500000000000500000000000000000000000d000000200202020202020202020202020202020202020202020202020202020202020202";
+    let hex = |b: &Bytes| -> std::string::String {
+        b.iter().map(|x| std::format!("{:02x}", x)).collect()
+    };
+    let unhex = |h: &str| -> [u8; 32] {
+        let mut out = [0u8; 32];
+        for i in 0..32 {
+            out[i] = u8::from_str_radix(&h[2 * i..2 * i + 2], 16).unwrap();
+        }
+        out
+    };
+
+    let env = env();
+    env.ledger().set_network_id(unhex(NETWORK_ID));
+    let (one, two) = (
+        BytesN::from_array(&env, &[1; 32]),
+        BytesN::from_array(&env, &[2; 32]),
+    );
+    assert_eq!(hex(&setup_msg(&env, &one, &two, 60)), SETUP);
+
+    // A safe at the vector's fixed address, at nonce 0.
+    let (main, backup) = (Key::new(1), Key::new(2));
+    let msg = setup_msg(&env, &main.fp(&env), &backup.fp(&env), DELAY);
+    let at = Address::from_string(&String::from_str(
+        &env,
+        "CAB2AQUVYYY354N2MFNO5BSGXJCGQIU26YCUJQ4WRT5YTUJIHIHS4D5M",
+    ));
+    env.register_at(
+        &at,
+        Safe,
+        (
+            main.public(&env),
+            main.sign(&env, &msg),
+            backup.public(&env),
+            backup.sign(&env, &msg),
+            DELAY,
+        ),
+    );
+    assert_eq!(
+        hex(&SafeClient::new(&env, &at).rotate_message(&two)),
+        ROTATE
+    );
 }

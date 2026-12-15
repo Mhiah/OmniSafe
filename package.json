@@ -6,7 +6,8 @@
   "description": "Move everything in an existing Stellar account into an ML-DSA-87 post-quantum safe.",
   "scripts": {
     "demo": "node scripts/demo.mjs",
-    "test:js": "node --test scripts/test/"
+    "test": "node --test scripts/test/*.test.mjs",
+    "test:js": "node --test scripts/test/*.test.mjs"
   },
   "engines": { "node": ">=22.12" },
   "dependencies": {
