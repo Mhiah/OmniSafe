@@ -1,0 +1,16 @@
+{
+  "name": "omnisafe",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Move everything in an existing Stellar account into an ML-DSA-87 post-quantum safe.",
+  "scripts": {
+    "demo": "node scripts/demo.mjs",
+    "test:js": "node --test scripts/test/"
+  },
+  "engines": { "node": ">=22.12" },
+  "dependencies": {
+    "@noble/post-quantum": "0.8.0",
+    "@stellar/stellar-sdk": "17.5.0"
+  }
+}

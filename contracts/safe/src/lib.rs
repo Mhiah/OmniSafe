@@ -323,9 +323,11 @@ impl Safe {
         key_msg(&env, "start_recovery", state(&env).nonce, &new_key)
     }
 
-    /// Lets the safe's storage live longer. Anyone can pay for it.
+    /// Lets the safe's record and the shared safe code live longer. Anyone can
+    /// pay for it.
     pub fn extend(env: Env) {
-        bump(&env);
+        env.deployer()
+            .extend_ttl(env.current_contract_address(), BUMP_THRESHOLD, BUMP_TO);
     }
 }
 
@@ -415,6 +417,14 @@ fn next_nonce(env: &Env, nonce: u64) {
     bump(env);
 }
 
+/// Extends this safe's own record only. The safe code is shared by every safe
+/// and Stellar charges rent on code by its in-memory size, so extending it on
+/// every call would make each safe pay for all of them. The code is extended
+/// separately (see `extend`).
 fn bump(env: &Env) {
-    env.storage().instance().extend_ttl(BUMP_THRESHOLD, BUMP_TO);
+    env.deployer().extend_ttl_for_contract_instance(
+        env.current_contract_address(),
+        BUMP_THRESHOLD,
+        BUMP_TO,
+    );
 }

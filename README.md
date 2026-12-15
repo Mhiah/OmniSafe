@@ -5,10 +5,26 @@
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail)
 on Protocol 30 ("Bell"). Testnet only. Not audited.
 
-> **Status:** both contracts and their 22 tests are done, and the facts the
-> design rests on were proven on testnet (below). Deployment, the
-> one-command demo and the web app are in progress. This README only claims
-> what runs today; each part is added here as it lands.
+> **Status:** both contracts are deployed on testnet and the full move runs
+> end to end with one command (`npm run demo`), with every step checked
+> automatically. The web app is in progress. This README only claims what runs
+> today; each part is added here as it lands.
+
+## The result, on testnet
+
+One run of `npm run demo` on 2026-12-15. Every row is a real testnet transaction.
+
+| Step | What happened | Transaction |
+| --- | --- | --- |
+| Move | An account holding 9,999.99998 XLM, 250 TUSD and 90 TEUR signed **once**. The mover created the safe and moved all of the TUSD and TEUR and 9,997.52 XLM into it. Fee 0.41 XLM. | [035547…](https://stellar.expert/explorer/testnet/tx/03554766bc5e94effd52dc96e2e503af2cc2b7de80e1ba3f83f38bdd0aea043c) |
+| Spend with the main key | The safe sent 10 XLM, authorized by an ML-DSA-87 signature. Fee 0.0027 XLM. | [7083d9…](https://stellar.expert/explorer/testnet/tx/7083d964918799f35200509e26522e3b70d681758fb75d11cef175cdee11bab7) |
+| Spend with any other key | Refused on-chain by the safe's own `WrongKey` error (#1). Nothing moved. | [b80ffd…](https://stellar.expert/explorer/testnet/tx/b80ffd3cf42db109ede7a09278691848a0207166d7a035edb8514560dc1648d6) |
+| Close the old account | Its 2 empty trustlines were removed and the account was deleted. Its last 2.07 XLM went to a `G...` address. | [59e9a1…](https://stellar.expert/explorer/testnet/tx/59e9a1d7ee8bdd44f02e253f035f6af11ca1a41f3c954dee229d54c02f23b517) |
+
+**Nothing left behind:** the old account no longer exists. Every XLM is
+accounted for: 9,997.5236279 moved + 0.4056845 move fee + 2.0706376 sent at
+close + 0.0000300 close fee = 9,999.9999800, exactly what the account held. The
+demo checks all of this itself and saves it to `docs/evidence/demo-latest.json`.
 
 ## The problem
 
@@ -86,13 +102,29 @@ Run with throwaway accounts on 2026-12-15, before the contracts were written:
 
 ## Measured cost
 
-From the contract tests (Soroban test environment; testnet numbers will be
-added after deployment):
+On testnet (from the run above):
+
+| Transaction | Fee | Size |
+| --- | --- | --- |
+| Full move: create the safe, check both ML-DSA-87 key proofs, move 2 tokens and XLM | 0.41 XLM | 30,992 bytes |
+| Spend from the safe with one ML-DSA-87 signature | 0.0027 XLM | 8,208 bytes |
+
+The per-transaction size limit is 132.1 KB. Most of the move's size is the two
+2,592-byte keys and two 4,627-byte proofs, which appear once in the call and
+once in its authorization.
+
+CPU, from the contract tests:
 
 | Call | CPU instructions | Share of the 400M per-transaction limit |
 | --- | --- | --- |
 | One ML-DSA-87 authorization by the safe | 4,337,222 | 1.1% |
 | Full move: create the safe, check both key proofs, move 3 tokens | 10,499,353 | 2.6% |
+
+**A cost we found and fixed:** the first testnet move cost 44.6 XLM. Almost
+all of it was storage rent: each new safe was extending the lifetime of the
+shared safe code, and Stellar charges rent on code by its size in memory. Each
+safe now extends only its own small record, and the shared code is extended
+once at deployment. The move dropped to 0.41 XLM.
 
 ## What the tests prove
 
@@ -130,7 +162,34 @@ stellar contract build   # the mover's tests deploy the built safe
 cargo test
 ```
 
-The testnet demo command will be added here.
+### Run the whole move on testnet
+
+Needs Node.js 22.12 or later. Uses throwaway testnet accounts only; nothing
+touches your own wallet.
+
+```bash
+npm install
+npm run demo
+```
+
+It makes an account holding XLM and two tokens, lists everything in it, makes
+the ML-DSA-87 keys, moves everything into a safe with one signature, spends
+from the safe with the main key and with a wrong key, closes the old account,
+then checks that nothing was left behind. It prints a link for every
+transaction and saves them to `docs/evidence/demo-latest.json`. It exits with
+an error if any check fails.
+
+It uses the contracts already deployed on testnet (`deployments/testnet.json`).
+If your build of the safe differs, or testnet has been reset, it deploys your
+build first.
+
+### Deployed on testnet
+
+| Item | Value |
+| --- | --- |
+| Mover contract | [`CCPQWLMVDGGDO44E2N4SCQUJNB3ASZGP22SX4US2O2XJM4SZXZIPPAJ6`](https://stellar.expert/explorer/testnet/contract/CCPQWLMVDGGDO44E2N4SCQUJNB3ASZGP22SX4US2O2XJM4SZXZIPPAJ6) |
+| Safe Wasm hash | `61a24c17796b49908a06b19566523b66951e9fd0da9674404ed8b00a03314b97` |
+| Safe made in the run above | [`CAB2AQUVYYY354N2MFNO5BSGXJCGQIU26YCUJQ4WRT5YTUJIHIHS4D5M`](https://stellar.expert/explorer/testnet/contract/CAB2AQUVYYY354N2MFNO5BSGXJCGQIU26YCUJQ4WRT5YTUJIHIHS4D5M) |
 
 ## Project layout
 
@@ -138,6 +197,11 @@ The testnet demo command will be added here.
 | --- | --- |
 | `contracts/safe` | The ML-DSA-87 contract account |
 | `contracts/mover` | Creates the safe and moves the funds in one call |
+| `scripts/demo.mjs` | The one-command testnet demo |
+| `scripts/lib/omnisafe.mjs` | Client library: ML-DSA-87 keys, signed messages, list, move, spend, close |
+| `scripts/prove-facts.mjs` | The step 1 testnet checks the design rests on |
+| `deployments/testnet.json` | Deployed contract IDs and their transactions |
+| `docs/evidence/` | Saved results of every testnet run |
 | `docs/MESSAGES.md` | Exact bytes each key signs |
 | `AGENTS.md` | Short guide for agents and judges |
 
@@ -160,4 +224,6 @@ The testnet demo command will be added here.
 
 - [Soroban Rust SDK 30.0.0](https://crates.io/crates/soroban-sdk)
 - [CAP-87: ML-DSA Signature Verification](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0087.md)
-- [`ml-dsa`](https://crates.io/crates/ml-dsa) (tests only, to make real keys and signatures)
+- [`ml-dsa`](https://crates.io/crates/ml-dsa) (Rust tests only, to make real keys and signatures)
+- [`@noble/post-quantum`](https://www.npmjs.com/package/@noble/post-quantum) 0.8.0 (ML-DSA-87 keys and signatures in JavaScript)
+- [`@stellar/stellar-sdk`](https://www.npmjs.com/package/@stellar/stellar-sdk) 17.5.0

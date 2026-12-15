@@ -34,10 +34,26 @@ To print measured CPU and memory costs:
 cargo test cost -- --nocapture
 ```
 
+## Run the demo on testnet
+
+Needs Node.js 22.12 or later. Throwaway accounts only.
+
+```bash
+npm install
+npm run demo
+```
+
+Exit code 0 means every check passed. Results and transaction hashes go to
+`docs/evidence/demo-latest.json`. Deployed contract IDs are in
+`deployments/testnet.json`; the demo redeploys if your safe build differs or
+testnet was reset (that needs a built `target/`, so run `stellar contract build` first).
+
+No environment variables or secrets are needed.
+
 ## Status
 
-Contracts and tests are done. Testnet deployment, the one-command demo and
-the web app are not built yet; this file will list how to run each one as it lands.
+Contracts, tests, testnet deployment and the one-command demo are done. The
+web app is not built yet.
 
 ## Rules for changes
 

@@ -1,0 +1,102 @@
+{
+  "network": "testnet",
+  "started": "2026-12-15T16:48:35.102Z",
+  "steps": [
+    {
+      "step": "move",
+      "hash": "03554766bc5e94effd52dc96e2e503af2cc2b7de80e1ba3f83f38bdd0aea043c",
+      "fee": "4056845",
+      "envelopeBytes": 30992,
+      "xlmMoved": "99975236279",
+      "safe": "CAB2AQUVYYY354N2MFNO5BSGXJCGQIU26YCUJQ4WRT5YTUJIHIHS4D5M"
+    },
+    {
+      "step": "spend_main_key",
+      "hash": "7083d964918799f35200509e26522e3b70d681758fb75d11cef175cdee11bab7",
+      "status": "SUCCESS",
+      "fee": "26812",
+      "envelopeBytes": 8208
+    },
+    {
+      "step": "spend_wrong_key",
+      "hash": "b80ffd3cf42db109ede7a09278691848a0207166d7a035edb8514560dc1648d6",
+      "status": "FAILED",
+      "safeError": 1
+    },
+    {
+      "step": "close",
+      "hash": "59e9a1d7ee8bdd44f02e253f035f6af11ca1a41f3c954dee229d54c02f23b517",
+      "fee": "300",
+      "lastXlm": "20706376",
+      "sentTo": "GB2T5Y4N7PIH3K36MRPRX6AFVQ7BEABLOAR4ULUHQTZC5BITRENQY6VP"
+    }
+  ],
+  "checks": [
+    {
+      "check": "nothing that blocks a full move (offers, pools, unclaimed balances, extra signers...)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "TEUR: all of it is in the safe, none in the old account",
+      "pass": true,
+      "detail": "90.0000000 in safe, 0.0000000 left"
+    },
+    {
+      "check": "TUSD: all of it is in the safe, none in the old account",
+      "pass": true,
+      "detail": "250.0000000 in safe, 0.0000000 left"
+    },
+    {
+      "check": "XLM above the reserve is in the safe",
+      "pass": true,
+      "detail": "9997.5236279 XLM"
+    },
+    {
+      "check": "the main key can spend",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "any other key is refused on-chain",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "refused for the right reason: the safe's WrongKey error (#1)",
+      "pass": true,
+      "detail": "contract error #1"
+    },
+    {
+      "check": "the refused attempt moved nothing",
+      "pass": true,
+      "detail": "9987.5236279 XLM in safe"
+    },
+    {
+      "check": "the old account no longer exists, so it holds nothing",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "every XLM is accounted for: moved + fees + last XLM at close",
+      "pass": true,
+      "detail": "9997.5236279 + 0.4056845 + 2.0706376 + 0.0000300 = 9999.9999800 of 9999.9999800"
+    }
+  ],
+  "mover": "CCPQWLMVDGGDO44E2N4SCQUJNB3ASZGP22SX4US2O2XJM4SZXZIPPAJ6",
+  "before": {
+    "xlm": "99999999800",
+    "tokens": [
+      {
+        "code": "TEUR",
+        "balance": "900000000"
+      },
+      {
+        "code": "TUSD",
+        "balance": "2500000000"
+      }
+    ]
+  },
+  "finished": "2026-12-15T16:49:19.502Z",
+  "result": "all checks passed"
+}
