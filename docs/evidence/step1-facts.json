@@ -1,0 +1,64 @@
+{
+  "when": "2026-12-15T16:26:39.802Z",
+  "network": "testnet",
+  "log": [
+    {
+      "step": "funded",
+      "old": "GCERCRDKDMRMTWPHCFSXWE5N4KJR5NGWASDBJBAWQJT7EEHO7NWQQGTN",
+      "issuer": "GDN6P2W3TQ5KTBUQVVN5IFU66XJH4IN7MLQ5LI6HALWJPIIELITZAQAP",
+      "sink": "GAY7ROQT4ADCYFJNF4NVEROBS7AN2JHL2FNDPVROZNPVXVP4XPZNVVPT"
+    },
+    {
+      "step": "trustline",
+      "hash": "0f04a67b425d69f9f32b796e05743133e852a726d1e9e274423ebb2e5db42871"
+    },
+    {
+      "step": "issue",
+      "hash": "cd73c89b4ea3aaca95adcff3a63cfa276004d34979eaa672a68ca594b249ac12"
+    },
+    {
+      "step": "tusd_token_contract",
+      "hash": "483cea060f72713e039a49fd9849bdf56682b4afe2987087c01428ba186b994a",
+      "contract": "CAP5KYGRMWH4EGEK2VRXF2GSL7CHVUHEVZAATHAXL42NXJ42UUYLYLPU"
+    },
+    {
+      "step": "A_merge_into_C",
+      "result": "refused by the transaction format",
+      "error": "destination is invalid"
+    },
+    {
+      "step": "C_token_to_C",
+      "hash": "895b3eb424117ca233f8572fd323d9f9a91d606936928df02607bf7b4263da05"
+    },
+    {
+      "step": "C_balances",
+      "old_tusd": "0",
+      "c_tusd": "1000000000"
+    },
+    {
+      "step": "B_before",
+      "xlm_stroops": "99999650156",
+      "subentries": 1
+    },
+    {
+      "step": "B_move_all_xlm",
+      "result": "refused",
+      "error": "sim failed: HostError: Error(Contract, #10)"
+    },
+    {
+      "step": "B_move_xlm_above_reserve",
+      "hash": "b3d60107abc41faf76c005515f1019d5e0a9a62cea0733cb796c83da5e49e04a",
+      "moved_stroops": "99982650156"
+    },
+    {
+      "step": "B_left_in_old",
+      "xlm": "1.6651384",
+      "subentries": 1
+    },
+    {
+      "step": "D_close_old_into_G",
+      "hash": "b4f099ecc19341fbaa18e5dac4aa5712edddb428c9775ba54cde7c799dd3c70d",
+      "old_account_deleted": true
+    }
+  ]
+}

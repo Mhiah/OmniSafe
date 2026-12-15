@@ -1,0 +1,19 @@
+[package]
+name = "omnisafe-mover"
+description = "Creates an owner's ML-DSA-87 safe and moves the owner's tokens into it in one call."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+ml-dsa = { version = "0.1.2", default-features = false, features = ["alloc"] }
+omnisafe-safe = { path = "../safe" }

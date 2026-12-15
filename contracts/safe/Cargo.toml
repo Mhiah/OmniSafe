@@ -1,6 +1,6 @@
 [package]
-name = "omnisafe"
-description = "One Stellar contract that holds many customers' funds, each balance spendable only with that customer's own ML-DSA-87 post-quantum key."
+name = "omnisafe-safe"
+description = "A Stellar contract account that can only be spent from with an ML-DSA-87 post-quantum signature."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

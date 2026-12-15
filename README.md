@@ -1,130 +1,133 @@
 # OmniSafe
 
-**One Stellar contract that holds many customers' funds, where each customer's
-balance can only be moved with that customer's own post-quantum key.**
+**Move everything in an existing Stellar account into a quantum-safe account, in one signature.**
 
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail)
 on Protocol 30 ("Bell"). Testnet only. Not audited.
 
-> **Status:** the contract and its 22 tests are done. Testnet deployment, the
-> deposit watcher, the browser signing library, the web app and the
-> one-command demo are in progress. This README only claims what runs today;
-> each part is added here as it lands.
+> **Status:** both contracts and their 22 tests are done, and the facts the
+> design rests on were proven on testnet (below). Deployment, the
+> one-command demo and the web app are in progress. This README only claims
+> what runs today; each part is added here as it lands.
 
 ## The problem
 
-Exchanges, payment ramps and payroll apps on Stellar hold money for many
-customers at once. Two things in Protocol 30 change how they can do it.
+A normal Stellar account address (`G...`) *is* its Ed25519 public key, so the
+key guarding the money is public from the day the account is made. That's safe
+today. A large enough quantum computer could turn a public key into the private
+key and sign for the account.
 
-1. **Many customers, one contract.** Before Bell, a smart account could not
-   tell incoming payments apart, so holding customer funds in a smart contract
-   meant one contract per customer. Bell's muxed contract addresses (CAP-84)
-   let one contract carry a 64-bit id in a `W...` address, so every customer
-   can have their own deposit address on the same contract.
-2. **Keys that a quantum computer can't break.** Stellar accounts sign with
-   Ed25519, and every account's public key is already on the ledger. A large
-   enough quantum computer could turn those public keys into private keys.
-   Bell lets contracts verify ML-DSA signatures (CAP-87), the post-quantum
-   standard NIST finalized in 2024.
+Stellar's Quantum Preparedness Plan adds quantum-safe (ML-DSA) signers to `G...`
+accounts in Q1 2027. Until then, the only way to put money that already exists
+behind a quantum-safe key is to move it into a contract account that checks
+ML-DSA signatures, which Protocol 30 (CAP-87) made possible. Doing that by hand
+means making an ML-DSA key (no normal wallet makes one), deploying a contract
+account, moving every asset one by one while keeping XLM back for fees, and
+closing the old account. Miss a step and money stays behind on the exposed key.
 
-The ML-DSA projects listed in Stellar's docs today protect **one account per
-user**. OmniSafe combines both features so a business can run **one vault for
-all its customers**, while each customer still holds the only key that can
-spend their own balance.
+## What OmniSafe does
 
-## How it works
+1. **Lists everything** the old account holds.
+2. **Makes two ML-DSA-87 keys** in the browser: a main key for everyday use and
+   a backup key kept offline.
+3. **Moves everything in one signed transaction.** The old wallet signs once.
+   The mover contract creates the owner's safe and moves the full balance of
+   every token, plus all XLM above the minimum the account must keep, and
+   checks on-chain that every listed token balance in the old account is now zero.
+4. **Closes the old account** in a second, optional transaction. Its last XLM
+   (the minimum balance Stellar requires an open account to keep) goes to a
+   `G...` address the owner picks, because Stellar doesn't let an account be
+   closed into a contract.
+5. **Checks that nothing was left behind**, and shows the result.
 
-- **Each customer registers two ML-DSA-87 keys:** a main key for everyday use
-  and a backup key kept offline. Both sign the registration, which proves the
-  customer holds them. The contract gives the customer the next id.
-- **Each customer gets a `W...` deposit address**: this contract plus their id.
-- **Deposits arrive two ways:**
-  - *Through the token contract to the `W...` address.* The Stellar Asset
-    Contract records the customer id in its transfer event but does not call
-    OmniSafe, so the operator's deposit watcher reads the event and calls
-    `credit`. The contract refuses any credit that would make the credited
-    total exceed what it actually holds, and each payment can be credited only
-    once.
-  - *Directly through OmniSafe's `deposit` function.* The payer names the
-    customer's `W...` address, and the contract moves the funds and credits the
-    customer in the same transaction, with no trust in the operator.
-- **Only the customer's main key can withdraw.** The withdrawal names the
-  destination (which may itself be a muxed `M...` or `W...` address), amount,
-  a one-time nonce and an expiry. Anyone can submit it and pay the fee, so the
-  customer doesn't need a Stellar wallet.
-- **Keys can be replaced.** The main key can rotate to a new key. A customer
-  who loses the main key can use the backup key to start a recovery, which
-  only takes effect after a waiting period. During the wait the main key can
-  cancel it, which protects against a stolen backup key.
+From then on the money can only be moved with the owner's ML-DSA-87 signature.
 
-### What the operator can and can't do
+## The contracts
 
-The operator (the business running the vault) can **credit** payments that
-arrived at `W...` addresses and hand its role to a new address. That's all.
-There is no function that lets the operator withdraw, rotate or recover a
-customer's balance, and a test proves the operator's own keys are refused for
-each.
+### Safe (`contracts/safe`)
 
-## Design choices
+A Stellar contract account. Every authorization it gives, for a token
+transfer or any other call, runs `__check_auth`, which accepts only an
+ML-DSA-87 signature by the owner's main key.
 
-| Choice | Why |
-| --- | --- |
-| ML-DSA-87 | The largest security margin of the three ML-DSA parameter sets (NIST category 5). It costs more per signature, so the costs are measured below. |
-| Context string `omnisafe/v1` | Stellar's docs ask each project to document its context; signatures from other projects can't be replayed here. |
-| Keys stored as SHA-256 fingerprints | Two full ML-DSA-87 keys are 5,184 bytes per customer. Storing 32-byte fingerprints keeps storage rent low; the full key is sent with each signed action and must match. |
-| Ids assigned by the contract | Nobody can claim a customer id before its owner. |
-| Nonce and expiry on every signed action | A signature works once, on one network, for one vault, before a set time. |
-| Recovery delay set when the vault is created | The demo uses 60 seconds so judges can watch it; a real business would set days. |
+- **Keys proven at creation.** Both keys sign a setup message before the safe
+  exists, so a mistyped key can't lock the money away.
+- **Rotation.** The main key can replace itself, or replace the backup key.
+  The new key must sign too.
+- **Recovery.** If the main key is lost, the backup key and a new key start a
+  recovery that only takes effect after a waiting period. The main key can
+  cancel it during the wait, which protects against a stolen backup key.
+- **Keys stored as fingerprints.** Two ML-DSA-87 public keys are 5,184 bytes.
+  The safe stores 32-byte SHA-256 fingerprints to keep storage rent low; the
+  full key travels with each signature and must match.
+
+### Mover (`contracts/mover`)
+
+Creates the owner's safe and moves their funds into it in one call. Stellar
+allows one contract call per transaction, so doing it step by step would mean a
+separate signed transaction for the deploy and for each token.
+
+- One safe per owner. Its address is known before the move, so the app can
+  show it first.
+- Each listed token is moved in full, then checked to be zero in the old account.
+- XLM is moved by amount, because the old account must keep its minimum balance.
+
+## Proven on testnet (step 1)
+
+Run with throwaway accounts on 2026-12-15, before the contracts were written:
+
+| Question | Answer | Transaction |
+| --- | --- | --- |
+| Can an account be closed straight into a contract address? | No. The transaction format refuses a contract as the destination. | Refused before sending |
+| Can a token move from a `G...` account to a contract address? | Yes, in full, with no trustline needed on the contract side. | [895b3e…](https://stellar.expert/explorer/testnet/tx/895b3eb424117ca233f8572fd323d9f9a91d606936928df02607bf7b4263da05) |
+| Can all the XLM move? | No. The network keeps the minimum balance. | Refused in simulation |
+| Can all XLM above the minimum move? | Yes. | [b3d601…](https://stellar.expert/explorer/testnet/tx/b3d60107abc41faf76c005515f1019d5e0a9a62cea0733cb796c83da5e49e04a) |
+| Can the old account then be closed into a `G...` account? | Yes, after removing the empty trustline. The account is deleted. | [b4f099…](https://stellar.expert/explorer/testnet/tx/b4f099ecc19341fbaa18e5dac4aa5712edddb428c9775ba54cde7c799dd3c70d) |
 
 ## Measured cost
 
-From `cargo test costs_fit_network_limits -- --nocapture` (Soroban test
-environment; testnet numbers will be added after deployment):
+From the contract tests (Soroban test environment; testnet numbers will be
+added after deployment):
 
-| Call | ML-DSA-87 checks | CPU instructions | Share of the 400M per-transaction limit |
-| --- | --- | --- | --- |
-| `register` | 2 | 8,804,262 | 2.2% |
-| `withdraw` | 1 | 4,675,600 | 1.2% |
-| `rotate` | 2 | 8,739,282 | 2.2% |
+| Call | CPU instructions | Share of the 400M per-transaction limit |
+| --- | --- | --- |
+| One ML-DSA-87 authorization by the safe | 4,337,222 | 1.1% |
+| Full move: create the safe, check both key proofs, move 3 tokens | 10,499,353 | 2.6% |
 
 ## What the tests prove
 
-`cargo test` runs 22 tests with real ML-DSA-87 keys and signatures:
+`cargo test` runs 22 tests with real ML-DSA-87 keys and signatures.
 
-- A customer withdraws with their own key.
-- Another customer's key is refused, both as a wrong key and as a signature over someone else's key.
-- A signature with one flipped bit is refused.
-- A signed withdrawal can't be replayed, changed, or used after it expires.
-- No one can withdraw more than their own balance.
-- The operator can't credit more than arrived, can't credit the same payment twice, and can't credit without its authorization.
-- The operator's own keys can't withdraw, rotate or recover a customer's funds.
-- Both deposit paths credit the right customer.
-- Rotation moves spending to the new key and stops the old one.
-- Recovery waits out the delay, can be cancelled by the main key, and then moves spending to the new key.
-- The backup key alone can't spend.
-- Across 120 random deposits, credits and withdrawals (honest and forged), customer balances always add up to the credited total, which never exceeds what the vault holds.
-- Every expensive call fits Stellar's per-transaction CPU limit.
+Safe:
+- The main key authorizes; the backup key and other keys don't.
+- A signature with one flipped bit is refused, and a signature only covers its own payload.
+- Creation fails unless both keys sign, and if they're the same key.
+- Key changes need the safe's own authorization.
+- Rotation moves authorization to the new key, which must sign too.
+- Changing the backup key stops the old backup from starting a recovery.
+- Recovery waits out the delay, can be cancelled by the main key, and can't be replayed.
+
+Mover:
+- One call creates the safe at the predicted address and moves every listed token in full and the given XLM.
+- The new safe accepts only the main key.
+- XLM can't be listed as "move in full"; a bad key proof or a missing owner signature moves nothing.
+- One safe per owner.
 
 ## How to run
 
 ### Requirements
 
-- Rust 1.92 or later
-- To build the Wasm: the `wasm32v1-none` target and Stellar CLI 30.0.1 or later
+- Rust 1.92 or later, with the `wasm32v1-none` target
+- [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30.0.1 or later
 
-### Tests
+### Build and test
 
 ```bash
 git clone https://github.com/Mhiah/OmniSafe
 cd OmniSafe
-cargo test
-```
-
-### Build
-
-```bash
 rustup target add wasm32v1-none
-stellar contract build
+stellar contract build   # the mover's tests deploy the built safe
+cargo test
 ```
 
 The testnet demo command will be added here.
@@ -133,29 +136,28 @@ The testnet demo command will be added here.
 
 | Path | What it is |
 | --- | --- |
-| `contracts/omnisafe/src/lib.rs` | The contract |
-| `contracts/omnisafe/src/test.rs` | Tests |
-| `docs/MESSAGES.md` | Exact bytes each key signs, for anyone building a signer |
+| `contracts/safe` | The ML-DSA-87 contract account |
+| `contracts/mover` | Creates the safe and moves the funds in one call |
+| `docs/MESSAGES.md` | Exact bytes each key signs |
 | `AGENTS.md` | Short guide for agents and judges |
 
 ## Known limits
 
-- **Only the vault's own authorization is post-quantum.** The Stellar
-  transaction that carries a withdrawal is still signed by its submitter with
-  Ed25519, as every Stellar transaction is today.
-- **`W...` deposits rely on the operator to credit them.** The contract makes
-  sure the operator can only hand out funds that actually arrived, but it
-  can't tell whether the operator credited the right customer. The direct
-  `deposit` path needs no such trust.
+- **Only the safe's own authorization is post-quantum.** The Stellar
+  transaction that carries it is still signed by its submitter with Ed25519,
+  as every Stellar transaction is today.
+- **The last ~1 XLM can't go into the safe.** An open account must keep a
+  minimum balance, and a closing account can only send it to another `G...`
+  account. OmniSafe shows this amount plainly and lets the owner choose where it goes.
+- **The move itself is signed with the old Ed25519 key.** That's safe today,
+  because no quantum computer can forge it yet. It's the last time that key is used.
 - **Keys live in software.** Most wallets and hardware devices don't create
-  ML-DSA keys yet, so the demo keeps keys in the browser.
-- **If both keys are lost, the balance is stuck.** Nobody, including the
-  operator, can move it.
-- **Not audited.** It runs on testnet only. Don't use it with real funds.
+  ML-DSA keys yet.
+- **If both keys are lost, the money is stuck.** Nobody can move it.
+- **Not audited.** Testnet only. Don't use it with real funds.
 
 ## Built with
 
 - [Soroban Rust SDK 30.0.0](https://crates.io/crates/soroban-sdk)
-- [CAP-84: Muxed Contract Addresses](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)
 - [CAP-87: ML-DSA Signature Verification](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0087.md)
 - [`ml-dsa`](https://crates.io/crates/ml-dsa) (tests only, to make real keys and signatures)

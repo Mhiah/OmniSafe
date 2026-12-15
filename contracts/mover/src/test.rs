@@ -1,0 +1,289 @@
+//! Tests for the mover. They deploy the real safe Wasm, so build it first:
+//! `stellar contract build`, then `cargo test`.
+
+extern crate std;
+
+use crate::{Error, Mover, MoverClient, KEY_LEN, SIG_LEN};
+use ml_dsa::{ExpandedSigningKey, MlDsa87};
+use omnisafe_safe::{setup_msg, SafeClient, SafeSignature, CONTEXT};
+use soroban_sdk::{
+    auth::Context,
+    testutils::{Address as _, Ledger},
+    token::{StellarAssetClient, TokenClient},
+    vec, Address, Bytes, BytesN, Env, IntoVal, Vec,
+};
+use std::{println, vec::Vec as StdVec};
+
+const SAFE_WASM: &[u8] = include_bytes!("../../../target/wasm32v1-none/release/omnisafe_safe.wasm");
+const DELAY: u64 = 60;
+
+struct Key(ExpandedSigningKey<MlDsa87>);
+
+impl Key {
+    fn new(seed: u8) -> Self {
+        Key(ExpandedSigningKey::from_seed(&[seed; 32].into()))
+    }
+    fn public(&self, env: &Env) -> BytesN<KEY_LEN> {
+        BytesN::from_array(env, &self.0.verifying_key().encode().into())
+    }
+    fn sign(&self, env: &Env, msg: &Bytes) -> BytesN<SIG_LEN> {
+        let m: StdVec<u8> = msg.iter().collect();
+        BytesN::from_array(
+            env,
+            &self
+                .0
+                .sign_deterministic(&m, CONTEXT)
+                .unwrap()
+                .encode()
+                .into(),
+        )
+    }
+    fn fp(&self, env: &Env) -> BytesN<32> {
+        omnisafe_safe::fingerprint(env, &self.public(env))
+    }
+}
+
+struct Setup<'a> {
+    env: Env,
+    mover: MoverClient<'a>,
+    xlm: Address,
+    usdc: Address,
+    eurc: Address,
+    owner: Address,
+}
+
+fn setup<'a>() -> Setup<'a> {
+    let env = Env::default();
+    env.mock_all_auths();
+    env.cost_estimate().budget().reset_unlimited();
+    env.ledger().set_timestamp(1_000_000);
+    let issuer = Address::generate(&env);
+    let xlm = env
+        .register_stellar_asset_contract_v2(issuer.clone())
+        .address();
+    let usdc = env
+        .register_stellar_asset_contract_v2(issuer.clone())
+        .address();
+    let eurc = env.register_stellar_asset_contract_v2(issuer).address();
+    let wasm = env.deployer().upload_contract_wasm(SAFE_WASM);
+    let mover_id = env.register(Mover, (wasm, xlm.clone()));
+    let owner = Address::generate(&env);
+    StellarAssetClient::new(&env, &xlm).mint(&owner, &1_000_0000000);
+    StellarAssetClient::new(&env, &usdc).mint(&owner, &250_0000000);
+    StellarAssetClient::new(&env, &eurc).mint(&owner, &90_0000000);
+    Setup {
+        mover: MoverClient::new(&env, &mover_id),
+        env,
+        xlm,
+        usdc,
+        eurc,
+        owner,
+    }
+}
+
+impl<'a> Setup<'a> {
+    fn bal(&self, token: &Address, who: &Address) -> i128 {
+        TokenClient::new(&self.env, token).balance(who)
+    }
+    fn proofs(
+        &self,
+        main: &Key,
+        backup: &Key,
+    ) -> (
+        BytesN<KEY_LEN>,
+        BytesN<SIG_LEN>,
+        BytesN<KEY_LEN>,
+        BytesN<SIG_LEN>,
+    ) {
+        let msg = setup_msg(&self.env, &main.fp(&self.env), &backup.fp(&self.env), DELAY);
+        (
+            main.public(&self.env),
+            main.sign(&self.env, &msg),
+            backup.public(&self.env),
+            backup.sign(&self.env, &msg),
+        )
+    }
+    fn migrate(&self, main: &Key, backup: &Key, tokens: Vec<Address>, xlm_amount: i128) -> Address {
+        let (mk, ms, bk, bs) = self.proofs(main, backup);
+        self.mover.migrate(
+            &self.owner,
+            &mk,
+            &ms,
+            &bk,
+            &bs,
+            &DELAY,
+            &tokens,
+            &xlm_amount,
+        )
+    }
+}
+
+#[test]
+fn one_call_creates_the_safe_and_moves_everything() {
+    let t = setup();
+    let env = &t.env;
+    let (main, backup) = (Key::new(1), Key::new(2));
+    let predicted = t.mover.safe_address(&t.owner);
+    let keep = 1_5000000; // what a real account keeps as its minimum balance
+    let safe = t.migrate(
+        &main,
+        &backup,
+        vec![env, t.usdc.clone(), t.eurc.clone()],
+        1_000_0000000 - keep,
+    );
+
+    assert_eq!(
+        safe, predicted,
+        "the client can show the address before the move"
+    );
+    assert_eq!((t.bal(&t.usdc, &t.owner), t.bal(&t.eurc, &t.owner)), (0, 0));
+    assert_eq!(t.bal(&t.xlm, &t.owner), keep);
+    assert_eq!(
+        (
+            t.bal(&t.usdc, &safe),
+            t.bal(&t.eurc, &safe),
+            t.bal(&t.xlm, &safe)
+        ),
+        (250_0000000, 90_0000000, 1_000_0000000 - keep)
+    );
+    let st = SafeClient::new(env, &safe).state();
+    assert_eq!((st.main_key, st.backup_key), (main.fp(env), backup.fp(env)));
+}
+
+#[test]
+fn the_new_safe_accepts_only_the_main_key() {
+    let t = setup();
+    let env = &t.env;
+    let (main, backup) = (Key::new(1), Key::new(2));
+    let safe = t.migrate(&main, &backup, vec![env, t.usdc.clone()], 0);
+    let p = BytesN::from_array(env, &[4; 32]);
+    let ctx = Vec::<Context>::new(env);
+    let good = SafeSignature {
+        public_key: main.public(env),
+        signature: main.sign(env, &p.clone().into()),
+    };
+    assert!(env
+        .try_invoke_contract_check_auth::<omnisafe_safe::Error>(&safe, &p, good.into_val(env), &ctx)
+        .is_ok());
+    let old_owner_style = SafeSignature {
+        public_key: backup.public(env),
+        signature: backup.sign(env, &p.clone().into()),
+    };
+    assert!(env
+        .try_invoke_contract_check_auth::<omnisafe_safe::Error>(
+            &safe,
+            &p,
+            old_owner_style.into_val(env),
+            &ctx
+        )
+        .is_err());
+}
+
+#[test]
+fn xlm_cannot_be_moved_in_full() {
+    let t = setup();
+    let env = &t.env;
+    let (mk, ms, bk, bs) = t.proofs(&Key::new(1), &Key::new(2));
+    let r = t.mover.try_migrate(
+        &t.owner,
+        &mk,
+        &ms,
+        &bk,
+        &bs,
+        &DELAY,
+        &vec![env, t.xlm.clone()],
+        &0,
+    );
+    assert_eq!(r, Err(Ok(Error::XlmNotAllowedInFull)));
+    assert_eq!(t.bal(&t.xlm, &t.owner), 1_000_0000000);
+}
+
+#[test]
+fn bad_key_proof_moves_nothing() {
+    let t = setup();
+    let env = &t.env;
+    let (main, backup) = (Key::new(1), Key::new(2));
+    let msg = setup_msg(env, &main.fp(env), &backup.fp(env), DELAY);
+    let wrong = Key::new(3).sign(env, &msg);
+    let r = t.mover.try_migrate(
+        &t.owner,
+        &main.public(env),
+        &main.sign(env, &msg),
+        &backup.public(env),
+        &wrong,
+        &DELAY,
+        &vec![env, t.usdc.clone()],
+        &10,
+    );
+    assert!(r.is_err());
+    assert_eq!(t.bal(&t.usdc, &t.owner), 250_0000000);
+}
+
+#[test]
+fn needs_the_owners_signature() {
+    let t = setup();
+    let env = &t.env;
+    let (mk, ms, bk, bs) = t.proofs(&Key::new(1), &Key::new(2));
+    env.set_auths(&[]);
+    let r = t.mover.try_migrate(
+        &t.owner,
+        &mk,
+        &ms,
+        &bk,
+        &bs,
+        &DELAY,
+        &vec![env, t.usdc.clone()],
+        &0,
+    );
+    assert!(r.is_err());
+    assert_eq!(t.bal(&t.usdc, &t.owner), 250_0000000);
+}
+
+#[test]
+fn one_safe_per_owner() {
+    let t = setup();
+    let env = &t.env;
+    t.migrate(&Key::new(1), &Key::new(2), vec![env, t.usdc.clone()], 0);
+    let (mk, ms, bk, bs) = t.proofs(&Key::new(3), &Key::new(4));
+    let r = t.mover.try_migrate(
+        &t.owner,
+        &mk,
+        &ms,
+        &bk,
+        &bs,
+        &DELAY,
+        &vec![env, t.eurc.clone()],
+        &0,
+    );
+    assert!(
+        r.is_err(),
+        "a second safe for the same owner must be refused"
+    );
+    assert_eq!(t.bal(&t.eurc, &t.owner), 90_0000000);
+}
+
+#[test]
+fn migrate_cost_fits_network_limits() {
+    let t = setup();
+    let env = &t.env;
+    let (mk, ms, bk, bs) = t.proofs(&Key::new(1), &Key::new(2));
+    let mut budget = env.cost_estimate().budget();
+    budget.reset_default();
+    t.mover.migrate(
+        &t.owner,
+        &mk,
+        &ms,
+        &bk,
+        &bs,
+        &DELAY,
+        &vec![env, t.usdc.clone(), t.eurc.clone()],
+        &(900_0000000),
+    );
+    let cpu = budget.cpu_instruction_cost();
+    println!(
+        "migrate (deploy + 2 ML-DSA-87 proofs + 3 transfers): {} CPU instructions, {} bytes memory",
+        cpu,
+        budget.memory_bytes_cost()
+    );
+    assert!(cpu < 400_000_000);
+}

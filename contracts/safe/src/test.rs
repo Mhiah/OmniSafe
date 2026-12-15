@@ -1,0 +1,369 @@
+//! Tests for the safe with real ML-DSA-87 keys and signatures (RustCrypto
+//! `ml-dsa`, test-only). The contract only verifies, through the Protocol 30
+//! host function.
+
+extern crate std;
+
+use crate::{setup_msg, Error, Safe, SafeClient, SafeSignature, CONTEXT, KEY_LEN, SIG_LEN};
+use ml_dsa::{ExpandedSigningKey, MlDsa87};
+use soroban_sdk::{auth::Context, testutils::Ledger, Address, Bytes, BytesN, Env, IntoVal, Vec};
+use std::{println, vec::Vec as StdVec};
+
+const DELAY: u64 = 60;
+const START: u64 = 1_000_000;
+
+pub struct Key(ExpandedSigningKey<MlDsa87>);
+
+impl Key {
+    pub fn new(seed: u8) -> Self {
+        Key(ExpandedSigningKey::from_seed(&[seed; 32].into()))
+    }
+    pub fn public(&self, env: &Env) -> BytesN<KEY_LEN> {
+        BytesN::from_array(env, &self.0.verifying_key().encode().into())
+    }
+    pub fn sign(&self, env: &Env, msg: &Bytes) -> BytesN<SIG_LEN> {
+        let m: StdVec<u8> = msg.iter().collect();
+        let s = self.0.sign_deterministic(&m, CONTEXT).unwrap();
+        BytesN::from_array(env, &s.encode().into())
+    }
+    fn fp(&self, env: &Env) -> BytesN<32> {
+        crate::fingerprint(env, &self.public(env))
+    }
+    /// A signature as `__check_auth` receives it.
+    fn auth(&self, env: &Env, payload: &BytesN<32>) -> SafeSignature {
+        SafeSignature {
+            public_key: self.public(env),
+            signature: self.sign(env, &payload.clone().into()),
+        }
+    }
+}
+
+fn env() -> Env {
+    let env = Env::default();
+    env.cost_estimate().budget().reset_unlimited();
+    env.ledger().set_timestamp(START);
+    env
+}
+
+fn create(env: &Env, main: &Key, backup: &Key) -> (Address, SafeClient<'static>) {
+    let msg = setup_msg(env, &main.fp(env), &backup.fp(env), DELAY);
+    let id = env.register(
+        Safe,
+        (
+            main.public(env),
+            main.sign(env, &msg),
+            backup.public(env),
+            backup.sign(env, &msg),
+            DELAY,
+        ),
+    );
+    (id.clone(), SafeClient::new(env, &id))
+}
+
+fn check(env: &Env, safe: &Address, payload: &BytesN<32>, sig: SafeSignature) -> Result<(), ()> {
+    env.try_invoke_contract_check_auth::<Error>(
+        safe,
+        payload,
+        sig.into_val(env),
+        &Vec::<Context>::new(env),
+    )
+    .map_err(|_| ())
+}
+
+fn payload(env: &Env, b: u8) -> BytesN<32> {
+    BytesN::from_array(env, &[b; 32])
+}
+
+// ------------------------------------------------------------------ creation
+
+#[test]
+fn created_with_both_keys_proven() {
+    let env = env();
+    let (main, backup) = (Key::new(1), Key::new(2));
+    let (_, safe) = create(&env, &main, &backup);
+    let st = safe.state();
+    assert_eq!(st.main_key, main.fp(&env));
+    assert_eq!(st.backup_key, backup.fp(&env));
+    assert_eq!(
+        (
+            st.recovery_delay,
+            st.nonce,
+            st.recovery_key,
+            st.recovery_ready_at
+        ),
+        (DELAY, 0, None, 0)
+    );
+}
+
+#[test]
+#[should_panic]
+fn creation_fails_if_the_backup_key_did_not_sign() {
+    let env = env();
+    let (main, backup, other) = (Key::new(1), Key::new(2), Key::new(3));
+    let msg = setup_msg(&env, &main.fp(&env), &backup.fp(&env), DELAY);
+    env.register(
+        Safe,
+        (
+            main.public(&env),
+            main.sign(&env, &msg),
+            backup.public(&env),
+            other.sign(&env, &msg),
+            DELAY,
+        ),
+    );
+}
+
+#[test]
+#[should_panic]
+fn creation_fails_if_main_and_backup_are_the_same_key() {
+    let env = env();
+    let k = Key::new(1);
+    create(&env, &k, &k);
+}
+
+// ------------------------------------------------------------------ spending
+
+#[test]
+fn main_key_authorizes() {
+    let env = env();
+    let main = Key::new(1);
+    let (id, _) = create(&env, &main, &Key::new(2));
+    let p = payload(&env, 7);
+    assert!(check(&env, &id, &p, main.auth(&env, &p)).is_ok());
+}
+
+#[test]
+fn backup_key_and_other_keys_cannot_authorize() {
+    let env = env();
+    let (main, backup, other) = (Key::new(1), Key::new(2), Key::new(3));
+    let (id, _) = create(&env, &main, &backup);
+    let p = payload(&env, 7);
+    let ctx = Vec::<Context>::new(&env);
+    let r = env.try_invoke_contract_check_auth::<Error>(
+        &id,
+        &p,
+        backup.auth(&env, &p).into_val(&env),
+        &ctx,
+    );
+    assert_eq!(r, Err(Ok(Error::WrongKey)));
+    let r = env.try_invoke_contract_check_auth::<Error>(
+        &id,
+        &p,
+        other.auth(&env, &p).into_val(&env),
+        &ctx,
+    );
+    assert_eq!(r, Err(Ok(Error::WrongKey)));
+    // The main public key presented with another key's signature: ML-DSA fails.
+    let forged = SafeSignature {
+        public_key: main.public(&env),
+        signature: other.sign(&env, &p.clone().into()),
+    };
+    assert!(check(&env, &id, &p, forged).is_err());
+}
+
+#[test]
+fn one_flipped_bit_is_rejected() {
+    let env = env();
+    let main = Key::new(1);
+    let (id, _) = create(&env, &main, &Key::new(2));
+    let p = payload(&env, 7);
+    let mut s = main.auth(&env, &p);
+    let mut raw = s.signature.to_array();
+    raw[100] ^= 0x01;
+    s.signature = BytesN::from_array(&env, &raw);
+    assert!(check(&env, &id, &p, s).is_err());
+}
+
+#[test]
+fn a_signature_only_covers_its_own_payload() {
+    let env = env();
+    let main = Key::new(1);
+    let (id, _) = create(&env, &main, &Key::new(2));
+    let signed_for_7 = main.auth(&env, &payload(&env, 7));
+    assert!(check(&env, &id, &payload(&env, 8), signed_for_7).is_err());
+}
+
+// -------------------------------------------------------------- key changes
+
+#[test]
+fn key_changes_need_the_safes_own_authorization() {
+    let env = env();
+    let (main, new) = (Key::new(1), Key::new(5));
+    let (_, safe) = create(&env, &main, &Key::new(2));
+    let msg = safe.rotate_message(&new.fp(&env));
+    // No authorization given: refused.
+    assert!(safe
+        .try_rotate(&new.public(&env), &new.sign(&env, &msg))
+        .is_err());
+    assert!(safe
+        .try_change_backup(
+            &new.public(&env),
+            &new.sign(&env, &safe.backup_message(&new.fp(&env)))
+        )
+        .is_err());
+    assert!(safe.try_cancel_recovery().is_err());
+    assert_eq!(safe.state().main_key, main.fp(&env));
+}
+
+#[test]
+fn rotate_moves_authorization_to_the_new_key() {
+    let env = env();
+    let (main, new) = (Key::new(1), Key::new(5));
+    let (id, safe) = create(&env, &main, &Key::new(2));
+    env.mock_all_auths(); // stands in for the main key's approval of the call
+    let msg = safe.rotate_message(&new.fp(&env));
+    safe.rotate(&new.public(&env), &new.sign(&env, &msg));
+    let p = payload(&env, 9);
+    assert!(
+        check(&env, &id, &p, main.auth(&env, &p)).is_err(),
+        "old key must stop working"
+    );
+    assert!(check(&env, &id, &p, new.auth(&env, &p)).is_ok());
+    assert_eq!(safe.state().nonce, 1);
+}
+
+#[test]
+fn rotate_needs_the_new_key_to_sign() {
+    let env = env();
+    let (main, new) = (Key::new(1), Key::new(5));
+    let (_, safe) = create(&env, &main, &Key::new(2));
+    env.mock_all_auths();
+    let msg = safe.rotate_message(&new.fp(&env));
+    assert!(safe
+        .try_rotate(&new.public(&env), &Key::new(6).sign(&env, &msg))
+        .is_err());
+    assert_eq!(
+        safe.try_rotate(&main.public(&env), &main.sign(&env, &msg)),
+        Err(Ok(Error::KeyInUse))
+    );
+}
+
+#[test]
+fn change_backup_replaces_the_backup_key() {
+    let env = env();
+    let (main, old_backup, new_backup) = (Key::new(1), Key::new(2), Key::new(7));
+    let (_, safe) = create(&env, &main, &old_backup);
+    env.mock_all_auths();
+    let msg = safe.backup_message(&new_backup.fp(&env));
+    safe.change_backup(&new_backup.public(&env), &new_backup.sign(&env, &msg));
+    assert_eq!(safe.state().backup_key, new_backup.fp(&env));
+    // The old backup can no longer start a recovery.
+    let k = Key::new(9);
+    let m = safe.recovery_message(&k.fp(&env));
+    let r = safe.try_start_recovery(
+        &k.public(&env),
+        &k.sign(&env, &m),
+        &old_backup.public(&env),
+        &old_backup.sign(&env, &m),
+    );
+    assert_eq!(r, Err(Ok(Error::WrongKey)));
+}
+
+// ----------------------------------------------------------------- recovery
+
+#[test]
+fn recovery_waits_out_the_delay_then_moves_authorization() {
+    let env = env();
+    let (lost, backup, new) = (Key::new(1), Key::new(2), Key::new(5));
+    let (id, safe) = create(&env, &lost, &backup);
+    let msg = safe.recovery_message(&new.fp(&env));
+    let ready = safe.start_recovery(
+        &new.public(&env),
+        &new.sign(&env, &msg),
+        &backup.public(&env),
+        &backup.sign(&env, &msg),
+    );
+    assert_eq!(ready, START + DELAY);
+
+    let p = payload(&env, 3);
+    assert!(
+        check(&env, &id, &p, new.auth(&env, &p)).is_err(),
+        "new key can't spend before the switch"
+    );
+    env.ledger().set_timestamp(START + DELAY - 1);
+    assert_eq!(safe.try_finish_recovery(), Err(Ok(Error::RecoveryNotReady)));
+
+    env.ledger().set_timestamp(START + DELAY);
+    safe.finish_recovery();
+    assert!(
+        check(&env, &id, &p, lost.auth(&env, &p)).is_err(),
+        "lost key must stop working"
+    );
+    assert!(check(&env, &id, &p, new.auth(&env, &p)).is_ok());
+}
+
+#[test]
+fn main_key_can_cancel_a_recovery_and_old_signatures_stop_working() {
+    let env = env();
+    let (main, stolen_backup, attacker) = (Key::new(1), Key::new(2), Key::new(66));
+    let (_, safe) = create(&env, &main, &stolen_backup);
+    let msg = safe.recovery_message(&attacker.fp(&env));
+    let (a_sig, b_sig) = (attacker.sign(&env, &msg), stolen_backup.sign(&env, &msg));
+    safe.start_recovery(
+        &attacker.public(&env),
+        &a_sig,
+        &stolen_backup.public(&env),
+        &b_sig,
+    );
+
+    // No second recovery on top of a pending one.
+    let r = safe.try_start_recovery(
+        &attacker.public(&env),
+        &a_sig,
+        &stolen_backup.public(&env),
+        &b_sig,
+    );
+    assert_eq!(r, Err(Ok(Error::RecoveryPending)));
+
+    env.mock_all_auths();
+    safe.cancel_recovery();
+    env.ledger().set_timestamp(START + DELAY + 1);
+    assert_eq!(safe.try_finish_recovery(), Err(Ok(Error::NoRecovery)));
+
+    // Replaying the same signed recovery fails: the nonce moved on.
+    assert!(safe
+        .try_start_recovery(
+            &attacker.public(&env),
+            &a_sig,
+            &stolen_backup.public(&env),
+            &b_sig
+        )
+        .is_err());
+    assert_eq!(safe.state().main_key, main.fp(&env));
+}
+
+#[test]
+fn recovery_refuses_a_wrong_backup_key() {
+    let env = env();
+    let (main, backup, new, fake) = (Key::new(1), Key::new(2), Key::new(5), Key::new(8));
+    let (_, safe) = create(&env, &main, &backup);
+    let msg = safe.recovery_message(&new.fp(&env));
+    let r = safe.try_start_recovery(
+        &new.public(&env),
+        &new.sign(&env, &msg),
+        &fake.public(&env),
+        &fake.sign(&env, &msg),
+    );
+    assert_eq!(r, Err(Ok(Error::WrongKey)));
+}
+
+// ----------------------------------------------------------------- cost check
+
+#[test]
+fn authorization_cost_fits_network_limits() {
+    let env = env();
+    let main = Key::new(1);
+    let (id, _) = create(&env, &main, &Key::new(2));
+    let p = payload(&env, 1);
+    let sig = main.auth(&env, &p);
+    let mut budget = env.cost_estimate().budget();
+    budget.reset_default();
+    assert!(check(&env, &id, &p, sig).is_ok());
+    let cpu = budget.cpu_instruction_cost();
+    println!(
+        "one ML-DSA-87 authorization: {} CPU instructions, {} bytes memory",
+        cpu,
+        budget.memory_bytes_cost()
+    );
+    assert!(cpu < 400_000_000);
+}
