@@ -2,9 +2,10 @@
 // (no network). Run: npm test
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { Account, Contract, Keypair, Networks, SorobanDataBuilder, TransactionBuilder, xdr } from '@stellar/stellar-sdk';
+import { Account, Contract, Keypair, Networks, SorobanDataBuilder, TransactionBuilder, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import {
-  codeKey, instanceKey, ledgersLeft, rpcServer, sendAndWait, simulateReady, useClock, useRpcServer, walletSigner, xlmToken,
+  NULL_ACCOUNT, codeKey, instanceKey, ledgersLeft, read, rpcServer, sendAndWait, simulateReady, tokenBalance, useClock, useRpcServer,
+  walletSigner, xlmToken,
 } from '../lib/omnisafe.mjs';
 
 const real = rpcServer;
@@ -14,12 +15,14 @@ after(() => { useRpcServer(real); useClock(realClock); });
 /** A stand-in for the RPC server that answers from scripts and records what was sent. */
 function fakeServer({ sims = [], entries = [], latest = 1000, send = 'PENDING', poll = 'SUCCESS', lookups = [] } = {}) {
   const sent = [];
-  const calls = { poll: 0, lookup: 0 };
+  const calls = { poll: 0, lookup: 0, account: 0 };
+  const simulated = [];
   return {
     sent,
     calls,
-    getAccount: async (pk) => new Account(pk, '100'),
-    simulateTransaction: async () => sims.shift(),
+    simulated,
+    getAccount: async (pk) => { calls.account++; return new Account(pk, '100'); },
+    simulateTransaction: async (t) => { simulated.push(t); return sims.shift(); },
     sendTransaction: async (tx) => { sent.push(tx); return { status: send, hash: tx.hash().toString('hex') }; },
     pollTransaction: async () => { calls.poll++; return { status: poll }; },
     getTransaction: async () => { calls.lookup++; return { status: lookups.shift() ?? 'NOT_FOUND' }; },
@@ -140,6 +143,42 @@ test('already accepted (DUPLICATE) is waited for, and a failure on-chain is repo
   useRpcServer(fakeServer({ poll: 'FAILED' }));
   assert.equal((await sendAndWait(tx(Keypair.random()))).status, 'FAILED');
   assert.equal(clock.slept.length, 0, 'a definite answer needs no waiting');
+});
+
+test('read-only checks fetch no account, so a momentary "Account not found" cannot break them', async () => {
+  const answer = (v) => ({ ...ok(), result: { auth: [], retval: v } });
+  const fake = fakeServer({ sims: [answer(xdr.ScVal.scvU32(7)), answer(nativeToScVal(250n, { type: 'i128' }))] });
+  fake.getAccount = async () => { throw new Error('Account not found'); }; // what one RPC answer said
+  useRpcServer(fake);
+  const reader = Keypair.random().publicKey();
+  assert.equal(await read(xlmToken(), 'decimals', [], reader), 7);
+  assert.equal(await tokenBalance(xlmToken(), reader, undefined), 250n, 'works with no reader at all');
+  assert.equal(fake.simulated[0].source, reader, 'the reader is shown as the source');
+  assert.equal(fake.simulated[1].source, NULL_ACCOUNT, 'with no reader, the SDK\'s placeholder account');
+  assert.equal(fake.sent.length, 0, 'nothing is sent');
+});
+
+test('a read whose connection drops is asked again; an answer from the network is not', async () => {
+  const dropped = () => Object.assign(new Error('fetch failed'), { isAxiosError: true });
+  const answered = () => Object.assign(new Error('Request failed with status code 500'), { isAxiosError: true, response: { status: 500 } });
+  const clock = fakeClock();
+  useClock(clock);
+  let calls = 0;
+  const fake = fakeServer();
+  fake.simulateTransaction = async () => { calls++; if (calls < 3) throw dropped(); return { ...ok(), result: { auth: [], retval: xdr.ScVal.scvU32(7) } }; };
+  useRpcServer(fake);
+  assert.equal(await read(xlmToken(), 'decimals', []), 7);
+  assert.equal(calls, 3, 'two dropped connections, then the answer');
+
+  calls = 0;
+  fake.simulateTransaction = async () => { calls++; throw answered(); };
+  await assert.rejects(read(xlmToken(), 'decimals', []), /status code 500/);
+  assert.equal(calls, 1, 'an answer, even an error, is never retried');
+
+  calls = 0;
+  fake.simulateTransaction = async () => { calls++; throw dropped(); };
+  await assert.rejects(read(xlmToken(), 'decimals', []), /fetch failed/);
+  assert.equal(calls, 4, 'gives up after 4 tries and says so');
 });
 
 test('lifetime left: live entries count down, archived or missing ones are null', async () => {

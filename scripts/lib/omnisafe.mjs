@@ -2,7 +2,7 @@
 // testnet calls to list an account, move it into a safe, spend from the safe
 // and close the old account. Used by scripts/demo.mjs and the web app.
 import {
-  Address, Asset, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, SorobanDataBuilder, StrKey,
+  Account, Address, Asset, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, SorobanDataBuilder, StrKey,
   TransactionBuilder, authorizeEntry, nativeToScVal, rpc, scValToNative, xdr,
 } from '@stellar/stellar-sdk';
 import { ml_dsa87 } from '@noble/post-quantum/ml-dsa.js';
@@ -119,6 +119,22 @@ async function build(source, op, timeout = 120) {
   const acct = await rpcServer.getAccount(source);
   return new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
     .addOperation(op).setTimeout(timeout).build();
+}
+
+/** The placeholder source Stellar's own SDK uses for read-only simulations. */
+export const NULL_ACCOUNT = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
+
+/**
+ * A transaction that is only simulated, never sent. A simulation doesn't need
+ * the source account's sequence number, or the account to exist, so nothing
+ * is fetched: one RPC answer fewer that can be momentarily wrong ("Account
+ * not found" for an account that exists). Same approach as the SDK's
+ * contract client.
+ */
+function buildRead(reader, op) {
+  const source = reader && StrKey.isValidEd25519PublicKey(reader) ? reader : NULL_ACCOUNT;
+  return new TransactionBuilder(new Account(source, '0'), { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
+    .addOperation(op).setTimeout(60).build();
 }
 
 /** The first contract error code in a failed transaction's diagnostic events, if any. */
@@ -258,18 +274,37 @@ export async function fund(publicKey) {
   await rpcServer.fundAddress(publicKey);
 }
 
+/**
+ * Simulates a read-only call. A read never moves anything, so if the
+ * connection drops before any answer arrives it is safe to ask again (up to
+ * `tries` times). An answer from the network, refusal included, is never retried.
+ */
+async function simulateRead(raw, tries = 4) {
+  for (let i = 1; ; i++) {
+    try {
+      return await rpcServer.simulateTransaction(raw);
+    } catch (e) {
+      // Retried only when the request got no response at all (the HTTP
+      // client's error carries no `response`), such as "fetch failed".
+      const noAnswer = e?.isAxiosError === true && !e.response;
+      if (!noAnswer || i >= tries) throw e;
+      await clock.sleep(1_000 * i);
+    }
+  }
+}
+
 /** Reads a token balance with a simulation (no fee, nothing signed). */
 export async function tokenBalance(token, holder, reader) {
-  const raw = await build(reader, new Contract(token).call('balance', new Address(holder).toScVal()), 60);
-  const sim = await rpcServer.simulateTransaction(raw);
+  const raw = buildRead(reader, new Contract(token).call('balance', new Address(holder).toScVal()));
+  const sim = await simulateRead(raw);
   if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError('balance read failed', sim);
   return BigInt(scValToNative(sim.result.retval));
 }
 
 /** Calls a read-only contract function with a simulation. */
 export async function read(contract, fn, args, reader) {
-  const raw = await build(reader, new Contract(contract).call(fn, ...args), 60);
-  const sim = await rpcServer.simulateTransaction(raw);
+  const raw = buildRead(reader, new Contract(contract).call(fn, ...args));
+  const sim = await simulateRead(raw);
   if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`${fn} read failed: ${sim.error}`, sim);
   return scValToNative(sim.result.retval);
 }
@@ -399,9 +434,9 @@ export async function sorobanToken(contract, holder, reader) {
  * Everything an account holds or has open. Classic tokens and XLM come from
  * Horizon. Tokens that live only on Soroban can't be discovered from the
  * account, so the caller lists them by contract ID in `sorobanTokens`; each is
- * read from its contract. `reader` is any existing account used to run the
- * read-only simulations (it signs nothing); it defaults to `publicKey` and
- * must be given once the account is closed. `blockers` lists anything the
+ * read from its contract. `reader` is only the source shown in the read-only
+ * simulations (it signs nothing, and nothing about it is fetched); it defaults
+ * to `publicKey`, and still works once that account is closed. `blockers` lists anything the
  * move can't take along automatically, so it's never silently left.
  *
  * A closed account still reports its Soroban token balances: those are

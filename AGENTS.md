@@ -42,7 +42,7 @@ JavaScript client tests (offline, no network):
 
 ```bash
 npm install
-npm test     # 25 tests
+npm test     # 27 tests
 ```
 
 They check the same message vectors as the Rust tests
