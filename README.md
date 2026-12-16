@@ -244,7 +244,7 @@ with a token RUSD that needs approval:
 | Case | What happened | Transaction |
 | --- | --- | --- |
 | The client checks before signing, with the safe not yet approved | It stops and says: "RUSD needs its issuer (G…) to approve your safe address C… before the move. Nothing is sent until then." | none needed |
-| The move sent anyway | Refused in simulation by the token itself (its error #11, "balance not authorized"), so nothing was sent. The owner still had all of the RUSD and XLM. | none, nothing sent |
+| The move sent anyway | Refused in simulation by the token itself (error #11, `BalanceDeauthorizedError` in Stellar's token contract), so nothing was sent. The owner still had all of the RUSD and XLM. | none, nothing sent |
 | The issuer approves the safe's address, **before the safe exists** | Works, because the address is known in advance. The client then finds nothing in the way. | [c62462…](https://stellar.expert/explorer/testnet/tx/c62462072af01ad443516c9de674a37ef62866eae0f5b2b5533184618bc3cbec) |
 | The same move after approval | All 100 RUSD moved into the safe, 0 left. | [7bf60a…](https://stellar.expert/explorer/testnet/tx/7bf60ad1b458f12089ad48b49bb97566b49903d3adc29c3184a00ad965be8616) |
 | The safe spends it | 1 RUSD sent to another approved holder. | [820f77…](https://stellar.expert/explorer/testnet/tx/820f7765b81eb36e826f90d6b9bba6ea0f18589f1fdad7c3bc0174012281f7be) |
@@ -451,7 +451,8 @@ npm run demo
 
 It first checks that the shared deployment has at least 60 days of lifetime
 left (and extends it if not). Then it makes an account holding XLM, two
-classic tokens and one Soroban-only token, lists everything in it, makes the ML-DSA-87 keys, checks what the one
+classic tokens and one Soroban-only token, lists everything in it, makes the
+ML-DSA-87 keys, checks that every token can reach the safe and what the one
 signature would authorize, moves everything into a safe with it, spends from
 the safe with the main key and with a wrong key, closes the old account, and
 checks that nothing was left behind. Then it runs every key change on the
@@ -527,8 +528,10 @@ Everything above can be checked without trusting this README.
    files in `docs/evidence/` opens on
    [stellar.expert](https://stellar.expert/explorer/testnet).
 
-4. **Run it again yourself** with `npm run demo`. It makes new accounts and a
-   new safe, so you get your own transactions to check.
+4. **Run it again yourself** with `npm run demo`, and
+   `node scripts/prove-issuer-approval.mjs` for tokens that need the issuer's
+   approval. Each makes new accounts and a new safe, so you get your own
+   transactions to check.
 
 ## Deployed on testnet
 
