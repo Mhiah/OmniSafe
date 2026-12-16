@@ -8,11 +8,17 @@
     "demo": "node scripts/demo.mjs",
     "keep-alive": "node scripts/keep-alive.mjs",
     "test": "node --test scripts/test/*.test.mjs",
-    "test:js": "node --test scripts/test/*.test.mjs"
+    "test:js": "node --test scripts/test/*.test.mjs",
+    "build:browser": "esbuild scripts/browser/proof.mjs --bundle --format=esm --platform=browser --target=es2022 --outdir=scripts/browser/dist",
+    "browser-proof": "npm run build:browser && esbuild --servedir=scripts/browser --serve=127.0.0.1:8787"
   },
   "engines": { "node": ">=22.12" },
   "dependencies": {
+    "@noble/hashes": "2.5.0",
     "@noble/post-quantum": "0.8.0",
     "@stellar/stellar-sdk": "17.5.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

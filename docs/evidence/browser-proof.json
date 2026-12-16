@@ -1,0 +1,35 @@
+{
+  "network": "testnet",
+  "runIn": "Chromium 156 on Windows (page scripts/browser/proof.html, no Buffer polyfill)",
+  "started": "2026-12-16T09:42:06.032Z",
+  "mover": "CCE26D34O7K7CUL3OUXMCFZRL2NSKEQGLUCZKYI42CNENOWON46EOEOH",
+  "steps": [
+    { "step": "move", "hash": "1db261344fd8a7c98d18534e1a0c930db3ccb8c07eff2e29fed7eb1cd57e3cff" },
+    { "step": "spend with the main key", "hash": "1081724fee1b167688e476e08f6bb5d5c4ce81d9a34a6fb8bd1c984fd40f4ff1" },
+    { "step": "spend with the wrong key", "hash": "6ab8644851c0cc113a7f590a7acb1d785dc9338254bfce4a5f13091c79e4915b" }
+  ],
+  "checks": [
+    { "check": "no Buffer exists in this page, so nothing can be using it", "pass": true, "detail": "" },
+    { "check": "Web Crypto randomness is available", "pass": true, "detail": "" },
+    { "check": "key and signature have the FIPS 204 sizes", "pass": true, "detail": "2592 and 4627 bytes" },
+    { "check": "the signature verifies under the omnisafe/v1 context only", "pass": true, "detail": "" },
+    { "check": "one flipped bit breaks it", "pass": true, "detail": "" },
+    { "check": "fresh keys come from fresh random seeds", "pass": true, "detail": "" },
+    { "check": "network id", "pass": true, "detail": "" },
+    { "check": "setup", "pass": true, "detail": "" },
+    { "check": "rotate", "pass": true, "detail": "" },
+    { "check": "backup change and its cancel", "pass": true, "detail": "" },
+    { "check": "nothing blocks a full move", "pass": true, "detail": "" },
+    { "check": "every token can be received by the safe", "pass": true, "detail": "" },
+    { "check": "the wallet signed the move once, and the library never held its secret key", "pass": true, "detail": "" },
+    { "check": "the one signature authorized only the move", "pass": true, "detail": "" },
+    { "check": "TUSD: all of it is in the safe, none left", "pass": true, "detail": "250.0000000 in safe, 0.0000000 left" },
+    { "check": "XLM above the reserve is in the safe", "pass": true, "detail": "9997.9424338 XLM" },
+    { "check": "the main key can spend", "pass": true, "detail": "" },
+    { "check": "the wrong key is refused on-chain with the safe's WrongKey error (#1)", "pass": true, "detail": "FAILED, error #1" }
+  ],
+  "safe": "CCJITOJ735225IKHBSBWDWA6PBC6RGOGDJG7K5JXAYTOY3JJDHS2KALC",
+  "oldAccount": "GBEBN2ZVK6LFIRDYRUOI26DDSDAS65ISUPZE7QNFCR6HWTR7ZGG2UAYE",
+  "finished": "2026-12-16T09:42:57.011Z",
+  "result": "all 18 checks passed"
+}

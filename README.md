@@ -7,8 +7,9 @@ on Protocol 30 ("Bell"). Testnet only. Not audited. MIT licensed.
 
 > **Status:** both contracts are deployed on testnet. The full move, and every
 > key change on the new account, runs end to end with one command
-> (`npm run demo`), and every step is checked automatically. The web app is
-> not built yet. This README only claims what runs today; see
+> (`npm run demo`), and every step is checked automatically. The same client
+> library also runs in a web page, where it has made a real move on testnet
+> ([Run it in a browser](#run-it-in-a-browser)). The web app is not built yet. This README only claims what runs today; see
 > [What's not done yet](#whats-not-done-yet).
 
 ## Contents
@@ -128,8 +129,9 @@ don't make ML-DSA keys yet.
    account itself, plus any token that lives only on Soroban, which the owner
    adds by contract ID (see [below](#tokens-that-live-only-on-soroban)).
 2. **Makes two ML-DSA-87 keys**: a main key for everyday use and a backup key
-   kept offline. Today the demo makes them in Node.js; the planned web app will
-   make them in the browser.
+   kept offline. The client makes them from Web Crypto randomness
+   (`crypto.getRandomValues`), the same way in Node.js and in a browser, and
+   keeps them in memory only.
 3. **Checks that every token can reach the safe** and **what the one
    signature would authorize**, before anything is signed. A token whose
    issuer must approve holders stops the move until the issuer has approved
@@ -396,19 +398,22 @@ Mover:
 Demo token: mint and transfer, no overspending or negative amounts, transfers
 need the sender's authorization, an allowance is spent once.
 
-`npm test` runs 24 offline tests of the JavaScript client:
+`npm test` runs 25 offline tests of the JavaScript client:
 - ML-DSA-87 key and signature sizes, the `omnisafe/v1` context, a flipped bit failing, and the signed messages (setup, rotate, backup change and its cancel) matching the same vectors the Rust tests check.
 - Balances parse exactly, including the largest possible classic balance, which floating point would round.
 - Issuer approval: a token whose issuer hasn't approved the safe, and a frozen holding, each stop the move with a message naming what to do; clawback only warns; an ordinary token raises nothing.
 - What the move's signature authorizes: the exact expected tree passes; a token that asks for more authorization inside its transfer, an unlisted contract, a transfer to anywhere but the safe, a wrong amount, a missing token, a different root call or another owner is each refused.
 - Against a simulated network: a call that needs a restore sends the restore first, paid by the signer, then simulates again; a call that doesn't sends nothing extra; expired or missing entries show no lifetime left.
 - Against a simulated network and clock: a transaction confirmed only after the wait is reported as it landed; one never included is called expired only after its time limit, and is never resent on its own; one refused at sending says nothing happened, without waiting; an already-accepted duplicate is waited for; a failure on-chain is reported at once.
+- A wallet-style signer (one that never hands over its secret key, as a browser wallet doesn't) is asked to sign once, and what it returns is what gets sent.
 
 `npm run demo` runs 24 checks on testnet: the 22 in [the result](#the-result-on-testnet),
 plus a check that the shared deployment has at least 60 days of lifetime left
 and a check that every token can reach the safe.
 `node scripts/prove-issuer-approval.mjs` runs 5 more for
 [tokens that need the issuer's approval](#tokens-that-need-the-issuers-approval).
+`npm run browser-proof` runs 18 in a web page, testnet move included
+([Run it in a browser](#run-it-in-a-browser)).
 
 ## How to run
 
@@ -422,6 +427,7 @@ and a check that every token can reach the safe.
 - **[Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30.0.1.**
   `soroban-sdk` 30 needs it to build the contracts.
 - **Node.js 22.12 or later**, for the client tests and the demo.
+- **A current browser** (tested in Chromium 156), only for the browser proof.
 
 With these exact versions the build reproduces the deployed contracts byte for
 byte: `stellar contract build` prints the same Wasm hashes as
@@ -440,7 +446,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 32 tests
 npm install
-npm test                 # 24 offline tests
+npm test                 # 25 offline tests
 ```
 
 ### Run the whole move on testnet
@@ -468,6 +474,37 @@ It takes a few minutes, mostly the two 60-second waits.
 It uses the contracts already deployed on testnet (`deployments/testnet.json`).
 If your build of the safe differs, or testnet has been reset, it deploys your
 build first and updates that file.
+
+### Run it in a browser
+
+```bash
+npm run browser-proof    # then open http://127.0.0.1:8787/proof.html
+```
+
+This bundles the same `scripts/lib/omnisafe.mjs` for the browser (with
+[esbuild](https://esbuild.github.io), a development tool only) and serves a
+test page. The library uses no Node.js features: randomness comes from Web
+Crypto, hashing from `@noble/hashes`, and bytes are plain `Uint8Array`, so it
+needs no `Buffer` polyfill. The page checks that no `Buffer` exists in it.
+Then it:
+
+1. Makes ML-DSA-87 keys and checks sizes, the `omnisafe/v1` context, a flipped
+   bit failing, and every signed message against the vectors the contracts check.
+2. Makes a throwaway testnet account holding XLM and 250 TUSD, and **moves it
+   into a new safe from the page**. The old account signs through a
+   wallet-style signer, the same interface a browser wallet gives: the library
+   gets only the public key and the signed transaction, never the secret key.
+   Wallet extensions can't be driven by a test, so this "wallet" is a clearly
+   labelled testnet-only signer in the page.
+3. Spends from the safe with the main key, and shows a wrong key refused
+   on-chain with the safe's `WrongKey` error.
+
+On 2026-12-16 all 18 checks passed in Chromium 156: move
+[1db261…](https://stellar.expert/explorer/testnet/tx/1db261344fd8a7c98d18534e1a0c930db3ccb8c07eff2e29fed7eb1cd57e3cff),
+spend [108172…](https://stellar.expert/explorer/testnet/tx/1081724fee1b167688e476e08f6bb5d5c4ce81d9a34a6fb8bd1c984fd40f4ff1),
+wrong key refused [6ab864…](https://stellar.expert/explorer/testnet/tx/6ab8644851c0cc113a7f590a7acb1d785dc9338254bfce4a5f13091c79e4915b)
+(results in `docs/evidence/browser-proof.json`). The page shows public key
+fingerprints only.
 
 ### Keeping the deployment alive
 
@@ -530,8 +567,8 @@ Everything above can be checked without trusting this README.
 
 4. **Run it again yourself** with `npm run demo`, and
    `node scripts/prove-issuer-approval.mjs` for tokens that need the issuer's
-   approval. Each makes new accounts and a new safe, so you get your own
-   transactions to check.
+   approval, and `npm run browser-proof` for the browser. Each makes new
+   accounts and a new safe, so you get your own transactions to check.
 
 ## Deployed on testnet
 
@@ -551,10 +588,11 @@ Said plainly, so nothing here is mistaken for finished:
 - **The web app.** Not built. Planned: connect a wallet, list assets, make and
   back up both keys in the browser, review, sign the move, close the old
   account, verify, then use the safe. Everything it will do runs today in the
-  demo and the client library.
+  demo and the client library, which also runs in a browser.
 - **A live link.** None yet.
-- **A browser-ready client.** `scripts/lib/omnisafe.mjs` uses Node's `crypto`
-  and `Buffer`; the browser version needs Web Crypto.
+- **A real wallet extension.** The browser proof signs with a testnet-only
+  signer through the same interface a wallet gives; signing with an actual
+  wallet extension comes with the web app.
 - **Restoring an expired deployment has only been tested offline.** If the
   shared code or the mover's record ever expires, the client sends the restore
   the network asks for before the call, and then continues
@@ -613,6 +651,7 @@ Said plainly, so nothing here is mistaken for finished:
 | `scripts/prove-facts.mjs` | The testnet checks the design rests on |
 | `scripts/prove-issuer-approval.mjs` | The testnet proof for tokens that need the issuer's approval |
 | `scripts/test/` | Offline JavaScript tests and the message vectors shared with the Rust tests |
+| `scripts/browser/` | The browser proof page (`npm run browser-proof`) |
 | `deployments/testnet.json` | Deployed contract IDs, Wasm hashes and their transactions |
 | `docs/evidence/` | Saved results of the testnet runs |
 | `docs/MESSAGES.md` | Exact bytes each key signs |
@@ -627,7 +666,9 @@ Said plainly, so nothing here is mistaken for finished:
 - [CAP-87: ML-DSA Signature Verification](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0087.md)
 - [`ml-dsa`](https://crates.io/crates/ml-dsa) 0.1.3 (Rust tests only, to make real keys and signatures)
 - [`@noble/post-quantum`](https://www.npmjs.com/package/@noble/post-quantum) 0.8.0 (ML-DSA-87 keys and signatures in JavaScript)
+- [`@noble/hashes`](https://www.npmjs.com/package/@noble/hashes) 2.5.0 (SHA-256 in JavaScript, in Node.js and the browser)
 - [`@stellar/stellar-sdk`](https://www.npmjs.com/package/@stellar/stellar-sdk) 17.5.0, Node.js 22
+- [esbuild](https://esbuild.github.io) 0.28.2 (development only: bundles the browser proof)
 
 ## Author and license
 

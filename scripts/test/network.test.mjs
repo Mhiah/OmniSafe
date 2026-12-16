@@ -4,7 +4,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { Account, Contract, Keypair, Networks, SorobanDataBuilder, TransactionBuilder, xdr } from '@stellar/stellar-sdk';
 import {
-  codeKey, instanceKey, ledgersLeft, rpcServer, sendAndWait, simulateReady, useClock, useRpcServer, xlmToken,
+  codeKey, instanceKey, ledgersLeft, rpcServer, sendAndWait, simulateReady, useClock, useRpcServer, walletSigner, xlmToken,
 } from '../lib/omnisafe.mjs';
 
 const real = rpcServer;
@@ -61,6 +61,28 @@ test('a simulation that needs a restore sends the restore first, then simulates 
   assert.ok(out.restored?.hash, 'the restore hash is reported');
   assert.equal(built, 2, 'the call is built again after the restore');
   assert.equal(out.sim.restorePreamble, undefined, 'the second simulation is ready to send');
+});
+
+test('a wallet signer signs without handing over its key: the library sends what the wallet returned', async () => {
+  const fake = fakeServer({ sims: [needsRestore(), ok()] });
+  useRpcServer(fake);
+  const keys = Keypair.random(); // stands in for the wallet's own key, which the library never sees
+  const asked = [];
+  const wallet = walletSigner(keys.publicKey(), async (xdrB64) => {
+    asked.push(xdrB64);
+    const t = TransactionBuilder.fromXDR(xdrB64, Networks.TESTNET);
+    t.sign(keys);
+    return t.toXDR();
+  });
+  assert.equal(Object.keys(wallet).sort().join(), 'publicKey,signTransaction', 'the signer exposes no secret');
+  await simulateReady(wallet, async () => tx(wallet));
+  assert.equal(asked.length, 1, 'the wallet was asked to sign once');
+  const sent = fake.sent[0];
+  assert.equal(sent.source, keys.publicKey());
+  assert.equal(sent.signatures.length, 1);
+  const s = sent.signatures[0];
+  const sig = typeof s.signature === 'function' ? s.signature() : s.signature; // SDK 17 XDR fields may be properties
+  assert.ok(keys.verify(sent.hash(), sig), 'the sent transaction carries the wallet\'s signature');
 });
 
 test('a simulation that needs no restore sends nothing', async () => {

@@ -14,9 +14,10 @@ docs/MESSAGES.md for the exact signed bytes.
 | `contracts/safe` | The ML-DSA-87 contract account (`__check_auth`, rotation, backup change with a wait, recovery) |
 | `contracts/mover` | Creates the safe and moves the funds in one call |
 | `contracts/demo-token` | Demo only: a token that lives purely on Soroban (no trustline), used by the demo and mover tests |
-| `scripts/lib/omnisafe.mjs` | JavaScript client: keys, messages, list, authorization check, move, spend, key changes, close |
+| `scripts/lib/omnisafe.mjs` | JavaScript client for Node.js and the browser: keys, messages, list, authorization check, move, spend, key changes, close |
 | `scripts/demo.mjs` | One-command testnet demo |
 | `scripts/test/` | Offline JavaScript tests and the shared message vectors |
+| `scripts/browser/` | Browser proof page: the same client in a web page, with a testnet move |
 | `docs/MESSAGES.md` | Exact bytes each key signs |
 | `docs/HANDOVER.md` | Project notes from 2026-12-15 (a snapshot; README.md is current) |
 | `CLAUDE.md` | Extra rules for Claude Code sessions |
@@ -41,12 +42,18 @@ JavaScript client tests (offline, no network):
 
 ```bash
 npm install
-npm test
+npm test     # 25 tests
 ```
 
 They check the same message vectors as the Rust tests
 (`scripts/test/vectors.json`), so the contract and the client build identical
 signed bytes.
+
+The client must stay browser-safe: no `node:*` imports and no `Buffer` in
+`scripts/lib/omnisafe.mjs` (Web Crypto for randomness, `@noble/hashes` for
+SHA-256, `Uint8Array` for bytes). `npm run browser-proof` bundles it with
+esbuild and serves a page at http://127.0.0.1:8787/proof.html that runs 18
+checks, including a testnet move.
 
 To print measured CPU and memory costs:
 
@@ -73,11 +80,11 @@ No environment variables or secrets are needed.
 
 ## Status
 
-Contracts, tests, testnet deployment and the one-command demo (24 checks,
-including every key change, the deployment's lifetime and issuer approval).
-`node scripts/prove-issuer-approval.mjs` proves tokens that need the issuer's
-approval (5 checks) are done. The web app is not built yet; README.md
-lists what else is open under "What's not done yet".
+Done: contracts, tests, testnet deployment, the one-command demo (24 checks,
+including every key change, the deployment's lifetime and issuer approval),
+`node scripts/prove-issuer-approval.mjs` for tokens that need the issuer's
+approval (5 checks), and the browser proof (18 checks). The web app is not
+built yet; README.md lists what else is open under "What's not done yet".
 
 ## Rules for changes
 

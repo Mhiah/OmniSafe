@@ -22,7 +22,7 @@ import { createHash } from 'node:crypto';
 import { Address, Contract, nativeToScVal } from '@stellar/stellar-sdk';
 import {
   Asset, Keypair, Operation, TESTNET, cancelBackupChange, checkApprovals, cancelRecovery, checkMigrateAuth, classic, closeOps,
-  LEDGERS_PER_DAY, deployDemoToken, deployMover, deploymentEntries, finishBackupChange, keepAlive, ledgersLeft, finishRecovery, fingerprint, fmt, fmtUnits, fund,
+  LEDGERS_PER_DAY, deployDemoToken, toHex, deployMover, deploymentEntries, finishBackupChange, keepAlive, ledgersLeft, finishRecovery, fingerprint, fmt, fmtUnits, fund,
   inventory, invoke, migrateAuthProblems, migrateOp, newKey, planXlm, read, rotateMain, safeAddressFor, safeState,
   spendFromSafe, startBackupChange, startRecovery, tokenBalance, txUrl, uploadWasm, whenReady, xlmToken,
 } from './lib/omnisafe.mjs';
@@ -71,8 +71,8 @@ async function contracts(deployer) {
     network: 'testnet',
     deployed: new Date().toISOString(),
     mover: d.mover,
-    safeWasmHash: s.wasmHash.toString('hex'),
-    moverWasmHash: m.wasmHash.toString('hex'),
+    safeWasmHash: toHex(s.wasmHash),
+    moverWasmHash: toHex(m.wasmHash),
     xlmToken: xlmToken(),
     transactions: { uploadSafe: s.hash, uploadMover: m.hash, deployMover: d.hash },
   };
@@ -144,7 +144,7 @@ const dsorDeploy = await deployDemoToken(issuer, up.wasmHash, { name: 'Demo Soro
 const DSOR = dsorDeploy.token;
 const DSOR_AMOUNT = 12_345_678_901n; // 1234.5678901 DSOR
 const minted = await invoke(issuer, new Contract(DSOR).call('mint', new Address(owner.publicKey()).toScVal(), nativeToScVal(DSOR_AMOUNT, { type: 'i128' })));
-evidence.sorobanToken = { contract: DSOR, wasmHash: up.wasmHash.toString('hex'), deploy: dsorDeploy.hash, mint: minted.hash };
+evidence.sorobanToken = { contract: DSOR, wasmHash: toHex(up.wasmHash), deploy: dsorDeploy.hash, mint: minted.hash };
 line(`   old account ${owner.publicKey()}`);
 line(`   it also holds DSOR, a token that lives only on Soroban: ${DSOR} (contracts/demo-token, demo only)`);
 const listed = [DSOR]; // what the owner adds by contract ID; the web app asks for these
@@ -168,8 +168,8 @@ evidence.before = { xlm: String(before.xlm), tokens: before.tokens.map((t) => ({
 head(2, 'Making the owner\'s ML-DSA-87 keys (main for everyday use, backup kept offline)');
 const main = newKey();
 const backup = newKey();
-line(`   main key   ${main.publicKey.length} bytes, fingerprint ${fingerprint(main.publicKey).toString('hex').slice(0, 16)}...`);
-line(`   backup key ${backup.publicKey.length} bytes, fingerprint ${fingerprint(backup.publicKey).toString('hex').slice(0, 16)}...`);
+line(`   main key   ${main.publicKey.length} bytes, fingerprint ${toHex(fingerprint(main.publicKey)).slice(0, 16)}...`);
+line(`   backup key ${backup.publicKey.length} bytes, fingerprint ${toHex(fingerprint(backup.publicKey)).slice(0, 16)}...`);
 const safe = await safeAddressFor(dep.mover, owner.publicKey());
 line(`   the new safe will be ${safe}`);
 
@@ -251,8 +251,8 @@ check('every XLM is accounted for: moved + fees + last XLM at close', accounted 
   `${fmt(plan.amount)} + ${fmt(moved.fee)} + ${fmt(lastXlm)} + ${fmt(closed.fee)} = ${fmt(accounted)} of ${fmt(before.xlm)}`);
 
 head(7, `Changing keys on the safe (recovery delay ${RECOVERY_DELAY} s for the demo)`);
-const hex16 = (b) => `${Buffer.from(b).toString('hex').slice(0, 16)}...`;
-const fpHex = (k) => fingerprint(k.publicKey).toString('hex');
+const hex16 = (b) => `${toHex(b).slice(0, 16)}...`;
+const fpHex = (k) => toHex(fingerprint(k.publicKey));
 const st = () => safeState(safe, relayer.publicKey());
 const keyStep = (name, r, extra = {}) => step(name, { hash: r.hash, fee: String(r.fee), ...extra });
 
@@ -261,7 +261,7 @@ const main2 = newKey();
 const rot = await rotateMain({ safe, main, newKey: main2, feePayer: relayer });
 line(`   rotate: main key is now ${hex16(fingerprint(main2.publicKey))} (approved by the old main key, signed by the new one)`);
 keyStep('rotate_main_key', rot);
-check('rotate replaced the main key at once', (await st()).mainKey.toString('hex') === fpHex(main2));
+check('rotate replaced the main key at once', toHex((await st()).mainKey) === fpHex(main2));
 
 // b. A backup change waits, and the backup key can cancel it. This is what
 //    stops someone who has stolen the main key from quietly swapping the backup.
@@ -270,12 +270,12 @@ const sb1 = await startBackupChange({ safe, main: main2, newBackup: unwanted, fe
 const afterStart = await st();
 line(`   backup change started by the main key: waits until ${new Date(Number(afterStart.backupReadyAt) * 1000).toISOString()}`);
 keyStep('start_backup_change', sb1);
-check('a backup change does not take effect at once', afterStart.backupKey.toString('hex') === fpHex(backup) && afterStart.pendingBackup?.toString('hex') === fpHex(unwanted));
+check('a backup change does not take effect at once', toHex(afterStart.backupKey) === fpHex(backup) && (afterStart.pendingBackup && toHex(afterStart.pendingBackup)) === fpHex(unwanted));
 const cb = await cancelBackupChange({ safe, backup, feePayer: relayer });
 line('   the current backup key cancelled it');
 keyStep('cancel_backup_change_by_backup_key', cb);
 const afterCancel = await st();
-check('the backup key can cancel a backup change it did not start', afterCancel.pendingBackup === null && afterCancel.backupKey.toString('hex') === fpHex(backup));
+check('the backup key can cancel a backup change it did not start', afterCancel.pendingBackup === null && toHex(afterCancel.backupKey) === fpHex(backup));
 
 // c. A recovery the main key didn't want: the main key cancels it.
 const intruder = newKey();
@@ -294,7 +294,7 @@ const ready2 = (await st()).backupReadyAt;
 line(`   new backup change started; finishing it after the wait...`);
 const fb = await whenReady(ready2, () => finishBackupChange({ safe, feePayer: relayer }));
 keyStep('finish_backup_change', fb);
-check('after the wait, the backup change takes effect', (await st()).backupKey.toString('hex') === fpHex(backup2));
+check('after the wait, the backup change takes effect', toHex((await st()).backupKey) === fpHex(backup2));
 
 // e. Lost main key: the new backup key recovers the safe after the wait.
 const main3 = newKey();
@@ -304,7 +304,7 @@ const ready3 = (await st()).recoveryReadyAt;
 line('   recovery started with the backup key; finishing it after the wait...');
 const fr = await whenReady(ready3, () => finishRecovery({ safe, feePayer: relayer }));
 keyStep('finish_recovery', fr);
-check('after the wait, recovery makes the new key the main key', (await st()).mainKey.toString('hex') === fpHex(main3));
+check('after the wait, recovery makes the new key the main key', toHex((await st()).mainKey) === fpHex(main3));
 
 const spend3 = await spendFromSafe({ safe, token: xlmToken(), to: relayer.publicKey(), amount: 10_000_000n, key: main3, feePayer: relayer });
 line(`   the recovered main key sent 1 XLM from the safe`);

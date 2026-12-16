@@ -3,10 +3,21 @@
 // and close the old account. Used by scripts/demo.mjs and the web app.
 import {
   Address, Asset, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, SorobanDataBuilder, StrKey,
-  TransactionBuilder, authorizeEntry, hash, nativeToScVal, rpc, scValToNative, xdr,
+  TransactionBuilder, authorizeEntry, nativeToScVal, rpc, scValToNative, xdr,
 } from '@stellar/stellar-sdk';
 import { ml_dsa87 } from '@noble/post-quantum/ml-dsa.js';
-import { randomBytes, createHash } from 'node:crypto';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
+
+// Runs the same in Node (22+) and in a browser: randomness comes from Web
+// Crypto, hashing from @noble/hashes, and bytes are plain Uint8Array (no
+// Node `Buffer`, no `node:crypto`). Key material stays in memory: nothing
+// here logs, stores or sends a seed or secret key.
+
+/** Cryptographically secure random bytes from Web Crypto. */
+export const randomBytes = (n) => globalThis.crypto.getRandomValues(new Uint8Array(n));
+export const toHex = (b) => bytesToHex(Uint8Array.from(b));
+export const fromHex = (h) => hexToBytes(h);
 
 export const TESTNET = {
   rpcUrl: 'https://soroban-testnet.stellar.org',
@@ -24,7 +35,7 @@ export let rpcServer = new rpc.Server(TESTNET.rpcUrl);
 export const useRpcServer = (server) => { rpcServer = server; };
 export const LEDGERS_PER_DAY = 17_280;
 export const horizon = new Horizon.Server(TESTNET.horizonUrl);
-export const networkId = () => hash(Buffer.from(TESTNET.passphrase));
+export const networkId = () => sha256(new TextEncoder().encode(TESTNET.passphrase));
 export const xlmToken = () => Asset.native().contractId(TESTNET.passphrase);
 export const txUrl = (h) => `${TESTNET.explorer}/tx/${h}`;
 /** An integer amount of a token with `decimals` decimal places, as text. */
@@ -56,16 +67,16 @@ export function parseUnits(text, decimals = 7) {
 
 /** A new ML-DSA-87 key from a fresh 32-byte seed. Keep the seed secret: it recreates the key. */
 export function newKey(seed = randomBytes(32)) {
-  const { publicKey, secretKey } = ml_dsa87.keygen(seed);
-  return { seed: Buffer.from(seed), publicKey: Buffer.from(publicKey), secretKey };
+  const { publicKey, secretKey } = ml_dsa87.keygen(Uint8Array.from(seed));
+  return { seed: Uint8Array.from(seed), publicKey: Uint8Array.from(publicKey), secretKey };
 }
-export const fingerprint = (publicKey) => createHash('sha256').update(publicKey).digest();
-export const signMl = (key, msg) => Buffer.from(ml_dsa87.sign(msg, key.secretKey, { context: CONTEXT }));
+export const fingerprint = (publicKey) => sha256(Uint8Array.from(publicKey));
+export const signMl = (key, msg) => Uint8Array.from(ml_dsa87.sign(Uint8Array.from(msg), key.secretKey, { context: CONTEXT }));
 
 // -------------------------------------------------------------- messages
 
 const sym = (s) => xdr.ScVal.scvSymbol(s);
-const bytes = (b) => xdr.ScVal.scvBytes(Buffer.from(b));
+const bytes = (b) => xdr.ScVal.scvBytes(Uint8Array.from(b));
 const u64 = (n) => nativeToScVal(BigInt(n), { type: 'u64' });
 
 /** Bytes both keys sign when the safe is created (see docs/MESSAGES.md). */
@@ -85,6 +96,23 @@ export class TxError extends Error {
     super(message);
     this.detail = detail;
   }
+}
+
+/**
+ * A signer that never hands over its secret key, such as a browser wallet:
+ * `signXdr(xdrBase64)` returns the signed transaction as base64 XDR. Every
+ * function that takes a `signer` or `feePayer` accepts this or a Keypair.
+ */
+export const walletSigner = (publicKey, signXdr) => ({
+  publicKey: () => publicKey,
+  signTransaction: async (tx) => TransactionBuilder.fromXDR(await signXdr(tx.toXDR()), TESTNET.passphrase),
+});
+
+/** Signs `tx` with a Keypair, or hands it to a wallet signer. Returns the signed transaction. */
+async function signWith(signer, tx) {
+  if (typeof signer.signTransaction === 'function') return signer.signTransaction(tx);
+  tx.sign(signer);
+  return tx;
 }
 
 async function build(source, op, timeout = 120) {
@@ -173,8 +201,7 @@ export async function invoke(signer, op, { checkSimulation } = {}) {
   if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`simulation failed: ${sim.error}`, sim);
   const problems = checkSimulation ? checkSimulation(sim) : [];
   if (problems.length) throw new TxError(`refused to sign: ${problems.join('; ')}`, { problems, sim });
-  const tx = rpc.assembleTransaction(raw, sim).build();
-  tx.sign(signer);
+  const tx = await signWith(signer, rpc.assembleTransaction(raw, sim).build());
   const out = await sendAndWait(tx);
   requireSuccess('transaction', out);
   return { hash: out.hash, fee: await chargedFee(out.hash), declaredFee: BigInt(tx.fee), envelopeBytes: out.envelopeBytes, returnValue: out.res.returnValue, sim, restored };
@@ -205,11 +232,10 @@ export async function simulateReady(signer, makeRaw) {
 export async function restoreEntries(signer, preamble) {
   const acct = await rpcServer.getAccount(signer.publicKey());
   const data = preamble.transactionData instanceof SorobanDataBuilder ? preamble.transactionData.build() : preamble.transactionData;
-  const tx = new TransactionBuilder(acct, {
+  const tx = await signWith(signer, new TransactionBuilder(acct, {
     fee: (BigInt(BASE_FEE) + BigInt(preamble.minResourceFee)).toString(),
     networkPassphrase: TESTNET.passphrase,
-  }).setSorobanData(data).addOperation(Operation.restoreFootprint({})).setTimeout(120).build();
-  tx.sign(signer);
+  }).setSorobanData(data).addOperation(Operation.restoreFootprint({})).setTimeout(120).build());
   const out = await sendAndWait(tx);
   requireSuccess('restore', out);
   return { hash: out.hash };
@@ -222,8 +248,7 @@ export async function classic(signer, ops) {
   const acct = await rpcServer.getAccount(signer.publicKey());
   let b = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase }).setTimeout(120);
   ops.forEach((o) => (b = b.addOperation(o)));
-  const tx = b.build();
-  tx.sign(signer);
+  const tx = await signWith(signer, b.build());
   const out = await sendAndWait(tx);
   requireSuccess('transaction', out);
   return { hash: out.hash, fee: await chargedFee(out.hash) };
@@ -253,7 +278,7 @@ export async function read(contract, fn, args, reader) {
 
 export async function uploadWasm(signer, wasm) {
   const r = await invoke(signer, Operation.uploadContractWasm({ wasm }));
-  return { ...r, wasmHash: Buffer.from(scValToNative(r.returnValue)) };
+  return { ...r, wasmHash: Uint8Array.from(scValToNative(r.returnValue)) };
 }
 
 // -------------------------------------------------------------- lifetime
@@ -272,7 +297,7 @@ export async function maxEntryTtl() {
 }
 
 export const codeKey = (wasmHash) =>
-  xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(wasmHash, typeof wasmHash === 'string' ? 'hex' : undefined) }));
+  xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: typeof wasmHash === 'string' ? fromHex(wasmHash) : Uint8Array.from(wasmHash) }));
 export const instanceKey = (contract) =>
   xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
     contract: new Address(contract).toScAddress(),
@@ -311,8 +336,7 @@ export async function extendEntries(signer, keys, ledgers) {
   const sim = await rpcServer.simulateTransaction(raw);
   if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`extend simulation failed: ${sim.error}`, sim);
   if (rpc.Api.isSimulationRestore(sim)) throw new TxError('an entry is archived: restore it before extending', sim);
-  const tx = rpc.assembleTransaction(raw, sim).build();
-  tx.sign(signer);
+  const tx = await signWith(signer, rpc.assembleTransaction(raw, sim).build());
   const out = await sendAndWait(tx);
   requireSuccess('extend', out);
   return { hash: out.hash, fee: await chargedFee(out.hash), extendTo };
@@ -601,7 +625,7 @@ export function signSafeEntry(entry, key, expiryLedger) {
     entry,
     async (_preimage, payload) => ({
       signatureScVal: nativeToScVal(
-        { public_key: key.publicKey, signature: signMl(key, Buffer.from(payload)) },
+        { public_key: key.publicKey, signature: signMl(key, payload) },
         { type: { public_key: ['symbol', null], signature: ['symbol', null] } },
       ),
     }),
@@ -648,7 +672,7 @@ export async function callAsSafe({ op, key, feePayer, expectFailure = false, goo
   } else {
     tx = rpc.assembleTransaction(sizedTx, sim2).build();
   }
-  tx.sign(feePayer);
+  tx = await signWith(feePayer, tx);
   const out = await sendAndWait(tx);
   // A refusal on-chain (FAILED) is the expected outcome with `expectFailure`;
   // never having been included (EXPIRED) is not an answer either way.
@@ -669,7 +693,7 @@ export async function callAsSafe({ op, key, feePayer, expectFailure = false, goo
 /** The safe's stored state: key fingerprints, nonce, pending recovery and backup change. */
 export async function safeState(safe, reader) {
   const s = await read(safe, 'state', [], reader);
-  const fp = (b) => (b ? Buffer.from(b) : null);
+  const fp = (b) => (b ? Uint8Array.from(b) : null);
   return {
     mainKey: fp(s.main_key), backupKey: fp(s.backup_key), recoveryDelay: BigInt(s.recovery_delay), nonce: BigInt(s.nonce),
     recoveryKey: fp(s.recovery_key), recoveryReadyAt: BigInt(s.recovery_ready_at),
