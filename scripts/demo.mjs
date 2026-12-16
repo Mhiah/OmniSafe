@@ -1,21 +1,24 @@
 // OmniSafe end-to-end demo on Stellar testnet. One command: `npm run demo`.
 //
-// 1. Makes an "old" account holding XLM and two tokens (like most real accounts).
+// 1. Makes an "old" account holding XLM, two classic tokens and one token that
+//    lives only on Soroban (no trustline, so Horizon doesn't list it).
 // 2. Lists everything it holds.
 // 3. Makes the owner's ML-DSA-87 main and backup keys.
-// 4. Moves everything into a new safe with ONE signature from the old account.
+// 4. Checks exactly what the old account's signature would authorize, then
+//    moves everything into a new safe with ONE signature from the old account.
 // 5. Spends from the safe with the main key (accepted) and the backup key (refused on-chain).
 // 6. Closes the old account. Its last XLM, which can't go to a contract, goes to a G... address.
-// 7. Checks automatically that nothing was left behind, and saves every hash to docs/evidence/.
+// 7. Checks automatically that nothing was left behind, reading the Soroban
+//    token on-chain (closing an account doesn't remove it), and saves every hash to docs/evidence/.
 //
 // Throwaway keys and test XLM only. Nothing is read from or written to your own wallet.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { Address } from '@stellar/stellar-sdk';
+import { Address, Contract, nativeToScVal } from '@stellar/stellar-sdk';
 import {
-  Asset, Keypair, Operation, TESTNET, classic, closeOps, deployMover, extendCode, fingerprint, fmt, fund,
-  inventory, invoke, migrateOp, newKey, planXlm, read, safeAddressFor, spendFromSafe,
-  tokenBalance, txUrl, uploadWasm, xlmToken,
+  Asset, Keypair, Operation, TESTNET, checkMigrateAuth, classic, closeOps, deployDemoToken, deployMover, extendCode,
+  fingerprint, fmt, fmtUnits, fund, inventory, invoke, migrateAuthProblems, migrateOp, newKey, planXlm, read,
+  safeAddressFor, spendFromSafe, tokenBalance, txUrl, uploadWasm, xlmToken,
 } from './lib/omnisafe.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
@@ -102,18 +105,34 @@ await classic(issuer, [
   Operation.payment({ destination: owner.publicKey(), asset: TEUR, amount: '90' }),
 ]);
 for (const a of [TUSD, TEUR]) await invoke(issuer, Operation.createStellarAssetContract({ asset: a }));
+
+// And a token that lives only on Soroban: no classic asset, no trustline.
+const demoWasm = readFileSync(`${ROOT}target/wasm32v1-none/release/omnisafe_demo_token.wasm`);
+const up = await uploadWasm(issuer, demoWasm);
+const dsorDeploy = await deployDemoToken(issuer, up.wasmHash, { name: 'Demo Soroban Token', symbol: 'DSOR' });
+const DSOR = dsorDeploy.token;
+const DSOR_AMOUNT = 12_345_678_901n; // 1234.5678901 DSOR
+const minted = await invoke(issuer, new Contract(DSOR).call('mint', new Address(owner.publicKey()).toScVal(), nativeToScVal(DSOR_AMOUNT, { type: 'i128' })));
+evidence.sorobanToken = { contract: DSOR, wasmHash: up.wasmHash.toString('hex'), deploy: dsorDeploy.hash, mint: minted.hash };
 line(`   old account ${owner.publicKey()}`);
+line(`   it also holds DSOR, a token that lives only on Soroban: ${DSOR} (contracts/demo-token, demo only)`);
+const listed = [DSOR]; // what the owner adds by contract ID; the web app asks for these
 
 head(1, 'Everything the old account holds');
-const before = await inventory(owner.publicKey());
+const before = await inventory(owner.publicKey(), { sorobanTokens: listed });
+const where = (t) => (t.kind === 'classic' ? 'classic asset (trustline, listed by Horizon)' : 'Soroban only (no trustline, read from its contract)');
 table([
-  ['asset', 'amount'],
-  ['XLM', fmt(before.xlm)],
-  ...before.tokens.map((t) => [t.code, fmt(t.balance)]),
+  ['asset', 'amount', 'where it lives'],
+  ['XLM', fmt(before.xlm), 'the account itself'],
+  ...before.tokens.map((t) => [t.code, fmtUnits(t.balance, t.decimals), where(t)]),
 ]);
 line(`   Stellar requires this account to keep ${fmt(before.minBalance)} XLM while it is open.`);
 check('nothing that blocks a full move (offers, pools, unclaimed balances, extra signers...)', before.blockers.length === 0, before.blockers.join('; '));
-evidence.before = { xlm: String(before.xlm), tokens: before.tokens.map((t) => ({ code: t.code, balance: String(t.balance) })) };
+const horizonOnly = await inventory(owner.publicKey());
+check('DSOR is found even though Horizon\'s balance list does not show it',
+  !horizonOnly.tokens.some((t) => t.contract === DSOR) && before.tokens.some((t) => t.contract === DSOR && t.balance === DSOR_AMOUNT),
+  `Horizon lists ${horizonOnly.tokens.map((t) => t.code).join(', ')}; the token contract says ${fmtUnits(DSOR_AMOUNT)} DSOR`);
+evidence.before = { xlm: String(before.xlm), tokens: before.tokens.map((t) => ({ code: t.code, kind: t.kind, contract: t.contract, balance: String(t.balance) })) };
 
 head(2, 'Making the owner\'s ML-DSA-87 keys (main for everyday use, backup kept offline)');
 const main = newKey();
@@ -129,16 +148,24 @@ const args = {
   tokens: before.tokens.map((t) => t.contract),
 };
 const plan = await planXlm(args, before);
-const moved = await invoke(owner, migrateOp({ ...args, xlmAmount: plan.amount }));
-line(`   moved ${before.tokens.map((t) => `${fmt(t.balance)} ${t.code}`).join(', ')} and ${fmt(plan.amount)} XLM`);
+// Before signing: the simulation shows every call the signature would
+// authorize. Anything beyond migrate + full transfers to the safe is refused
+// (a hostile token could otherwise piggyback on the owner's signature).
+const expectAuth = { mover: dep.mover, owner: owner.publicKey(), safe, amounts: new Map(before.tokens.map((t) => [t.contract, t.balance])), xlmAmount: plan.amount };
+const moved = await invoke(owner, migrateOp({ ...args, xlmAmount: plan.amount }), { checkSimulation: checkMigrateAuth(expectAuth) });
+line(`   moved ${before.tokens.map((t) => `${fmtUnits(t.balance, t.decimals)} ${t.code}`).join(', ')} and ${fmt(plan.amount)} XLM`);
 line(`   fee ${fmt(moved.fee)} XLM (held back ${fmt(plan.declaredFee)} XLM, the most it could charge), transaction size ${moved.envelopeBytes.toLocaleString()} bytes`);
 step('move', { hash: moved.hash, fee: String(moved.fee), envelopeBytes: moved.envelopeBytes, xlmMoved: String(plan.amount), safe });
+const authProblems = migrateAuthProblems(moved.sim.result.auth, expectAuth);
+check('the one signature authorized only the move: migrate, plus one full transfer per asset into the safe',
+  authProblems.length === 0, authProblems.length ? authProblems.join('; ') : `${before.tokens.length + 1} transfers, all from the old account to ${safe.slice(0, 8)}...`);
 
-const mid = await inventory(owner.publicKey());
+const mid = await inventory(owner.publicKey(), { sorobanTokens: listed });
 for (const t of before.tokens) {
-  const inOld = mid.tokens.find((x) => x.code === t.code)?.balance ?? 0n;
+  const inOld = mid.tokens.find((x) => x.contract === t.contract)?.balance ?? 0n;
   const inSafe = await tokenBalance(t.contract, safe, relayer.publicKey());
-  check(`${t.code}: all of it is in the safe, none in the old account`, inOld === 0n && inSafe === t.balance, `${fmt(inSafe)} in safe, ${fmt(inOld)} left`);
+  check(`${t.code}: all of it is in the safe, none in the old account`, inOld === 0n && inSafe === t.balance,
+    `${fmtUnits(inSafe, t.decimals)} in safe, ${fmtUnits(inOld, t.decimals)} left`);
 }
 const safeXlm = await tokenBalance(xlmToken(), safe, relayer.publicKey());
 check('XLM above the reserve is in the safe', safeXlm === plan.amount, `${fmt(safeXlm)} XLM`);
@@ -159,19 +186,25 @@ const afterSpend = await tokenBalance(xlmToken(), safe, relayer.publicKey());
 check('the refused attempt moved nothing', afterSpend === safeXlm - spendAmt, `${fmt(afterSpend)} XLM in safe`);
 
 head(5, 'Closing the old account');
-const preClose = await inventory(owner.publicKey());
+const preClose = await inventory(owner.publicKey(), { sorobanTokens: listed });
 const closed = await classic(owner, closeOps(preClose, relayer.publicKey()));
 const lastXlm = preClose.xlm - closed.fee;
-line(`   removed ${preClose.tokens.length} empty trustlines and closed the account`);
+line(`   removed ${preClose.tokens.filter((t) => t.kind === 'classic').length} empty trustlines and closed the account`);
 line(`   its last ${fmt(lastXlm)} XLM went to ${relayer.publicKey().slice(0, 8)}... (an account can't be closed into a contract)`);
 step('close', { hash: closed.hash, fee: String(closed.fee), lastXlm: String(lastXlm), sentTo: relayer.publicKey() });
 
 head(6, 'Nothing left behind?');
-const after = await inventory(owner.publicKey());
-check('the old account no longer exists, so it holds nothing', after.exists === false);
-const rows = [['asset', 'before', 'now in safe', 'left in old account']];
+const after = await inventory(owner.publicKey(), { sorobanTokens: listed, reader: relayer.publicKey() });
+check('the old account no longer exists, so it has no XLM and no trustlines', after.exists === false);
+// Closing an account does not remove Soroban token balances: they are contract
+// data keyed by the address. So each is read from its contract, not assumed.
+for (const t of after.tokens.filter((x) => x.kind === 'soroban')) {
+  check(`${t.code}: nothing left at the old address, read on-chain from the token contract`, t.balance === 0n, `${fmtUnits(t.balance, t.decimals)} ${t.code}`);
+}
+const rows = [['asset', 'before', 'now in safe', 'left at the old address']];
 for (const t of before.tokens) {
-  rows.push([t.code, fmt(t.balance), fmt(await tokenBalance(t.contract, safe, relayer.publicKey())), '0 (account closed)']);
+  const left = t.kind === 'classic' ? '0 (account closed)' : `${fmtUnits(after.tokens.find((x) => x.contract === t.contract)?.balance ?? 0n, t.decimals)} (read on-chain)`;
+  rows.push([t.code, fmtUnits(t.balance, t.decimals), fmtUnits(await tokenBalance(t.contract, safe, relayer.publicKey()), t.decimals), left]);
 }
 rows.push(['XLM', fmt(before.xlm), `${fmt(plan.amount)} (10 since spent)`, '0 (account closed)']);
 table(rows);

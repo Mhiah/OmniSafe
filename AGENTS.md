@@ -13,6 +13,7 @@ docs/MESSAGES.md for the exact signed bytes.
 | --- | --- |
 | `contracts/safe` | The ML-DSA-87 contract account (`__check_auth`, rotation, recovery) |
 | `contracts/mover` | Creates the safe and moves the funds in one call |
+| `contracts/demo-token` | Demo only: a token that lives purely on Soroban (no trustline), used by the demo and mover tests |
 | `scripts/lib/omnisafe.mjs` | JavaScript client: keys, messages, list, move, spend, close |
 | `scripts/demo.mjs` | One-command testnet demo |
 | `scripts/test/` | Offline JavaScript tests and the shared message vectors |

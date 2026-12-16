@@ -6,11 +6,13 @@ extern crate std;
 use crate::{Error, Mover, MoverClient, KEY_LEN, SIG_LEN};
 use ml_dsa::{ExpandedSigningKey, MlDsa87};
 use omnisafe_safe::{setup_msg, SafeClient, SafeSignature, CONTEXT};
+use omnisafe_demo_token::{DemoToken, DemoTokenClient};
 use soroban_sdk::{
     auth::Context,
+    contract, contractimpl,
     testutils::{Address as _, Ledger},
     token::{StellarAssetClient, TokenClient},
-    vec, Address, Bytes, BytesN, Env, IntoVal, Vec,
+    vec, Address, Bytes, BytesN, Env, IntoVal, String, Vec,
 };
 use std::{println, vec::Vec as StdVec};
 
@@ -260,6 +262,85 @@ fn one_safe_per_owner() {
         "a second safe for the same owner must be refused"
     );
     assert_eq!(t.bal(&t.eurc, &t.owner), 90_0000000);
+}
+
+// ------------------------------------------------ tokens that live only on Soroban
+
+/// Test only: a token whose `transfer` keeps 1 unit back, like a buggy or
+/// hostile token. The mover must notice the remainder and move nothing.
+#[contract]
+pub struct StickyToken;
+
+#[contractimpl]
+impl StickyToken {
+    pub fn set(env: Env, id: Address, amount: i128) {
+        env.storage().persistent().set(&id, &amount);
+    }
+    pub fn balance(env: Env, id: Address) -> i128 {
+        env.storage().persistent().get(&id).unwrap_or(0)
+    }
+    pub fn transfer(env: Env, from: Address, to: Address, amount: i128) {
+        from.require_auth();
+        let s = env.storage().persistent();
+        let have: i128 = s.get(&from).unwrap_or(0);
+        let got: i128 = s.get(&to).unwrap_or(0);
+        s.set(&from, &(have - amount + 1));
+        s.set(&to, &(got + amount - 1));
+    }
+}
+
+fn demo_token(t: &Setup) -> Address {
+    let admin = Address::generate(&t.env);
+    let id = t.env.register(
+        DemoToken,
+        (
+            admin,
+            7u32,
+            String::from_str(&t.env, "Demo Soroban Token"),
+            String::from_str(&t.env, "DSOR"),
+        ),
+    );
+    DemoTokenClient::new(&t.env, &id).mint(&t.owner, &1_234_5678901);
+    id
+}
+
+#[test]
+fn moves_a_soroban_only_token_in_full_with_the_classic_ones() {
+    let t = setup();
+    let env = &t.env;
+    let dsor = demo_token(&t);
+    let safe = t.migrate(
+        &Key::new(1),
+        &Key::new(2),
+        vec![env, t.usdc.clone(), dsor.clone(), t.eurc.clone()],
+        0,
+    );
+    assert_eq!(t.bal(&dsor, &t.owner), 0, "nothing left in the old account");
+    assert_eq!(t.bal(&dsor, &safe), 1_234_5678901);
+    assert_eq!((t.bal(&t.usdc, &safe), t.bal(&t.eurc, &safe)), (250_0000000, 90_0000000));
+}
+
+#[test]
+fn a_token_that_does_not_fully_leave_fails_the_whole_move() {
+    let t = setup();
+    let env = &t.env;
+    let sticky = env.register(StickyToken, ());
+    StickyTokenClient::new(env, &sticky).set(&t.owner, &500);
+    let (mk, ms, bk, bs) = t.proofs(&Key::new(1), &Key::new(2));
+    let r = t.mover.try_migrate(
+        &t.owner,
+        &mk,
+        &ms,
+        &bk,
+        &bs,
+        &DELAY,
+        &vec![env, t.usdc.clone(), sticky.clone()],
+        &0,
+    );
+    assert_eq!(r, Err(Ok(Error::LeftBehind)));
+    // All or nothing: the token listed before it did not move either.
+    assert_eq!(t.bal(&t.usdc, &t.owner), 250_0000000);
+    assert_eq!(StickyTokenClient::new(env, &sticky).balance(&t.owner), 500);
 }
 
 #[test]

@@ -1242,10 +1242,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "omnisafe-demo-token"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "omnisafe-mover"
 version = "0.1.0"
 dependencies = [
  "ml-dsa",
+ "omnisafe-demo-token",
  "omnisafe-safe",
  "soroban-sdk",
 ]

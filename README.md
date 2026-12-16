@@ -12,19 +12,34 @@ on Protocol 30 ("Bell"). Testnet only. Not audited.
 
 ## The result, on testnet
 
-One run of `npm run demo` on 2026-12-15. Every row is a real testnet transaction.
+One run of `npm run demo` on 2026-12-16. Every row is a real testnet transaction.
+
+The old account held XLM, two classic tokens (TUSD, TEUR) and **DSOR, a token
+that lives only on Soroban**. Horizon's balance list for the account shows
+TUSD and TEUR only; DSOR is found by reading its contract.
 
 | Step | What happened | Transaction |
 | --- | --- | --- |
-| Move | An account holding 9,999.99998 XLM, 250 TUSD and 90 TEUR signed **once**. The mover created the safe and moved all of the TUSD and TEUR and 9,997.52 XLM into it. Fee 0.41 XLM. | [035547…](https://stellar.expert/explorer/testnet/tx/03554766bc5e94effd52dc96e2e503af2cc2b7de80e1ba3f83f38bdd0aea043c) |
-| Spend with the main key | The safe sent 10 XLM, authorized by an ML-DSA-87 signature. Fee 0.0027 XLM. | [7083d9…](https://stellar.expert/explorer/testnet/tx/7083d964918799f35200509e26522e3b70d681758fb75d11cef175cdee11bab7) |
-| Spend with any other key | Refused on-chain by the safe's own `WrongKey` error (#1). Nothing moved. | [b80ffd…](https://stellar.expert/explorer/testnet/tx/b80ffd3cf42db109ede7a09278691848a0207166d7a035edb8514560dc1648d6) |
-| Close the old account | Its 2 empty trustlines were removed and the account was deleted. Its last 2.07 XLM went to a `G...` address. | [59e9a1…](https://stellar.expert/explorer/testnet/tx/59e9a1d7ee8bdd44f02e253f035f6af11ca1a41f3c954dee229d54c02f23b517) |
+| Move | The account holding 9,999.99998 XLM, 250 TUSD, 90 TEUR and 1,234.5678901 DSOR signed **once**. Before signing, OmniSafe checked that the signature authorizes only `migrate` and four full transfers into the safe. The mover created the safe and moved all of the TUSD, TEUR and DSOR and 9,997.40 XLM into it. Fee 0.51 XLM. | [658802…](https://stellar.expert/explorer/testnet/tx/658802a2d3d6a2909ec7d816c9f1e1c214cb1be4c3c66bbd63ce2bb54c6c57f7) |
+| Spend with the main key | The safe sent 10 XLM, authorized by an ML-DSA-87 signature. Fee 0.0027 XLM. | [691783…](https://stellar.expert/explorer/testnet/tx/691783955bd2d1eff6dded60f7e0d3c5e9557b952b994ddafebe144498c7c157) |
+| Spend with any other key | Refused on-chain by the safe's own `WrongKey` error (#1). Nothing moved. | [949b56…](https://stellar.expert/explorer/testnet/tx/949b565df11bfa4a83636dd503cc699cce271cd62b513dc618a56490022c92d8) |
+| Close the old account | Its 2 empty trustlines were removed and the account was deleted. Its last 2.09 XLM went to a `G...` address. | [663140…](https://stellar.expert/explorer/testnet/tx/66314057eedecc6745742134439b1565f6e4a96b0286c602aae76853d67dc17a) |
 
-**Nothing left behind:** the old account no longer exists. Every XLM is
-accounted for: 9,997.5236279 moved + 0.4056845 move fee + 2.0706376 sent at
-close + 0.0000300 close fee = 9,999.9999800, exactly what the account held. The
-demo checks all of this itself and saves it to `docs/evidence/demo-latest.json`.
+**Nothing left behind:**
+
+- The old account no longer exists, so it holds no XLM and no classic tokens.
+- DSOR, read from its contract after the close, is 0.0000000 at the old address.
+  Closing an account doesn't remove Soroban balances, so this is checked, not assumed.
+- Every XLM is accounted for: 9,997.3985907 moved + 0.5144578 move fee +
+  2.0869015 sent at close + 0.0000300 close fee = 9,999.9999800, exactly what
+  the account held.
+
+The demo runs 14 checks itself, exits with an error if any fails, and saves
+every result and hash to `docs/evidence/demo-latest.json`. The DSOR token used
+in this run is
+[`CAWVVZ45…D456IP`](https://stellar.expert/explorer/testnet/contract/CAWVVZ45GAGXRHVBD2PLW4CGYB5ZCF3UMHAOUXSQ3L5YAIZNQND456IP)
+(deployed in [ba1043…](https://stellar.expert/explorer/testnet/tx/ba1043e92fdc171d8f7c380438fa6ee2f55a34daa2577a46867efc85e22f5895),
+minted to the old account in [44296e…](https://stellar.expert/explorer/testnet/tx/44296e2578a17c92588920640fc8a92c21a9be8174ad8f3f5429bc07f7f4a73b)).
 
 ## The problem
 
@@ -43,20 +58,52 @@ closing the old account. Miss a step and money stays behind on the exposed key.
 
 ## What OmniSafe does
 
-1. **Lists everything** the old account holds.
+1. **Lists everything** the old account holds: XLM and classic tokens from the
+   account itself, plus any token that lives only on Soroban, which the owner
+   adds by contract ID (see below).
 2. **Makes two ML-DSA-87 keys** in the browser: a main key for everyday use and
    a backup key kept offline.
-3. **Moves everything in one signed transaction.** The old wallet signs once.
+3. **Checks what the one signature would authorize**, before anything is
+   signed. The move's simulation shows every call the old account's signature
+   covers. OmniSafe refuses to sign unless that is exactly the mover's
+   `migrate` plus, for each asset, one transfer of its full balance from the
+   old account into the safe, with nothing nested inside any transfer.
+4. **Moves everything in one signed transaction.** The old wallet signs once.
    The mover contract creates the owner's safe and moves the full balance of
    every token, plus all XLM above the minimum the account must keep, and
    checks on-chain that every listed token balance in the old account is now zero.
-4. **Closes the old account** in a second, optional transaction. Its last XLM
+5. **Closes the old account** in a second, optional transaction. Its last XLM
    (the minimum balance Stellar requires an open account to keep) goes to a
    `G...` address the owner picks, because Stellar doesn't let an account be
    closed into a contract.
-5. **Checks that nothing was left behind**, and shows the result.
+6. **Checks that nothing was left behind**, and shows the result. Soroban
+   token balances are read on-chain again after the close, because closing an
+   account doesn't remove them.
 
 From then on the money can only be moved with the owner's ML-DSA-87 signature.
+
+### Tokens that live only on Soroban
+
+Most tokens on Stellar are classic assets: the account holds them through a
+trustline, Horizon lists them in the account's balances, and closing the
+account requires them to be gone. A token written as its own Soroban contract
+is different. Its balances are data inside that contract, keyed by the
+holder's address. Horizon doesn't list them, and nothing can find every such
+token an address holds. Closing the `G...` account doesn't touch them either:
+the balance stays at the old address, guarded by the exposed Ed25519 key.
+
+So "the old account is closed" is not proof that nothing was left. OmniSafe
+handles these tokens like this:
+
+- The owner adds each one by its contract ID (`C...`). OmniSafe reads its
+  symbol, decimals and balance from the contract itself.
+- The mover moves it in full with everything else, and fails the whole move if
+  any of it stays (`LeftBehind`).
+- After the close, OmniSafe reads each one again from its contract and checks
+  the old address holds zero.
+
+The demo proves this on testnet with DSOR, a demo-only token
+(`contracts/demo-token`) that has no classic asset behind it.
 
 ## The contracts
 
@@ -106,7 +153,7 @@ On testnet (from the run above):
 
 | Transaction | Fee | Size |
 | --- | --- | --- |
-| Full move: create the safe, check both ML-DSA-87 key proofs, move 2 tokens and XLM | 0.41 XLM | 30,992 bytes |
+| Full move: create the safe, check both ML-DSA-87 key proofs, move 2 classic tokens, 1 Soroban token and XLM | 0.51 XLM | 31,548 bytes |
 | Spend from the safe with one ML-DSA-87 signature | 0.0027 XLM | 8,208 bytes |
 
 The per-transaction size limit is 132.1 KB. Most of the move's size is the two
@@ -128,7 +175,8 @@ once at deployment. The move dropped to 0.41 XLM.
 
 ## What the tests prove
 
-`cargo test` runs 22 tests with real ML-DSA-87 keys and signatures.
+`cargo test` runs 29 tests (safe 16, mover 9, demo token 4), with real
+ML-DSA-87 keys and signatures.
 
 Safe:
 - The main key authorizes; the backup key and other keys don't.
@@ -142,8 +190,15 @@ Safe:
 Mover:
 - One call creates the safe at the predicted address and moves every listed token in full and the given XLM.
 - The new safe accepts only the main key.
+- A token that lives only on Soroban moves in full alongside the classic ones.
+- A token that doesn't fully leave the old account (a test token that keeps 1 unit back) fails the whole move with `LeftBehind`, and nothing moves, not even the tokens listed before it.
 - XLM can't be listed as "move in full"; a bad key proof or a missing owner signature moves nothing.
 - One safe per owner.
+
+`npm test` runs 15 offline tests of the JavaScript client:
+- ML-DSA-87 key and signature sizes, the `omnisafe/v1` context, a flipped bit failing, and the signed messages matching the same vectors the Rust tests check.
+- Balances parse exactly, including the largest possible classic balance, which floating point would round.
+- What the move's signature authorizes: the exact expected tree passes; a token that asks for more authorization inside its transfer, an unlisted contract, a transfer to anywhere but the safe, a wrong amount, a missing token, a different root call or another owner is each refused.
 
 ## How to run
 
@@ -179,8 +234,9 @@ npm install
 npm run demo
 ```
 
-It makes an account holding XLM and two tokens, lists everything in it, makes
-the ML-DSA-87 keys, moves everything into a safe with one signature, spends
+It makes an account holding XLM, two classic tokens and one Soroban-only
+token, lists everything in it, makes the ML-DSA-87 keys, checks what the one
+signature would authorize, moves everything into a safe with it, spends
 from the safe with the main key and with a wrong key, closes the old account,
 then checks that nothing was left behind. It prints a link for every
 transaction and saves them to `docs/evidence/demo-latest.json`. It exits with
@@ -196,7 +252,7 @@ build first.
 | --- | --- |
 | Mover contract | [`CCPQWLMVDGGDO44E2N4SCQUJNB3ASZGP22SX4US2O2XJM4SZXZIPPAJ6`](https://stellar.expert/explorer/testnet/contract/CCPQWLMVDGGDO44E2N4SCQUJNB3ASZGP22SX4US2O2XJM4SZXZIPPAJ6) |
 | Safe Wasm hash | `61a24c17796b49908a06b19566523b66951e9fd0da9674404ed8b00a03314b97` |
-| Safe made in the run above | [`CAB2AQUVYYY354N2MFNO5BSGXJCGQIU26YCUJQ4WRT5YTUJIHIHS4D5M`](https://stellar.expert/explorer/testnet/contract/CAB2AQUVYYY354N2MFNO5BSGXJCGQIU26YCUJQ4WRT5YTUJIHIHS4D5M) |
+| Safe made in the run above | [`CBFW5K6ZHHMBNNUEAED4WCPGAAWHUWOPG5NEENLNDPTRXVXKILDK7KI5`](https://stellar.expert/explorer/testnet/contract/CBFW5K6ZHHMBNNUEAED4WCPGAAWHUWOPG5NEENLNDPTRXVXKILDK7KI5) |
 
 ## Project layout
 
@@ -204,6 +260,7 @@ build first.
 | --- | --- |
 | `contracts/safe` | The ML-DSA-87 contract account |
 | `contracts/mover` | Creates the safe and moves the funds in one call |
+| `contracts/demo-token` | Demo only: a token that lives purely on Soroban, used by the demo and the mover tests |
 | `scripts/demo.mjs` | The one-command testnet demo |
 | `scripts/lib/omnisafe.mjs` | Client library: ML-DSA-87 keys, signed messages, list, move, spend, close |
 | `scripts/prove-facts.mjs` | The step 1 testnet checks the design rests on |
@@ -224,6 +281,12 @@ build first.
   because no quantum computer can forge it yet. It's the last time that key is used.
 - **Keys live in software.** Most wallets and hardware devices don't create
   ML-DSA keys yet.
+- **Soroban-only tokens must be listed by the owner.** Nothing on Stellar can
+  list every Soroban token an address holds, so OmniSafe moves and checks the
+  ones the owner adds. A Soroban token nobody lists is not moved, and the
+  completeness check can't know it exists.
+- **A token that needs the issuer's approval may block the move.** If a token
+  won't let the safe receive it, the whole move fails and nothing moves.
 - **If both keys are lost, the money is stuck.** Nobody can move it.
 - **Not audited.** Testnet only. Don't use it with real funds.
 

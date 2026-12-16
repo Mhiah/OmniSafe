@@ -3,8 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ml_dsa87 } from '@noble/post-quantum/ml-dsa.js';
-import { xdr } from '@stellar/stellar-sdk';
-import { CONTEXT, fingerprint, fmt, keyMessage, networkId, newKey, setupMessage, signMl } from '../lib/omnisafe.mjs';
+import { Address, Keypair, StrKey, nativeToScVal, xdr } from '@stellar/stellar-sdk';
+import {
+  CONTEXT, fingerprint, fmt, fmtUnits, keyMessage, migrateAuthProblems, networkId, newKey, parseUnits, setupMessage,
+  signMl, xlmToken,
+} from '../lib/omnisafe.mjs';
 
 const vectors = JSON.parse(readFileSync(new URL('./vectors.json', import.meta.url), 'utf8'));
 const hex = (b) => Buffer.from(b).toString('hex');
@@ -76,4 +79,74 @@ test('amounts format as XLM with 7 decimals', () => {
   assert.equal(fmt(10_000_000n), '1.0000000');
   assert.equal(fmt(99999999800n), '9999.9999800');
   assert.equal(fmt(-5n), '-0.0000005');
+  assert.equal(fmtUnits(1_500n, 2), '15.00');
+  assert.equal(fmtUnits(42n, 0), '42');
+});
+
+test('balances parse exactly, even past what a float can hold', () => {
+  assert.equal(parseUnits('250.0000000'), 2_500_000_000n);
+  assert.equal(parseUnits('0.0000001'), 1n);
+  assert.equal(parseUnits('12'), 120_000_000n);
+  // The largest classic balance (int64 stroops). Number() would round this.
+  assert.equal(parseUnits('922337203685.4775807'), 9_223_372_036_854_775_807n);
+  assert.notEqual(BigInt(Math.round(Number('922337203685.4775807') * 1e7)), 9_223_372_036_854_775_807n, 'the old float parsing really did lose digits');
+  assert.equal(parseUnits('1.5', 2), 150n);
+  assert.throws(() => parseUnits('1.00000001'), RangeError);
+  assert.throws(() => parseUnits('-1'), TypeError);
+  assert.throws(() => parseUnits('1e5'), TypeError);
+});
+
+// ------------------------------------------------- what the move's signature authorizes
+
+const MOVER = 'CCPQWLMVDGGDO44E2N4SCQUJNB3ASZGP22SX4US2O2XJM4SZXZIPPAJ6';
+const OWNER = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 1)).publicKey();
+const SAFE = StrKey.encodeContract(Buffer.alloc(32, 2));
+const TUSD = StrKey.encodeContract(Buffer.alloc(32, 3));
+const DSOR = StrKey.encodeContract(Buffer.alloc(32, 4));
+const OTHER = StrKey.encodeContract(Buffer.alloc(32, 5));
+const XLM = xlmToken();
+
+const call = (contract, fn, args, subs = []) => new xdr.SorobanAuthorizedInvocation({
+  function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({
+    contractAddress: new Address(contract).toScAddress(),
+    functionName: fn,
+    args: args.map((a) => (typeof a === 'bigint' ? nativeToScVal(a, { type: 'i128' }) : new Address(a).toScVal())),
+  })),
+  subInvocations: subs,
+});
+const entry = (root) => new xdr.SorobanAuthorizationEntry({ credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(), rootInvocation: root });
+const transfer = (token, amount, { from = OWNER, to = SAFE, subs = [] } = {}) => call(token, 'transfer', [from, to, amount], subs);
+const migrate = (subs, owner = OWNER) => call(MOVER, 'migrate', [owner], subs);
+const expect = { mover: MOVER, owner: OWNER, safe: SAFE, amounts: new Map([[TUSD, 250n], [DSOR, 1234n]]), xlmAmount: 900n };
+const goodTree = () => [transfer(TUSD, 250n), transfer(DSOR, 1234n), transfer(XLM, 900n)];
+
+test('the move authorizes exactly migrate and full transfers to the safe', () => {
+  assert.deepEqual(migrateAuthProblems([entry(migrate(goodTree()))], expect), []);
+});
+
+test('a token that asks for more authorization inside its transfer is refused', () => {
+  const hostile = transfer(DSOR, 1234n, { subs: [transfer(OTHER, 1n, { to: OTHER })] });
+  const p = migrateAuthProblems([entry(migrate([transfer(TUSD, 250n), hostile, transfer(XLM, 900n)]))], expect);
+  assert.match(p.join(), /asks for more authorization inside its transfer/);
+});
+
+test('an unlisted contract, a wrong destination or a wrong amount is refused', () => {
+  const extra = migrateAuthProblems([entry(migrate([...goodTree(), call(OTHER, 'approve', [OWNER, OTHER])]))], expect);
+  assert.match(extra.join(), /unexpected authorization: approve/);
+  const elsewhere = migrateAuthProblems([entry(migrate([transfer(TUSD, 250n, { to: OTHER }), transfer(DSOR, 1234n), transfer(XLM, 900n)]))], expect);
+  assert.match(elsewhere.join(), /goes to .* not the safe/);
+  const partial = migrateAuthProblems([entry(migrate([transfer(TUSD, 249n), transfer(DSOR, 1234n), transfer(XLM, 900n)]))], expect);
+  assert.match(partial.join(), /moves 249, expected 250/);
+  const tooMuchXlm = migrateAuthProblems([entry(migrate([transfer(TUSD, 250n), transfer(DSOR, 1234n), transfer(XLM, 901n)]))], expect);
+  assert.match(tooMuchXlm.join(), /moves 901, expected 900/);
+});
+
+test('a missing token transfer, a different root call or another owner is refused', () => {
+  const missing = migrateAuthProblems([entry(migrate([transfer(TUSD, 250n), transfer(XLM, 900n)]))], expect);
+  assert.match(missing.join(), /no transfer of .* should move 1234/);
+  const notMover = migrateAuthProblems([entry(call(OTHER, 'migrate', [OWNER], goodTree()))], expect);
+  assert.match(notMover.join(), /instead of the mover's migrate/);
+  const otherOwner = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 9)).publicKey();
+  assert.match(migrateAuthProblems([entry(migrate(goodTree(), otherOwner))], expect).join(), /migrate is for/);
+  assert.match(migrateAuthProblems([], expect).join(), /found 0/);
 });

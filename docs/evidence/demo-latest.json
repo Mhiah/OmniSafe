@@ -1,34 +1,34 @@
 {
   "network": "testnet",
-  "started": "2026-12-16T02:37:31.725Z",
+  "started": "2026-12-16T02:59:38.886Z",
   "steps": [
     {
       "step": "move",
-      "hash": "350b665dc372da22abb3bd52bab66f646e78599739ef68c0c9fa88288a8c6313",
-      "fee": "4414325",
-      "envelopeBytes": 30992,
-      "xlmMoved": "99974825177",
-      "safe": "CCPSRWQ6YWYN3E4Q4ZO4CWPY7PPGI3VJCZR2FYUSRTW2WKK6GQZJ4GWO"
+      "hash": "658802a2d3d6a2909ec7d816c9f1e1c214cb1be4c3c66bbd63ce2bb54c6c57f7",
+      "fee": "5144578",
+      "envelopeBytes": 31548,
+      "xlmMoved": "99973985907",
+      "safe": "CBFW5K6ZHHMBNNUEAED4WCPGAAWHUWOPG5NEENLNDPTRXVXKILDK7KI5"
     },
     {
       "step": "spend_main_key",
-      "hash": "99850352de6c39fa2820150709af4df3ea8666d522680f1ab390f2209712abc9",
+      "hash": "691783955bd2d1eff6dded60f7e0d3c5e9557b952b994ddafebe144498c7c157",
       "status": "SUCCESS",
       "fee": "26819",
       "envelopeBytes": 8208
     },
     {
       "step": "spend_wrong_key",
-      "hash": "785bc319b000da9b6da44dcf9441c003bd098015d74e8f49b174b47d3ad457ab",
+      "hash": "949b565df11bfa4a83636dd503cc699cce271cd62b513dc618a56490022c92d8",
       "status": "FAILED",
       "safeError": 1
     },
     {
       "step": "close",
-      "hash": "a90772ec65ca755f4f570d3161d2b8fb62661ae02f8b672157f4a38f9ebf7c0c",
+      "hash": "66314057eedecc6745742134439b1565f6e4a96b0286c602aae76853d67dc17a",
       "fee": "300",
-      "lastXlm": "20759998",
-      "sentTo": "GC3T7577BZECADS2DSTSNZDCXJ562TJUC7OGKIB6TBYWSESFB5F44ZTG"
+      "lastXlm": "20869015",
+      "sentTo": "GBR5E3YHHUXDD66UJUIVBGGQNPRX5AAKIZQBVYGT2CZDQ6OQQDSWNN6H"
     }
   ],
   "checks": [
@@ -36,6 +36,16 @@
       "check": "nothing that blocks a full move (offers, pools, unclaimed balances, extra signers...)",
       "pass": true,
       "detail": ""
+    },
+    {
+      "check": "DSOR is found even though Horizon's balance list does not show it",
+      "pass": true,
+      "detail": "Horizon lists TEUR, TUSD; the token contract says 1234.5678901 DSOR"
+    },
+    {
+      "check": "the one signature authorized only the move: migrate, plus one full transfer per asset into the safe",
+      "pass": true,
+      "detail": "4 transfers, all from the old account to CBFW5K6Z..."
     },
     {
       "check": "TEUR: all of it is in the safe, none in the old account",
@@ -48,9 +58,14 @@
       "detail": "250.0000000 in safe, 0.0000000 left"
     },
     {
+      "check": "DSOR: all of it is in the safe, none in the old account",
+      "pass": true,
+      "detail": "1234.5678901 in safe, 0.0000000 left"
+    },
+    {
       "check": "XLM above the reserve is in the safe",
       "pass": true,
-      "detail": "9997.4825177 XLM"
+      "detail": "9997.3985907 XLM"
     },
     {
       "check": "the main key can spend",
@@ -70,33 +85,54 @@
     {
       "check": "the refused attempt moved nothing",
       "pass": true,
-      "detail": "9987.4825177 XLM in safe"
+      "detail": "9987.3985907 XLM in safe"
     },
     {
-      "check": "the old account no longer exists, so it holds nothing",
+      "check": "the old account no longer exists, so it has no XLM and no trustlines",
       "pass": true,
       "detail": ""
     },
     {
+      "check": "DSOR: nothing left at the old address, read on-chain from the token contract",
+      "pass": true,
+      "detail": "0.0000000 DSOR"
+    },
+    {
       "check": "every XLM is accounted for: moved + fees + last XLM at close",
       "pass": true,
-      "detail": "9997.4825177 + 0.4414325 + 2.0759998 + 0.0000300 = 9999.9999800 of 9999.9999800"
+      "detail": "9997.3985907 + 0.5144578 + 2.0869015 + 0.0000300 = 9999.9999800 of 9999.9999800"
     }
   ],
   "mover": "CCPQWLMVDGGDO44E2N4SCQUJNB3ASZGP22SX4US2O2XJM4SZXZIPPAJ6",
+  "sorobanToken": {
+    "contract": "CAWVVZ45GAGXRHVBD2PLW4CGYB5ZCF3UMHAOUXSQ3L5YAIZNQND456IP",
+    "wasmHash": "f4e116641fa35b9a79a17050ec89b12c25420afb46db0b1302293d7a3db37eb9",
+    "deploy": "ba1043e92fdc171d8f7c380438fa6ee2f55a34daa2577a46867efc85e22f5895",
+    "mint": "44296e2578a17c92588920640fc8a92c21a9be8174ad8f3f5429bc07f7f4a73b"
+  },
   "before": {
     "xlm": "99999999800",
     "tokens": [
       {
         "code": "TEUR",
+        "kind": "classic",
+        "contract": "CCF32WTUBAX7EVIT3N55KC4HRHJ4BQBPYDEQWF4DLS3LLGIQMMG4IPMV",
         "balance": "900000000"
       },
       {
         "code": "TUSD",
+        "kind": "classic",
+        "contract": "CCCA6NOSJDSV56DQL3TZVYEQMOLBMGKJT3PS3B6VI5SLQMR4PQHS7DXP",
         "balance": "2500000000"
+      },
+      {
+        "code": "DSOR",
+        "kind": "soroban",
+        "contract": "CAWVVZ45GAGXRHVBD2PLW4CGYB5ZCF3UMHAOUXSQ3L5YAIZNQND456IP",
+        "balance": "12345678901"
       }
     ]
   },
-  "finished": "2026-12-16T02:38:31.957Z",
+  "finished": "2026-12-16T03:01:02.806Z",
   "result": "all checks passed"
 }

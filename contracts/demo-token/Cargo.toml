@@ -1,0 +1,17 @@
+[package]
+name = "omnisafe-demo-token"
+description = "Demo only: a minimal SEP-41 token that lives purely on Soroban (no classic asset, no trustline), used to prove the move takes such tokens too."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

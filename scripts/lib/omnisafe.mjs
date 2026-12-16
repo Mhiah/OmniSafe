@@ -24,12 +24,30 @@ export const horizon = new Horizon.Server(TESTNET.horizonUrl);
 export const networkId = () => hash(Buffer.from(TESTNET.passphrase));
 export const xlmToken = () => Asset.native().contractId(TESTNET.passphrase);
 export const txUrl = (h) => `${TESTNET.explorer}/tx/${h}`;
-export const fmt = (stroops) => {
-  const s = BigInt(stroops);
+/** An integer amount of a token with `decimals` decimal places, as text. */
+export const fmtUnits = (units, decimals = 7) => {
+  const s = BigInt(units);
   const neg = s < 0n;
   const a = neg ? -s : s;
-  return `${neg ? '-' : ''}${a / STROOPS}.${(a % STROOPS).toString().padStart(7, '0')}`;
+  if (decimals === 0) return `${neg ? '-' : ''}${a}`;
+  const one = 10n ** BigInt(decimals);
+  return `${neg ? '-' : ''}${a / one}.${(a % one).toString().padStart(decimals, '0')}`;
 };
+export const fmt = (stroops) => fmtUnits(stroops, 7);
+
+/**
+ * Exact decimal text (as Horizon returns balances, e.g. "922337203685.4775807")
+ * to an integer number of units. No floating point, so large balances keep
+ * every digit. Refuses anything that isn't a plain non-negative decimal with
+ * at most `decimals` places.
+ */
+export function parseUnits(text, decimals = 7) {
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(String(text).trim());
+  if (!m) throw new TypeError(`not an amount: ${text}`);
+  const frac = m[2] ?? '';
+  if (frac.length > decimals) throw new RangeError(`more than ${decimals} decimal places: ${text}`);
+  return BigInt(m[1]) * 10n ** BigInt(decimals) + BigInt(frac.padEnd(decimals, '0') || '0');
+}
 
 // ------------------------------------------------------------------ keys
 
@@ -102,11 +120,18 @@ export async function chargedFee(txHash) {
   throw new TxError(`fee for ${txHash} not found on Horizon`);
 }
 
-/** Simulates, assembles, signs with `signer` (the source) and submits a contract call. */
-export async function invoke(signer, op) {
+/**
+ * Simulates, assembles, signs with `signer` (the source) and submits a contract call.
+ * `checkSimulation(sim)` may return a list of problems; if it returns any,
+ * nothing is signed or sent. The move uses it to check exactly what the old
+ * account's signature would authorize (see `migrateAuthProblems`).
+ */
+export async function invoke(signer, op, { checkSimulation } = {}) {
   const raw = await build(signer.publicKey(), op);
   const sim = await rpcServer.simulateTransaction(raw);
   if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`simulation failed: ${sim.error ?? 'restore needed'}`, sim);
+  const problems = checkSimulation ? checkSimulation(sim) : [];
+  if (problems.length) throw new TxError(`refused to sign: ${problems.join('; ')}`, { problems, sim });
   const tx = rpc.assembleTransaction(raw, sim).build();
   tx.sign(signer);
   const out = await sendAndWait(tx);
@@ -182,28 +207,80 @@ export async function deployMover(signer, moverWasmHash, safeWasmHash) {
   return { ...r, mover: Address.fromScVal(r.returnValue).toString() };
 }
 
+/**
+ * DEMO ONLY: deploys contracts/demo-token, a token that lives purely on
+ * Soroban, with `signer` as its admin (who can mint).
+ */
+export async function deployDemoToken(signer, wasmHash, { decimals = 7, name, symbol }) {
+  const r = await invoke(signer, Operation.createCustomContract({
+    address: new Address(signer.publicKey()),
+    wasmHash,
+    salt: randomBytes(32),
+    constructorArgs: [
+      new Address(signer.publicKey()).toScVal(),
+      nativeToScVal(decimals, { type: 'u32' }),
+      nativeToScVal(name, { type: 'string' }),
+      nativeToScVal(symbol, { type: 'string' }),
+    ],
+  }));
+  return { ...r, token: Address.fromScVal(r.returnValue).toString() };
+}
+
 // ------------------------------------------------------------- inventory
 
 /**
- * Everything an account holds or has open, from Horizon. `blockers` lists
- * anything the move can't take along automatically, so it's never silently left.
+ * Reads a token that lives only on Soroban (no classic asset, no trustline):
+ * its symbol, decimals and `holder`'s balance, straight from the token
+ * contract. Horizon's account balances never list these, and closing the
+ * account does not remove them, so the user names them by contract ID.
  */
-export async function inventory(publicKey) {
+export async function sorobanToken(contract, holder, reader) {
+  if (!StrKey.isValidContract(contract)) throw new TypeError(`not a token contract ID (C...): ${contract}`);
+  const [symbol, decimals, balance] = await Promise.all([
+    read(contract, 'symbol', [], reader),
+    read(contract, 'decimals', [], reader),
+    tokenBalance(contract, holder, reader),
+  ]);
+  return { kind: 'soroban', code: String(symbol), contract, decimals: Number(decimals), balance };
+}
+
+/**
+ * Everything an account holds or has open. Classic tokens and XLM come from
+ * Horizon. Tokens that live only on Soroban can't be discovered from the
+ * account, so the caller lists them by contract ID in `sorobanTokens`; each is
+ * read from its contract. `reader` is any existing account used to run the
+ * read-only simulations (it signs nothing); it defaults to `publicKey` and
+ * must be given once the account is closed. `blockers` lists anything the
+ * move can't take along automatically, so it's never silently left.
+ *
+ * A closed account still reports its Soroban token balances: those are
+ * contract data keyed by the address and outlive the account.
+ */
+export async function inventory(publicKey, { sorobanTokens: extra = [], reader = publicKey } = {}) {
+  const xlmId = xlmToken();
+  const wanted = [...new Set(extra)];
+  if (wanted.includes(xlmId)) throw new TypeError('XLM is read from the account itself; do not list its token contract');
+
   let acct;
   try {
     acct = await horizon.loadAccount(publicKey);
   } catch (e) {
-    if (e?.response?.status === 404) return { exists: false, xlm: 0n, tokens: [], blockers: [] };
-    throw e;
+    if (e?.response?.status !== 404) throw e;
   }
-  const native = acct.balances.find((b) => b.asset_type === 'native');
-  const toStroops = (s) => BigInt(Math.round(Number(s) * 1e7));
-  const tokens = acct.balances
+  const classicTokens = !acct ? [] : acct.balances
     .filter((b) => b.asset_type === 'credit_alphanum4' || b.asset_type === 'credit_alphanum12')
     .map((b) => {
       const asset = new Asset(b.asset_code, b.asset_issuer);
-      return { code: b.asset_code, issuer: b.asset_issuer, asset, contract: asset.contractId(TESTNET.passphrase), balance: toStroops(b.balance) };
+      return { kind: 'classic', code: b.asset_code, issuer: b.asset_issuer, asset, contract: asset.contractId(TESTNET.passphrase), decimals: 7, balance: parseUnits(b.balance) };
     });
+  // A listed contract that is a classic token the account already holds is
+  // that same balance (its Stellar Asset Contract), so it isn't counted twice.
+  const known = new Set(classicTokens.map((t) => t.contract));
+  const soroban = await Promise.all(wanted.filter((c) => !known.has(c)).map((c) => sorobanToken(c, publicKey, reader)));
+  const tokens = [...classicTokens, ...soroban];
+  if (!acct) return { exists: false, xlm: 0n, tokens, blockers: [] };
+
+  const native = acct.balances.find((b) => b.asset_type === 'native');
   const blockers = [];
   const pools = acct.balances.filter((b) => b.asset_type === 'liquidity_pool_shares');
   if (pools.length) blockers.push(`${pools.length} liquidity pool position(s): withdraw them first`);
@@ -221,7 +298,7 @@ export async function inventory(publicKey) {
   }
   return {
     exists: true,
-    xlm: toStroops(native.balance),
+    xlm: parseUnits(native.balance),
     subentries: acct.subentry_count,
     minBalance: (2n + BigInt(acct.subentry_count) + BigInt(acct.num_sponsoring ?? 0) - BigInt(acct.num_sponsored ?? 0)) * BASE_RESERVE,
     tokens,
@@ -247,6 +324,84 @@ export function migrateOp({ mover, owner, main, backup, recoveryDelay, tokens, x
     nativeToScVal(xlmAmount, { type: 'i128' }),
   );
 }
+
+/** One authorized call in an authorization tree, decoded: contract, function, args, children. */
+// XDR fields are plain properties in stellar-sdk 17 and accessor methods in
+// older versions; read either.
+const field = (o, k) => (typeof o?.[k] === 'function' ? o[k]() : o?.[k]);
+
+function decodeInvocation(inv) {
+  const fn = field(inv, 'function');
+  const subs = (field(inv, 'subInvocations') ?? []).map(decodeInvocation);
+  let c;
+  try {
+    c = field(fn, 'contractFn');
+  } catch {
+    c = undefined; // older SDKs throw when the union holds another arm
+  }
+  if (!c) return { kind: 'not a contract call (e.g. a contract deployment)', subs };
+  return {
+    kind: 'call',
+    contract: Address.fromScAddress(field(c, 'contractAddress')).toString(),
+    fn: String(field(c, 'functionName')),
+    args: field(c, 'args').map((a) => scValToNative(a)),
+    subs,
+  };
+}
+
+/**
+ * Checks what the old account's one signature on the move would authorize,
+ * from the move's simulation, before anything is signed. Listing a Soroban
+ * token means running that token's code with the owner's authorization in
+ * effect, and a hostile token could try to use it for something else (move
+ * another token, approve a spender). So the only tree accepted is:
+ *
+ *   mover.migrate(owner, ...)
+ *     token.transfer(owner, safe, amount)   for each listed token, its full balance
+ *     xlm.transfer(owner, safe, xlmAmount)  if any XLM moves
+ *
+ * with nothing under any transfer. Returns the problems found; empty means
+ * the signature authorizes exactly the move and nothing else.
+ *
+ * `amounts` maps each listed token's contract ID to the balance that must move.
+ */
+export function migrateAuthProblems(entries, { mover, owner, safe, amounts, xlmAmount }) {
+  const problems = [];
+  const xlm = xlmToken();
+  const expected = new Map([...amounts].map(([k, v]) => [k, BigInt(v)]));
+  if (xlmAmount > 0n) expected.set(xlm, BigInt(xlmAmount));
+  if (entries.length !== 1) problems.push(`expected one authorization (the old account's), found ${entries.length}`);
+  for (const entry of entries) {
+    const root = decodeInvocation(field(entry, 'rootInvocation'));
+    if (root.kind !== 'call' || root.contract !== mover || root.fn !== 'migrate') {
+      problems.push(`authorizes ${root.fn ?? root.kind} on ${root.contract ?? '?'} instead of the mover's migrate`);
+      continue;
+    }
+    if (root.args[0] !== owner) problems.push(`migrate is for ${root.args[0]}, not ${owner}`);
+    const seen = new Set();
+    for (const sub of root.subs) {
+      const where = `${sub.fn ?? sub.kind} on ${sub.contract ?? '?'}`;
+      if (sub.kind !== 'call' || sub.fn !== 'transfer' || !expected.has(sub.contract)) {
+        problems.push(`unexpected authorization: ${where}`);
+        continue;
+      }
+      if (seen.has(sub.contract)) problems.push(`token ${sub.contract} is moved twice`);
+      seen.add(sub.contract);
+      const [from, to, amount] = sub.args;
+      if (from !== owner) problems.push(`transfer on ${sub.contract} is from ${from}, not the old account`);
+      if (to !== safe) problems.push(`transfer on ${sub.contract} goes to ${to}, not the safe ${safe}`);
+      if (BigInt(amount) !== expected.get(sub.contract)) problems.push(`transfer on ${sub.contract} moves ${amount}, expected ${expected.get(sub.contract)}`);
+      if (sub.subs.length) problems.push(`token ${sub.contract} asks for more authorization inside its transfer: ${sub.subs.map((s) => s.fn ?? s.kind).join(', ')}`);
+    }
+    for (const [c, amt] of expected) {
+      if (amt > 0n && !seen.has(c)) problems.push(`no transfer of ${c} in the authorization, but it should move ${amt}`);
+    }
+  }
+  return problems;
+}
+
+/** `invoke` hook for the move: checks the simulated authorization with `migrateAuthProblems`. */
+export const checkMigrateAuth = (expect) => (sim) => migrateAuthProblems(sim.result?.auth ?? [], expect);
 
 /**
  * Works out how much XLM can move: everything above the minimum balance the
@@ -326,10 +481,14 @@ export async function spendFromSafe({ safe, token, to, amount, key, feePayer, ex
 
 // ----------------------------------------------------------------- close
 
-/** Removes the old account's (now empty) trustlines and closes it into `destination` (a G... address). */
+/**
+ * Removes the old account's (now empty) trustlines and closes it into
+ * `destination` (a G... address). Soroban-only tokens have no trustline;
+ * their balances outlive the account, which is why the move must take them.
+ */
 export function closeOps(inv, destination) {
   return [
-    ...inv.tokens.map((t) => Operation.changeTrust({ asset: t.asset, limit: '0' })),
+    ...inv.tokens.filter((t) => t.kind === 'classic').map((t) => Operation.changeTrust({ asset: t.asset, limit: '0' })),
     Operation.accountMerge({ destination }),
   ];
 }
