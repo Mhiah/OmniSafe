@@ -450,6 +450,15 @@ export function signSafeEntry(entry, key, expiryLedger) {
  */
 export async function spendFromSafe({ safe, token, to, amount, key, feePayer, expectFailure = false, goodKey }) {
   const op = new Contract(token).call('transfer', new Address(safe).toScVal(), new Address(to).toScVal(), nativeToScVal(amount, { type: 'i128' }));
+  return callAsSafe({ op, key, feePayer, expectFailure, goodKey });
+}
+
+/**
+ * Submits any contract call that needs the safe's authorization (a spend, or
+ * the safe's own `rotate`, `start_backup_change`, `cancel_recovery`), signed
+ * with the ML-DSA-87 `key`. Same options as `spendFromSafe`.
+ */
+export async function callAsSafe({ op, key, feePayer, expectFailure = false, goodKey }) {
   const raw = await build(feePayer.publicKey(), op);
   // 1. Record which authorization the safe must give.
   const rec = await rpcServer.simulateTransaction(raw);
@@ -477,6 +486,85 @@ export async function spendFromSafe({ safe, token, to, amount, key, feePayer, ex
     hash: out.hash, status: out.status, fee: await chargedFee(out.hash), envelopeBytes: out.envelopeBytes,
     cpu: Number(sim2.cost?.cpuInsns ?? 0), errorCode: out.status === 'SUCCESS' ? undefined : contractErrorCode(out.res),
   };
+}
+
+// ----------------------------------------------------------- key changes
+//
+// Each key change is proven by a signature over `keyMessage(safe, action,
+// nonce, fingerprint)` at the safe's current nonce (docs/MESSAGES.md). Calls
+// the main key approves go through `callAsSafe`; calls proven only by
+// signatures in their arguments (the backup key's) can be sent by anyone.
+
+/** The safe's stored state: key fingerprints, nonce, pending recovery and backup change. */
+export async function safeState(safe, reader) {
+  const s = await read(safe, 'state', [], reader);
+  const fp = (b) => (b ? Buffer.from(b) : null);
+  return {
+    mainKey: fp(s.main_key), backupKey: fp(s.backup_key), recoveryDelay: BigInt(s.recovery_delay), nonce: BigInt(s.nonce),
+    recoveryKey: fp(s.recovery_key), recoveryReadyAt: BigInt(s.recovery_ready_at),
+    pendingBackup: fp(s.pending_backup), backupReadyAt: BigInt(s.backup_ready_at),
+  };
+}
+
+const keyProof = async (safe, action, signer, fpOf, reader) => {
+  const { nonce } = await safeState(safe, reader);
+  return signMl(signer, keyMessage(safe, action, nonce, fpOf));
+};
+
+/** Replaces the main key at once. Approved by the current main key; `newKey` signs too. */
+export async function rotateMain({ safe, main, newKey, feePayer }) {
+  const sig = await keyProof(safe, 'rotate', newKey, fingerprint(newKey.publicKey), feePayer.publicKey());
+  return callAsSafe({ op: new Contract(safe).call('rotate', bytes(newKey.publicKey), bytes(sig)), key: main, feePayer });
+}
+
+/** Starts a time-locked backup change. Approved by the main key; `newBackup` signs too. */
+export async function startBackupChange({ safe, main, newBackup, feePayer }) {
+  const sig = await keyProof(safe, 'start_backup_change', newBackup, fingerprint(newBackup.publicKey), feePayer.publicKey());
+  return callAsSafe({ op: new Contract(safe).call('start_backup_change', bytes(newBackup.publicKey), bytes(sig)), key: main, feePayer });
+}
+
+/** Cancels a pending backup change. Signed by the current backup key; anyone can send it. */
+export async function cancelBackupChange({ safe, backup, feePayer }) {
+  const { pendingBackup } = await safeState(safe, feePayer.publicKey());
+  if (!pendingBackup) throw new TxError('no backup change is pending');
+  const sig = await keyProof(safe, 'cancel_backup_change', backup, pendingBackup, feePayer.publicKey());
+  return invoke(feePayer, new Contract(safe).call('cancel_backup_change', bytes(backup.publicKey), bytes(sig)));
+}
+
+/** Finishes a backup change once its delay is over. Anyone can send it. */
+export const finishBackupChange = ({ safe, feePayer }) => invoke(feePayer, new Contract(safe).call('finish_backup_change'));
+
+/** Starts recovery of a lost main key. The backup key and the new main key sign; anyone can send it. */
+export async function startRecovery({ safe, backup, newMain, feePayer }) {
+  const { nonce } = await safeState(safe, feePayer.publicKey());
+  const msg = keyMessage(safe, 'start_recovery', nonce, fingerprint(newMain.publicKey));
+  return invoke(feePayer, new Contract(safe).call(
+    'start_recovery', bytes(newMain.publicKey), bytes(signMl(newMain, msg)), bytes(backup.publicKey), bytes(signMl(backup, msg)),
+  ));
+}
+
+/** Cancels a pending recovery. Approved by the main key. */
+export const cancelRecovery = ({ safe, main, feePayer }) => callAsSafe({ op: new Contract(safe).call('cancel_recovery'), key: main, feePayer });
+
+/** Finishes a recovery once its delay is over. Anyone can send it. */
+export const finishRecovery = ({ safe, feePayer }) => invoke(feePayer, new Contract(safe).call('finish_recovery'));
+
+/**
+ * Runs `send` once the network's clock has reached `readyAt` (seconds). Waits
+ * on the wall clock first, then retries while the contract still says "not
+ * ready", since ledger time can trail the wall clock by a few seconds.
+ */
+export async function whenReady(readyAt, send, { tries = 12, gapMs = 5000 } = {}) {
+  const wait = Number(readyAt) * 1000 - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait + 2000));
+  for (let i = 1; ; i++) {
+    try {
+      return await send();
+    } catch (e) {
+      if (i >= tries || !/NotReady|Error\(Contract, #(4|7)\)/.test(`${e.message} ${JSON.stringify(e.detail?.error ?? '')}`)) throw e;
+      await new Promise((r) => setTimeout(r, gapMs));
+    }
+  }
 }
 
 // ----------------------------------------------------------------- close

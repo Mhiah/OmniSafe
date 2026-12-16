@@ -9,16 +9,21 @@
 // 5. Spends from the safe with the main key (accepted) and the backup key (refused on-chain).
 // 6. Closes the old account. Its last XLM, which can't go to a contract, goes to a G... address.
 // 7. Checks automatically that nothing was left behind, reading the Soroban
-//    token on-chain (closing an account doesn't remove it), and saves every hash to docs/evidence/.
+//    token on-chain (closing an account doesn't remove it).
+// 8. Runs every key change on the safe: rotate; a backup change cancelled by
+//    the backup key; a recovery cancelled by the main key; a backup change and
+//    a recovery each finished after the wait; then spends with the recovered
+//    key and shows the replaced key refused. Saves every hash to docs/evidence/.
 //
 // Throwaway keys and test XLM only. Nothing is read from or written to your own wallet.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Address, Contract, nativeToScVal } from '@stellar/stellar-sdk';
 import {
-  Asset, Keypair, Operation, TESTNET, checkMigrateAuth, classic, closeOps, deployDemoToken, deployMover, extendCode,
-  fingerprint, fmt, fmtUnits, fund, inventory, invoke, migrateAuthProblems, migrateOp, newKey, planXlm, read,
-  safeAddressFor, spendFromSafe, tokenBalance, txUrl, uploadWasm, xlmToken,
+  Asset, Keypair, Operation, TESTNET, cancelBackupChange, cancelRecovery, checkMigrateAuth, classic, closeOps,
+  deployDemoToken, deployMover, extendCode, finishBackupChange, finishRecovery, fingerprint, fmt, fmtUnits, fund,
+  inventory, invoke, migrateAuthProblems, migrateOp, newKey, planXlm, read, rotateMain, safeAddressFor, safeState,
+  spendFromSafe, startBackupChange, startRecovery, tokenBalance, txUrl, uploadWasm, whenReady, xlmToken,
 } from './lib/omnisafe.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
@@ -211,6 +216,71 @@ table(rows);
 const accounted = plan.amount + moved.fee + lastXlm + closed.fee;
 check('every XLM is accounted for: moved + fees + last XLM at close', accounted === before.xlm,
   `${fmt(plan.amount)} + ${fmt(moved.fee)} + ${fmt(lastXlm)} + ${fmt(closed.fee)} = ${fmt(accounted)} of ${fmt(before.xlm)}`);
+
+head(7, `Changing keys on the safe (recovery delay ${RECOVERY_DELAY} s for the demo)`);
+const hex16 = (b) => `${Buffer.from(b).toString('hex').slice(0, 16)}...`;
+const fpHex = (k) => fingerprint(k.publicKey).toString('hex');
+const st = () => safeState(safe, relayer.publicKey());
+const keyStep = (name, r, extra = {}) => step(name, { hash: r.hash, fee: String(r.fee), ...extra });
+
+// a. Rotate: the main key replaces itself at once.
+const main2 = newKey();
+const rot = await rotateMain({ safe, main, newKey: main2, feePayer: relayer });
+line(`   rotate: main key is now ${hex16(fingerprint(main2.publicKey))} (approved by the old main key, signed by the new one)`);
+keyStep('rotate_main_key', rot);
+check('rotate replaced the main key at once', (await st()).mainKey.toString('hex') === fpHex(main2));
+
+// b. A backup change waits, and the backup key can cancel it. This is what
+//    stops someone who has stolen the main key from quietly swapping the backup.
+const unwanted = newKey();
+const sb1 = await startBackupChange({ safe, main: main2, newBackup: unwanted, feePayer: relayer });
+const afterStart = await st();
+line(`   backup change started by the main key: waits until ${new Date(Number(afterStart.backupReadyAt) * 1000).toISOString()}`);
+keyStep('start_backup_change', sb1);
+check('a backup change does not take effect at once', afterStart.backupKey.toString('hex') === fpHex(backup) && afterStart.pendingBackup?.toString('hex') === fpHex(unwanted));
+const cb = await cancelBackupChange({ safe, backup, feePayer: relayer });
+line('   the current backup key cancelled it');
+keyStep('cancel_backup_change_by_backup_key', cb);
+const afterCancel = await st();
+check('the backup key can cancel a backup change it did not start', afterCancel.pendingBackup === null && afterCancel.backupKey.toString('hex') === fpHex(backup));
+
+// c. A recovery the main key didn't want: the main key cancels it.
+const intruder = newKey();
+const sr1 = await startRecovery({ safe, backup, newMain: intruder, feePayer: relayer });
+keyStep('start_recovery', sr1);
+const cr = await cancelRecovery({ safe, main: main2, feePayer: relayer });
+line('   a recovery was started with the backup key, and the main key cancelled it');
+keyStep('cancel_recovery_by_main_key', cr);
+check('the main key can cancel a recovery', (await st()).recoveryKey === null);
+
+// d. A wanted backup change, finished after the wait.
+const backup2 = newKey();
+const sb2 = await startBackupChange({ safe, main: main2, newBackup: backup2, feePayer: relayer });
+keyStep('start_backup_change', sb2);
+const ready2 = (await st()).backupReadyAt;
+line(`   new backup change started; finishing it after the wait...`);
+const fb = await whenReady(ready2, () => finishBackupChange({ safe, feePayer: relayer }));
+keyStep('finish_backup_change', fb);
+check('after the wait, the backup change takes effect', (await st()).backupKey.toString('hex') === fpHex(backup2));
+
+// e. Lost main key: the new backup key recovers the safe after the wait.
+const main3 = newKey();
+const sr2 = await startRecovery({ safe, backup: backup2, newMain: main3, feePayer: relayer });
+keyStep('start_recovery', sr2);
+const ready3 = (await st()).recoveryReadyAt;
+line('   recovery started with the backup key; finishing it after the wait...');
+const fr = await whenReady(ready3, () => finishRecovery({ safe, feePayer: relayer }));
+keyStep('finish_recovery', fr);
+check('after the wait, recovery makes the new key the main key', (await st()).mainKey.toString('hex') === fpHex(main3));
+
+const spend3 = await spendFromSafe({ safe, token: xlmToken(), to: relayer.publicKey(), amount: 10_000_000n, key: main3, feePayer: relayer });
+line(`   the recovered main key sent 1 XLM from the safe`);
+step('spend_recovered_key', { hash: spend3.hash, status: spend3.status, fee: String(spend3.fee) });
+check('the recovered main key can spend', spend3.status === 'SUCCESS');
+const old = await spendFromSafe({ safe, token: xlmToken(), to: relayer.publicKey(), amount: 10_000_000n, key: main2, goodKey: main3, feePayer: relayer, expectFailure: true });
+step('spend_replaced_key', { hash: old.hash, status: old.status, safeError: old.errorCode });
+line(`   the replaced main key tried to spend: ${old.status === 'SUCCESS' ? 'ACCEPTED (wrong!)' : 'refused on-chain'}`);
+check('a replaced main key is refused on-chain with WrongKey (#1)', old.status === 'FAILED' && old.errorCode === 1, `contract error #${old.errorCode}`);
 
 evidence.finished = new Date().toISOString();
 evidence.result = failed === 0 ? 'all checks passed' : `${failed} check(s) failed`;

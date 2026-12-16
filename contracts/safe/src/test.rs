@@ -91,9 +91,11 @@ fn created_with_both_keys_proven() {
             st.recovery_delay,
             st.nonce,
             st.recovery_key,
-            st.recovery_ready_at
+            st.recovery_ready_at,
+            st.pending_backup,
+            st.backup_ready_at
         ),
-        (DELAY, 0, None, 0)
+        (DELAY, 0, None, 0, None, 0)
     );
 }
 
@@ -198,7 +200,7 @@ fn key_changes_need_the_safes_own_authorization() {
         .try_rotate(&new.public(&env), &new.sign(&env, &msg))
         .is_err());
     assert!(safe
-        .try_change_backup(
+        .try_start_backup_change(
             &new.public(&env),
             &new.sign(&env, &safe.backup_message(&new.fp(&env)))
         )
@@ -240,25 +242,132 @@ fn rotate_needs_the_new_key_to_sign() {
     );
 }
 
+// ------------------------------------------------------------ backup change
+
+fn start_backup_change(env: &Env, safe: &SafeClient, new_backup: &Key) -> u64 {
+    let msg = safe.backup_message(&new_backup.fp(env));
+    safe.start_backup_change(&new_backup.public(env), &new_backup.sign(env, &msg))
+}
+
+fn try_recovery_with(env: &Env, safe: &SafeClient, backup: &Key, new: &Key) -> Result<u64, Error> {
+    let m = safe.recovery_message(&new.fp(env));
+    match safe.try_start_recovery(
+        &new.public(env),
+        &new.sign(env, &m),
+        &backup.public(env),
+        &backup.sign(env, &m),
+    ) {
+        Ok(Ok(v)) => Ok(v),
+        Err(Ok(e)) => Err(e),
+        other => panic!("unexpected result: {:?}", other.is_ok()),
+    }
+}
+
 #[test]
-fn change_backup_replaces_the_backup_key() {
+fn backup_change_waits_out_the_delay_then_replaces_the_backup_key() {
     let env = env();
     let (main, old_backup, new_backup) = (Key::new(1), Key::new(2), Key::new(7));
     let (_, safe) = create(&env, &main, &old_backup);
+    env.mock_all_auths(); // stands in for the main key's approval of the call
+    let ready = start_backup_change(&env, &safe, &new_backup);
+    assert_eq!(ready, START + DELAY);
+    let st = safe.state();
+    assert_eq!((st.pending_backup, st.backup_ready_at), (Some(new_backup.fp(&env)), START + DELAY));
+    assert_eq!(st.backup_key, old_backup.fp(&env), "nothing changes before the wait is over");
+
+    env.ledger().set_timestamp(START + DELAY - 1);
+    assert_eq!(safe.try_finish_backup_change(), Err(Ok(Error::BackupChangeNotReady)));
+
+    env.ledger().set_timestamp(START + DELAY);
+    safe.finish_backup_change();
+    let st = safe.state();
+    assert_eq!((st.backup_key, st.pending_backup, st.backup_ready_at), (new_backup.fp(&env), None, 0));
+    // The old backup can no longer start a recovery; the new one can.
+    assert_eq!(try_recovery_with(&env, &safe, &old_backup, &Key::new(9)), Err(Error::WrongKey));
+    assert!(try_recovery_with(&env, &safe, &new_backup, &Key::new(9)).is_ok());
+}
+
+#[test]
+fn the_backup_key_can_cancel_a_backup_change_it_did_not_start() {
+    let env = env();
+    let (stolen_main, owners_backup, thiefs_key) = (Key::new(1), Key::new(2), Key::new(66));
+    let (_, safe) = create(&env, &stolen_main, &owners_backup);
+    env.mock_all_auths(); // the thief has the main key
+    start_backup_change(&env, &safe, &thiefs_key);
+
+    // Neither the main key nor any other key can sign the cancel.
+    let msg = safe.cancel_backup_message(&thiefs_key.fp(&env));
+    for k in [&stolen_main, &thiefs_key, &Key::new(8)] {
+        assert_eq!(
+            safe.try_cancel_backup_change(&k.public(&env), &k.sign(&env, &msg)),
+            Err(Ok(Error::WrongKey))
+        );
+    }
+    // The backup key's public key with someone else's signature traps.
+    assert!(safe
+        .try_cancel_backup_change(&owners_backup.public(&env), &stolen_main.sign(&env, &msg))
+        .is_err());
+
+    let sig = owners_backup.sign(&env, &msg);
+    safe.cancel_backup_change(&owners_backup.public(&env), &sig);
+    env.ledger().set_timestamp(START + DELAY + 1);
+    assert_eq!(safe.try_finish_backup_change(), Err(Ok(Error::NoBackupChange)));
+    assert_eq!(safe.state().backup_key, owners_backup.fp(&env));
+
+    // The same signed cancel can't be used again: the nonce moved on, and a
+    // new change by the thief needs a new cancel.
+    start_backup_change(&env, &safe, &thiefs_key);
+    assert!(safe.try_cancel_backup_change(&owners_backup.public(&env), &sig).is_err());
+    assert_eq!(safe.state().pending_backup, Some(thiefs_key.fp(&env)));
+}
+
+#[test]
+fn backup_change_refuses_a_second_change_a_key_in_use_or_a_missing_new_key_signature() {
+    let env = env();
+    let (main, backup, new) = (Key::new(1), Key::new(2), Key::new(7));
+    let (_, safe) = create(&env, &main, &backup);
     env.mock_all_auths();
-    let msg = safe.backup_message(&new_backup.fp(&env));
-    safe.change_backup(&new_backup.public(&env), &new_backup.sign(&env, &msg));
-    assert_eq!(safe.state().backup_key, new_backup.fp(&env));
-    // The old backup can no longer start a recovery.
-    let k = Key::new(9);
-    let m = safe.recovery_message(&k.fp(&env));
-    let r = safe.try_start_recovery(
-        &k.public(&env),
-        &k.sign(&env, &m),
-        &old_backup.public(&env),
-        &old_backup.sign(&env, &m),
+    let msg = safe.backup_message(&new.fp(&env));
+    assert!(safe
+        .try_start_backup_change(&new.public(&env), &Key::new(8).sign(&env, &msg))
+        .is_err());
+    for k in [&main, &backup] {
+        let m = safe.backup_message(&k.fp(&env));
+        assert_eq!(
+            safe.try_start_backup_change(&k.public(&env), &k.sign(&env, &m)),
+            Err(Ok(Error::KeyInUse))
+        );
+    }
+    start_backup_change(&env, &safe, &new);
+    let other = Key::new(9);
+    let m = safe.backup_message(&other.fp(&env));
+    assert_eq!(
+        safe.try_start_backup_change(&other.public(&env), &other.sign(&env, &m)),
+        Err(Ok(Error::BackupChangePending))
     );
-    assert_eq!(r, Err(Ok(Error::WrongKey)));
+    assert_eq!(safe.try_cancel_backup_change(&backup.public(&env), &backup.sign(&env, &safe.cancel_backup_message(&new.fp(&env)))), Ok(Ok(())));
+    assert_eq!(
+        safe.try_cancel_backup_change(&backup.public(&env), &backup.sign(&env, &safe.cancel_backup_message(&new.fp(&env)))),
+        Err(Ok(Error::NoBackupChange))
+    );
+}
+
+#[test]
+fn a_finished_recovery_drops_the_old_main_keys_backup_change() {
+    let env = env();
+    let (stolen_main, owners_backup, thiefs_key, owners_new_main) =
+        (Key::new(1), Key::new(2), Key::new(66), Key::new(5));
+    let (_, safe) = create(&env, &stolen_main, &owners_backup);
+    env.mock_all_auths();
+    start_backup_change(&env, &safe, &thiefs_key);
+    // A pending backup change does not stop the backup key from recovering.
+    assert!(try_recovery_with(&env, &safe, &owners_backup, &owners_new_main).is_ok());
+    env.ledger().set_timestamp(START + DELAY);
+    safe.finish_recovery();
+    let st = safe.state();
+    assert_eq!((st.main_key, st.pending_backup, st.backup_ready_at), (owners_new_main.fp(&env), None, 0));
+    assert_eq!(safe.try_finish_backup_change(), Err(Ok(Error::NoBackupChange)));
+    assert_eq!(safe.state().backup_key, owners_backup.fp(&env));
 }
 
 // ----------------------------------------------------------------- recovery
@@ -380,6 +489,8 @@ fn message_bytes_match_the_shared_vectors() {
     const NETWORK_ID: &str = "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472";
     const SETUP: &str = "0000001000000001000000060000000f0000000b6f6d6e69736166655f7631000000000d00000020cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000000f0000000573657475700000000000000d0000002001010101010101010101010101010101010101010101010101010101010101010000000d00000020020202020202020202020202020202020202020202020202020202020202020200000005000000000000003c";
     const ROTATE: &str = "0000001000000001000000060000000f0000000b6f6d6e69736166655f7631000000000d00000020cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472000000120000000103a04295c631bef1ba615aee8646ba4468229af60544c3968cfb89d1283a0f2e0000000f00000006726f7461746500000000000500000000000000000000000d000000200202020202020202020202020202020202020202020202020202020202020202";
+    const START_BACKUP: &str = "0000001000000001000000060000000f0000000b6f6d6e69736166655f7631000000000d00000020cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472000000120000000103a04295c631bef1ba615aee8646ba4468229af60544c3968cfb89d1283a0f2e0000000f0000001373746172745f6261636b75705f6368616e6765000000000500000000000000000000000d000000200202020202020202020202020202020202020202020202020202020202020202";
+    const CANCEL_BACKUP: &str = "0000001000000001000000060000000f0000000b6f6d6e69736166655f7631000000000d00000020cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472000000120000000103a04295c631bef1ba615aee8646ba4468229af60544c3968cfb89d1283a0f2e0000000f0000001463616e63656c5f6261636b75705f6368616e67650000000500000000000000000000000d000000200202020202020202020202020202020202020202020202020202020202020202";
     let hex = |b: &Bytes| -> std::string::String {
         b.iter().map(|x| std::format!("{:02x}", x)).collect()
     };
@@ -417,8 +528,8 @@ fn message_bytes_match_the_shared_vectors() {
             DELAY,
         ),
     );
-    assert_eq!(
-        hex(&SafeClient::new(&env, &at).rotate_message(&two)),
-        ROTATE
-    );
+    let at_safe = SafeClient::new(&env, &at);
+    assert_eq!(hex(&at_safe.rotate_message(&two)), ROTATE);
+    assert_eq!(hex(&at_safe.backup_message(&two)), START_BACKUP);
+    assert_eq!(hex(&at_safe.cancel_backup_message(&two)), CANCEL_BACKUP);
 }

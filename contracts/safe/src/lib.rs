@@ -14,11 +14,15 @@
 //!   stored as SHA-256 fingerprints; the full key travels with each signature.
 //!   Both prove they can sign when the safe is created, so a mistyped key can't
 //!   lock the funds away.
-//! - Rotation: the main key can replace itself or the backup key. The new key
-//!   must sign too.
+//! - Rotation: the main key can replace itself at once. The new key must sign too.
+//! - Backup change: the main key can replace the backup key, but only after
+//!   the same waiting period as recovery, and the current backup key can
+//!   cancel it during the wait. So whoever holds the main key can't quietly
+//!   take the backup key away from the owner who keeps it offline.
 //! - Recovery: a lost main key is replaced through the backup key, but only
 //!   after a waiting period. The main key can cancel during the wait, which
-//!   protects against a stolen backup key.
+//!   protects against a stolen backup key. A finished recovery also drops any
+//!   pending backup change, since that was started by the old main key.
 //!
 //! Only this account's own authorization is post-quantum. The Stellar
 //! transaction that carries it is still signed by its source account with
@@ -60,6 +64,8 @@ enum DataKey {
     Nonce,
     RecoveryKey,
     RecoveryReadyAt,
+    PendingBackup,
+    BackupReadyAt,
 }
 
 /// The signature this account accepts: the full ML-DSA-87 public key (which
@@ -86,6 +92,10 @@ pub struct SafeState {
     pub recovery_key: Option<BytesN<32>>,
     /// Ledger time (seconds) from which the pending recovery can be finished. 0 if none.
     pub recovery_ready_at: u64,
+    /// Fingerprint the pending backup change will switch the backup key to.
+    pub pending_backup: Option<BytesN<32>>,
+    /// Ledger time (seconds) from which the pending backup change can be finished. 0 if none.
+    pub backup_ready_at: u64,
 }
 
 #[contracterror]
@@ -102,6 +112,12 @@ pub enum Error {
     RecoveryNotReady = 4,
     /// A recovery is already pending.
     RecoveryPending = 5,
+    /// No backup change is pending.
+    NoBackupChange = 6,
+    /// The backup change waiting period is not over.
+    BackupChangeNotReady = 7,
+    /// A backup change is already pending.
+    BackupChangePending = 8,
 }
 
 #[contractevent]
@@ -115,6 +131,15 @@ pub struct SafeCreated {
 pub struct MainKeyRotated {
     pub main_key: BytesN<32>,
 }
+
+#[contractevent]
+pub struct BackupChangeStarted {
+    pub new_key: BytesN<32>,
+    pub ready_at: u64,
+}
+
+#[contractevent]
+pub struct BackupChangeCancelled {}
 
 #[contractevent]
 pub struct BackupKeyChanged {
@@ -165,6 +190,7 @@ impl Safe {
         s.set(&DataKey::RecoveryDelay, &recovery_delay);
         s.set(&DataKey::Nonce, &0u64);
         s.set(&DataKey::RecoveryReadyAt, &0u64);
+        s.set(&DataKey::BackupReadyAt, &0u64);
         bump(&env);
         SafeCreated {
             main_key: main,
@@ -203,16 +229,21 @@ impl Safe {
         Ok(())
     }
 
-    /// Replaces the backup key, for example if it may have been seen. Needs the
-    /// safe's own authorization and the new backup key's signature over
-    /// `backup_message`.
-    pub fn change_backup(
+    /// Starts replacing the backup key, for example if it may have been seen.
+    /// Needs the safe's own authorization (the main key) and the new backup
+    /// key's signature over `backup_message`. The new key takes over only
+    /// after the recovery delay, and the current backup key can cancel until
+    /// then (`cancel_backup_change`). Returns the time it can be finished.
+    pub fn start_backup_change(
         env: Env,
         new_key: BytesN<KEY_LEN>,
         new_sig: BytesN<SIG_LEN>,
-    ) -> Result<(), Error> {
+    ) -> Result<u64, Error> {
         env.current_contract_address().require_auth();
         let st = state(&env);
+        if st.pending_backup.is_some() {
+            return Err(Error::BackupChangePending);
+        }
         let new_fp = fingerprint(&env, &new_key);
         if new_fp == st.main_key || new_fp == st.backup_key {
             return Err(Error::KeyInUse);
@@ -220,10 +251,60 @@ impl Safe {
         verify(
             &env,
             &new_key,
-            &key_msg(&env, "change_backup", st.nonce, &new_fp),
+            &key_msg(&env, "start_backup_change", st.nonce, &new_fp),
             &new_sig,
         );
+        let ready_at = env.ledger().timestamp().saturating_add(st.recovery_delay);
+        let s = env.storage().instance();
+        s.set(&DataKey::PendingBackup, &new_fp);
+        s.set(&DataKey::BackupReadyAt, &ready_at);
+        next_nonce(&env, st.nonce);
+        BackupChangeStarted {
+            new_key: new_fp,
+            ready_at,
+        }
+        .publish(&env);
+        Ok(ready_at)
+    }
+
+    /// Stops a pending backup change. Signed by the current backup key over
+    /// `cancel_backup_message`, so the owner who keeps the backup offline can
+    /// stop a change they didn't start, even if the main key was stolen.
+    pub fn cancel_backup_change(
+        env: Env,
+        backup_key: BytesN<KEY_LEN>,
+        backup_sig: BytesN<SIG_LEN>,
+    ) -> Result<(), Error> {
+        let st = state(&env);
+        let pending = st.pending_backup.ok_or(Error::NoBackupChange)?;
+        if fingerprint(&env, &backup_key) != st.backup_key {
+            return Err(Error::WrongKey);
+        }
+        verify(
+            &env,
+            &backup_key,
+            &key_msg(&env, "cancel_backup_change", st.nonce, &pending),
+            &backup_sig,
+        );
+        clear_backup_change(&env);
+        next_nonce(&env, st.nonce);
+        BackupChangeCancelled {}.publish(&env);
+        Ok(())
+    }
+
+    /// Makes the pending backup key the backup key once the delay is over.
+    /// Anyone can call it: the main key and the new backup key already signed.
+    pub fn finish_backup_change(env: Env) -> Result<(), Error> {
+        let st = state(&env);
+        let new_fp = st.pending_backup.ok_or(Error::NoBackupChange)?;
+        if env.ledger().timestamp() < st.backup_ready_at {
+            return Err(Error::BackupChangeNotReady);
+        }
+        if new_fp == st.main_key {
+            return Err(Error::KeyInUse);
+        }
         env.storage().instance().set(&DataKey::BackupKey, &new_fp);
+        clear_backup_change(&env);
         next_nonce(&env, st.nonce);
         BackupKeyChanged { backup_key: new_fp }.publish(&env);
         Ok(())
@@ -294,6 +375,12 @@ impl Safe {
         s.set(&DataKey::MainKey, &new_fp);
         s.remove(&DataKey::RecoveryKey);
         s.set(&DataKey::RecoveryReadyAt, &0u64);
+        // A backup change still pending was started by the old main key, which
+        // the owner has just replaced because it was lost (or stolen).
+        if st.pending_backup.is_some() {
+            clear_backup_change(&env);
+            BackupChangeCancelled {}.publish(&env);
+        }
         next_nonce(&env, st.nonce);
         RecoveryFinished { main_key: new_fp }.publish(&env);
         Ok(())
@@ -313,9 +400,15 @@ impl Safe {
         key_msg(&env, "rotate", state(&env).nonce, &new_key)
     }
 
-    /// Bytes the new backup key signs for `change_backup`, at the current nonce.
+    /// Bytes the new backup key signs for `start_backup_change`, at the current nonce.
     pub fn backup_message(env: Env, new_key: BytesN<32>) -> Bytes {
-        key_msg(&env, "change_backup", state(&env).nonce, &new_key)
+        key_msg(&env, "start_backup_change", state(&env).nonce, &new_key)
+    }
+
+    /// Bytes the current backup key signs for `cancel_backup_change`: they
+    /// name the pending key being cancelled, at the current nonce.
+    pub fn cancel_backup_message(env: Env, pending_key: BytesN<32>) -> Bytes {
+        key_msg(&env, "cancel_backup_change", state(&env).nonce, &pending_key)
     }
 
     /// Bytes the backup key and the new key sign for `start_recovery`, at the current nonce.
@@ -409,7 +502,15 @@ fn state(env: &Env) -> SafeState {
         nonce: s.get(&DataKey::Nonce).unwrap(),
         recovery_key: s.get(&DataKey::RecoveryKey),
         recovery_ready_at: s.get(&DataKey::RecoveryReadyAt).unwrap(),
+        pending_backup: s.get(&DataKey::PendingBackup),
+        backup_ready_at: s.get(&DataKey::BackupReadyAt).unwrap(),
     }
+}
+
+fn clear_backup_change(env: &Env) {
+    let s = env.storage().instance();
+    s.remove(&DataKey::PendingBackup);
+    s.set(&DataKey::BackupReadyAt, &0u64);
 }
 
 fn next_nonce(env: &Env, nonce: u64) {

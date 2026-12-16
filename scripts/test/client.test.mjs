@@ -65,6 +65,13 @@ test('rotate message matches the vector the Rust contract checks', () => {
   assert.equal(hex(keyMessage(v.safe, 'rotate', v.nonce, Buffer.from(v.newFingerprint, 'hex'))), v.message);
 });
 
+test('backup change and cancel messages match the vectors the Rust contract checks', () => {
+  const s = vectors.startBackupChange;
+  assert.equal(hex(keyMessage(s.safe, 'start_backup_change', s.nonce, Buffer.from(s.newFingerprint, 'hex'))), s.message);
+  const c = vectors.cancelBackupChange;
+  assert.equal(hex(keyMessage(c.safe, 'cancel_backup_change', c.nonce, Buffer.from(c.pendingFingerprint, 'hex'))), c.message);
+});
+
 test('the message changes with the nonce, action and network-bound fields', () => {
   const v = vectors.rotate;
   const fp = Buffer.from(v.newFingerprint, 'hex');

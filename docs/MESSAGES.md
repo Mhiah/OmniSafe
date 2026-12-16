@@ -47,22 +47,28 @@ Key changes are proven by signing the XDR encoding of one `ScVal` of type
 
 It names no contract address, so the keys can sign before the safe exists.
 
-### Rotate, change backup, start recovery
+### Rotate, backup change, recovery
 
 | # | Field | ScVal type |
 | --- | --- | --- |
 | 1 | Tag `omnisafe_v1` | `SCV_SYMBOL` |
 | 2 | Network id | `SCV_BYTES` (32) |
 | 3 | The safe | `SCV_ADDRESS` |
-| 4 | Action: `rotate`, `change_backup` or `start_recovery` | `SCV_SYMBOL` |
+| 4 | Action (see below) | `SCV_SYMBOL` |
 | 5 | The safe's current nonce | `SCV_U64` |
-| 6 | New key fingerprint | `SCV_BYTES` (32) |
+| 6 | Key fingerprint (see below) | `SCV_BYTES` (32) |
 
-| Action | Signed by |
-| --- | --- |
-| `rotate` | the new main key (the call itself is authorized by the current main key) |
-| `change_backup` | the new backup key (the call is authorized by the main key) |
-| `start_recovery` | the backup key and the new main key |
+| Action | Field 6 | Signed by | Takes effect |
+| --- | --- | --- | --- |
+| `rotate` | the new main key | the new main key (the call itself is authorized by the current main key) | at once |
+| `start_backup_change` | the new backup key | the new backup key (the call is authorized by the main key) | after the recovery delay, with `finish_backup_change` |
+| `cancel_backup_change` | the pending backup key being cancelled | the current backup key | at once |
+| `start_recovery` | the new main key | the backup key and the new main key | after the recovery delay, with `finish_recovery` |
 
-The safe returns the exact bytes from `rotate_message`, `backup_message` and
+Every key change, including a cancel or a finish, moves the nonce on, so a
+signed message works once. The safe returns the exact bytes from
+`rotate_message`, `backup_message`, `cancel_backup_message` and
 `recovery_message`, so a client can check it builds them the same way.
+`scripts/test/vectors.json` holds fixed vectors for `setup`, `rotate`,
+`start_backup_change` and `cancel_backup_change`, checked by both the Rust and
+the JavaScript tests.

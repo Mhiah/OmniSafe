@@ -1,34 +1,91 @@
 {
   "network": "testnet",
-  "started": "2026-12-16T02:59:38.886Z",
+  "started": "2026-12-16T03:06:35.018Z",
   "steps": [
     {
       "step": "move",
-      "hash": "658802a2d3d6a2909ec7d816c9f1e1c214cb1be4c3c66bbd63ce2bb54c6c57f7",
-      "fee": "5144578",
+      "hash": "80c1a3b3e80573fd723b896b7119e8597612762843b2745feb8dc838d5b810be",
+      "fee": "5546369",
       "envelopeBytes": 31548,
-      "xlmMoved": "99973985907",
-      "safe": "CBFW5K6ZHHMBNNUEAED4WCPGAAWHUWOPG5NEENLNDPTRXVXKILDK7KI5"
+      "xlmMoved": "99973523852",
+      "safe": "CCTKTCBJS232DMF4VUBPQMTTFDMPYVUPEFWCORMTCHSY74U6RSVLPIWU"
     },
     {
       "step": "spend_main_key",
-      "hash": "691783955bd2d1eff6dded60f7e0d3c5e9557b952b994ddafebe144498c7c157",
+      "hash": "35c5f1fd33c10094edbe615dbce8daf06e8dc3125bd684dcfc897ab194a9196c",
       "status": "SUCCESS",
-      "fee": "26819",
+      "fee": "26823",
       "envelopeBytes": 8208
     },
     {
       "step": "spend_wrong_key",
-      "hash": "949b565df11bfa4a83636dd503cc699cce271cd62b513dc618a56490022c92d8",
+      "hash": "8ff8f31afd504f2ec3d102c0d5942c024b5aa805ec7b466f2d7d533c754dbd75",
       "status": "FAILED",
       "safeError": 1
     },
     {
       "step": "close",
-      "hash": "66314057eedecc6745742134439b1565f6e4a96b0286c602aae76853d67dc17a",
+      "hash": "d8c02f326e149eecc401c3411c6e5bedfc8f771a3c5fa97d760e630968298fc3",
       "fee": "300",
-      "lastXlm": "20869015",
-      "sentTo": "GBR5E3YHHUXDD66UJUIVBGGQNPRX5AAKIZQBVYGT2CZDQ6OQQDSWNN6H"
+      "lastXlm": "20929279",
+      "sentTo": "GAHGKJX3X7UEJIA4CGTAW6V4Q5C63SXQNCAJKMYZTYWPF4MF5B7UJ65I"
+    },
+    {
+      "step": "rotate_main_key",
+      "hash": "036b2a50eb95d6f1881e2a57f6b7fd70fa68b1e5b7f52480b5d28ecfc9ebf4ef",
+      "fee": "57111"
+    },
+    {
+      "step": "start_backup_change",
+      "hash": "65411c0c5398b39ccfd2fca7dbc0cc708f3cc8aa30b3222cccdb8c5a026e3d87",
+      "fee": "691428"
+    },
+    {
+      "step": "cancel_backup_change_by_backup_key",
+      "hash": "4c29358c882a1cb5ea77dd4ea67893fbbd50f9b20afe32667cce5130855b0d3b",
+      "fee": "20579"
+    },
+    {
+      "step": "start_recovery",
+      "hash": "cb7479ce575be81a563ae6f1925e0da547dc63a8b94226ea8e027e9d3a5a0cc1",
+      "fee": "638744"
+    },
+    {
+      "step": "cancel_recovery_by_main_key",
+      "hash": "26c9112cd1a31476dcd067c392417d9fccb720e6b237d752b6c5e2834171409d",
+      "fee": "23844"
+    },
+    {
+      "step": "start_backup_change",
+      "hash": "a826b4f11a96bce9147ed93b9d24d5df19d4b291a98f708d1e1230fe6c8aab15",
+      "fee": "691426"
+    },
+    {
+      "step": "finish_backup_change",
+      "hash": "f7e296c75677e17cc847c20fb077e14bfe5d2563f05d47e0ecabf30fe66bdf52",
+      "fee": "3525"
+    },
+    {
+      "step": "start_recovery",
+      "hash": "71c98112ff26951175308f620a4a9ef900de776b619248a8818627617f7a46a3",
+      "fee": "639037"
+    },
+    {
+      "step": "finish_recovery",
+      "hash": "a6552e23ac552a1ba5a3274fc070b7c72a9d6257f3aadfe75a3c301aff67a119",
+      "fee": "3506"
+    },
+    {
+      "step": "spend_recovered_key",
+      "hash": "31b918ac9f0831030bff4225fc1e90111ec08b448280a3586de4e17ed369c6b2",
+      "status": "SUCCESS",
+      "fee": "26823"
+    },
+    {
+      "step": "spend_replaced_key",
+      "hash": "09ef921f07e07f61b8a4049c77dd0c75e0e1bcb1bc7487ac369fc2bbc1e648b8",
+      "status": "FAILED",
+      "safeError": 1
     }
   ],
   "checks": [
@@ -45,7 +102,7 @@
     {
       "check": "the one signature authorized only the move: migrate, plus one full transfer per asset into the safe",
       "pass": true,
-      "detail": "4 transfers, all from the old account to CBFW5K6Z..."
+      "detail": "4 transfers, all from the old account to CCTKTCBJ..."
     },
     {
       "check": "TEUR: all of it is in the safe, none in the old account",
@@ -65,7 +122,7 @@
     {
       "check": "XLM above the reserve is in the safe",
       "pass": true,
-      "detail": "9997.3985907 XLM"
+      "detail": "9997.3523852 XLM"
     },
     {
       "check": "the main key can spend",
@@ -85,7 +142,7 @@
     {
       "check": "the refused attempt moved nothing",
       "pass": true,
-      "detail": "9987.3985907 XLM in safe"
+      "detail": "9987.3523852 XLM in safe"
     },
     {
       "check": "the old account no longer exists, so it has no XLM and no trustlines",
@@ -100,15 +157,55 @@
     {
       "check": "every XLM is accounted for: moved + fees + last XLM at close",
       "pass": true,
-      "detail": "9997.3985907 + 0.5144578 + 2.0869015 + 0.0000300 = 9999.9999800 of 9999.9999800"
+      "detail": "9997.3523852 + 0.5546369 + 2.0929279 + 0.0000300 = 9999.9999800 of 9999.9999800"
+    },
+    {
+      "check": "rotate replaced the main key at once",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "a backup change does not take effect at once",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "the backup key can cancel a backup change it did not start",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "the main key can cancel a recovery",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "after the wait, the backup change takes effect",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "after the wait, recovery makes the new key the main key",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "the recovered main key can spend",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "a replaced main key is refused on-chain with WrongKey (#1)",
+      "pass": true,
+      "detail": "contract error #1"
     }
   ],
-  "mover": "CCPQWLMVDGGDO44E2N4SCQUJNB3ASZGP22SX4US2O2XJM4SZXZIPPAJ6",
+  "mover": "CCE26D34O7K7CUL3OUXMCFZRL2NSKEQGLUCZKYI42CNENOWON46EOEOH",
   "sorobanToken": {
-    "contract": "CAWVVZ45GAGXRHVBD2PLW4CGYB5ZCF3UMHAOUXSQ3L5YAIZNQND456IP",
+    "contract": "CDGCIZH6FS44JHQ5GDQSAICAXKEIGFT6HCPLBZDVJDG77DDBKHTEICWY",
     "wasmHash": "f4e116641fa35b9a79a17050ec89b12c25420afb46db0b1302293d7a3db37eb9",
-    "deploy": "ba1043e92fdc171d8f7c380438fa6ee2f55a34daa2577a46867efc85e22f5895",
-    "mint": "44296e2578a17c92588920640fc8a92c21a9be8174ad8f3f5429bc07f7f4a73b"
+    "deploy": "1c66631e5de3bcc10639b708845ce4542416c3bc68cc7604abe1d5c95e30bbae",
+    "mint": "fefe45571edb105b5685edb4e4a554e13a5f62ad1d389e5d74c972657b866f10"
   },
   "before": {
     "xlm": "99999999800",
@@ -116,23 +213,23 @@
       {
         "code": "TEUR",
         "kind": "classic",
-        "contract": "CCF32WTUBAX7EVIT3N55KC4HRHJ4BQBPYDEQWF4DLS3LLGIQMMG4IPMV",
+        "contract": "CBWB7X3WHHU6W47E5IBOVNAFF43I5L3G4P666JHIACJQNAUFKCFSXJUB",
         "balance": "900000000"
       },
       {
         "code": "TUSD",
         "kind": "classic",
-        "contract": "CCCA6NOSJDSV56DQL3TZVYEQMOLBMGKJT3PS3B6VI5SLQMR4PQHS7DXP",
+        "contract": "CBCTIO4ARX2R4EZEQSLYUTTRMUZKX5J7VDO6FTWOFL2ZVR3AQ2QTIF53",
         "balance": "2500000000"
       },
       {
         "code": "DSOR",
         "kind": "soroban",
-        "contract": "CAWVVZ45GAGXRHVBD2PLW4CGYB5ZCF3UMHAOUXSQ3L5YAIZNQND456IP",
+        "contract": "CDGCIZH6FS44JHQ5GDQSAICAXKEIGFT6HCPLBZDVJDG77DDBKHTEICWY",
         "balance": "12345678901"
       }
     ]
   },
-  "finished": "2026-12-16T03:01:02.806Z",
+  "finished": "2026-12-16T03:13:36.208Z",
   "result": "all checks passed"
 }
