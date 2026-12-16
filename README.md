@@ -91,8 +91,9 @@ key guarding the money is public from the day the account is made. That's safe
 today. A large enough quantum computer could turn a public key into the private
 key and sign for the account.
 
-Stellar's Quantum Preparedness Plan adds quantum-safe (ML-DSA) signers to `G...`
-accounts in Q1 2027. Until then, the only way to put money that already exists
+Stellar's [Quantum Preparedness Plan](https://stellar.org/blog/foundation-news/introducing-the-quantum-preparedness-plan)
+lets every `G...` account add a quantum-safe signer in 2027, through a later
+protocol change. Until then, the only way to put money that already exists
 behind a quantum-safe key is to move it into a contract account that checks
 ML-DSA signatures, which Protocol 30 (CAP-87) made possible. Doing that by hand
 means making an ML-DSA key (no normal wallet makes one), deploying a contract
