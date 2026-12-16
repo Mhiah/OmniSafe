@@ -5,6 +5,17 @@
 > waiting period on backup changes, and the mover was redeployed). For what
 > is current, read the [README](../README.md) and
 > [`deployments/testnet.json`](../deployments/testnet.json).
+>
+> **Done since this snapshot (as of 2026-12-16):**
+> - M1: warn only (Mia's decision). M2: backup changes now wait out the delay (contract redeployed).
+> - Every key change (rotate, backup change, recovery, cancels) runs in `npm run demo` on testnet (M6).
+> - Client fixes: exact balance parsing; issuer-approval check (M3); deployment kept alive to about 2027-06-14 with restore handling (M4); a definite answer for slow transactions (M5); read-only checks that a network hiccup can't break.
+> - The client is browser-safe (Web Crypto, `@noble/hashes`, no `Buffer`), proven by a testnet move from a web page.
+> - License: MIT. README rewritten in full.
+>
+> **Still open:** the web app, the live link, a clean-clone run, an independent
+> review, the submission, the optional video and Lumen Loop page, and the
+> smaller gaps (paging past 200, muxed close, surge fees, `#[should_panic]` reasons).
 
 Written on 2026-12-15 (Lagos time, UTC+1) when the project moved from a Claude
 chat session to Claude Code. It holds everything needed to carry on without
@@ -130,7 +141,7 @@ The repo name **OmniSafe** stayed for the new idea ("all safe").
   - `2363277` change of direction: the safe and mover contracts
   - `5e62a28` testnet demo, client library, fee fix, deployment
   - `b497a32` dev tooling (Agent-Native skills, CLAUDE.md), JS tests, shared vectors
-- License: none yet. Mia hasn't chosen one; MIT was suggested.
+- License: MIT, chosen by Mia on 2026-12-16 (`LICENSE`). (On 2026-12-15 there was none yet.)
 
 ### Layout
 
@@ -386,7 +397,7 @@ From the review on 2026-12-15. There are no critical findings.
 - **An independent review.** All evidence so far comes from the builder's own
   runs, so a separate reviewer should score the project against the judging
   criteria and the top rivals.
-- **The license.**
+- ~~**The license.**~~ Done 2026-12-16: MIT (`LICENSE`).
 - **The optional wide-format demo video.**
 - **The DoraHacks submission.**
 - **Claiming a Lumen Loop page** (lumenloop.com) after building.
@@ -565,8 +576,8 @@ Rules:
 6. **Make the client browser-safe** (Web Crypto, no `node:crypto` or `Buffer`
    dependence), and keep `npm test` green.
 7. **Build the web app** (section 11), screen by screen, with previews before each push.
-8. **Deploy the live link,** do a clean-clone run, update the README with the
-   final evidence, and choose a license.
+8. **Deploy the live link,** do a clean-clone run, and update the README with
+   the final evidence. (License: done, MIT.)
 9. **Get an independent review** against the judging criteria and the top
    rivals, then fix the weakest score.
 10. **Submit on DoraHacks** before 2026-12-29 20:00 UTC. Optional: the wide
