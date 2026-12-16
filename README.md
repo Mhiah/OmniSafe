@@ -78,8 +78,9 @@ waiting period so it can finish in one run; a real owner would choose days.
 | Spend with the recovered key | Accepted: 1 XLM sent. | [31b918…](https://stellar.expert/explorer/testnet/tx/31b918ac9f0831030bff4225fc1e90111ec08b448280a3586de4e17ed369c6b2) |
 | Spend with the replaced main key | Refused on-chain with `WrongKey` (#1). | [09ef92…](https://stellar.expert/explorer/testnet/tx/09ef921f07e07f61b8a4049c77dd0c75e0e1bcb1bc7487ac369fc2bbc1e648b8) |
 
-The demo runs 22 checks itself, exits with an error if any fails, and saves
-every result and hash to `docs/evidence/demo-latest.json`.
+The demo runs its checks itself (22 in this run), exits with an error if any
+fails, and saves every result and hash. This run's file is
+[`docs/evidence/demo-2026-12-16T03-06.json`](docs/evidence/demo-2026-12-16T03-06.json).
 
 ## The problem
 
@@ -357,12 +358,14 @@ Mover:
 Demo token: mint and transfer, no overspending or negative amounts, transfers
 need the sender's authorization, an allowance is spent once.
 
-`npm test` runs 16 offline tests of the JavaScript client:
+`npm test` runs 19 offline tests of the JavaScript client:
 - ML-DSA-87 key and signature sizes, the `omnisafe/v1` context, a flipped bit failing, and the signed messages (setup, rotate, backup change and its cancel) matching the same vectors the Rust tests check.
 - Balances parse exactly, including the largest possible classic balance, which floating point would round.
 - What the move's signature authorizes: the exact expected tree passes; a token that asks for more authorization inside its transfer, an unlisted contract, a transfer to anywhere but the safe, a wrong amount, a missing token, a different root call or another owner is each refused.
+- Against a simulated network: a call that needs a restore sends the restore first, paid by the signer, then simulates again; a call that doesn't sends nothing extra; expired or missing entries show no lifetime left.
 
-`npm run demo` runs 22 checks on testnet (see [the result](#the-result-on-testnet)).
+`npm run demo` runs 23 checks on testnet: the 22 in [the result](#the-result-on-testnet),
+plus a check that the shared deployment has at least 60 days of lifetime left.
 
 ## How to run
 
@@ -394,7 +397,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 32 tests
 npm install
-npm test                 # 16 offline tests
+npm test                 # 19 offline tests
 ```
 
 ### Run the whole move on testnet
@@ -403,8 +406,9 @@ npm test                 # 16 offline tests
 npm run demo
 ```
 
-It makes an account holding XLM, two classic tokens and one Soroban-only
-token, lists everything in it, makes the ML-DSA-87 keys, checks what the one
+It first checks that the shared deployment has at least 60 days of lifetime
+left (and extends it if not). Then it makes an account holding XLM, two
+classic tokens and one Soroban-only token, lists everything in it, makes the ML-DSA-87 keys, checks what the one
 signature would authorize, moves everything into a safe with it, spends from
 the safe with the main key and with a wrong key, closes the old account, and
 checks that nothing was left behind. Then it runs every key change on the
@@ -413,12 +417,32 @@ cancelled by the main key, and a backup change and a recovery each finished
 after the 60-second wait.
 
 It prints a link for every transaction, saves them to
-`docs/evidence/demo-latest.json`, and exits with an error if any check fails.
+`docs/evidence/demo-<start time>.json` (and a copy as `demo-latest.json`),
+and exits with an error if any check fails.
 It takes a few minutes, mostly the two 60-second waits.
 
 It uses the contracts already deployed on testnet (`deployments/testnet.json`).
 If your build of the safe differs, or testnet has been reset, it deploys your
 build first and updates that file.
+
+### Keeping the deployment alive
+
+Everything stored on Soroban has a lifetime that someone must pay to extend.
+When it runs out the entry is archived: nothing is lost, but it can't be used
+until it is restored. The mover's code and record and the safe code are
+shared by every user, so OmniSafe keeps them alive:
+
+- **Extended to 180 days**, the most testnet allows, on 2026-12-16
+  ([177a0e…](https://stellar.expert/explorer/testnet/tx/177a0eb541d19364c2a28a63f1be547a46e6c338c6943f2e348aebce8c5b637c)),
+  so they last until about 2027-06-14. Each safe extends its own record when it
+  is used.
+- **Anyone can extend them again** with `npm run keep-alive`, which pays from a
+  throwaway Friendbot account. Each demo run also checks them and extends them
+  if any has under 60 days left.
+- **If one expires anyway,** the client sees that the network asks for a
+  restore, sends that restore, then makes the call. Without this, Stellar's
+  library treats "restore needed" as a successful simulation and the call
+  would be sent and fail.
 
 ### Troubleshooting
 
@@ -455,8 +479,8 @@ Everything above can be checked without trusting this README.
    sha256sum mover.wasm safe.wasm  # a136ba26…, 87e1331c…
    ```
 
-3. **Every transaction happened.** Each hash in this README and in
-   `docs/evidence/demo-latest.json` opens on
+3. **Every transaction happened.** Each hash in this README and in the
+   files in `docs/evidence/` opens on
    [stellar.expert](https://stellar.expert/explorer/testnet).
 
 4. **Run it again yourself** with `npm run demo`. It makes new accounts and a
@@ -469,6 +493,7 @@ Everything above can be checked without trusting this README.
 | Mover contract | [`CCE26D34O7K7CUL3OUXMCFZRL2NSKEQGLUCZKYI42CNENOWON46EOEOH`](https://stellar.expert/explorer/testnet/contract/CCE26D34O7K7CUL3OUXMCFZRL2NSKEQGLUCZKYI42CNENOWON46EOEOH) (deployed in [95809e…](https://stellar.expert/explorer/testnet/tx/95809e3f125efe1147a7c532bfe0c59d02793660f25e56933ac267c595f60922)) |
 | Safe Wasm hash | `87e1331cda18755e2fed59a4d62290b72ab705f3bb1013adc1d70d20a7438a2c` (uploaded in [9b18f4…](https://stellar.expert/explorer/testnet/tx/9b18f46251779999bc718a76ea5b6c48359ea09cfccf1fdbe26eb56a79a3192c)) |
 | Mover Wasm hash | `a136ba2630b23b6040e375b85e36cd6d29399630553ffdacf6018d46c72d1df2` |
+| Lifetime | Mover code, mover record and safe code extended to 180 days on 2026-12-16 ([177a0e…](https://stellar.expert/explorer/testnet/tx/177a0eb541d19364c2a28a63f1be547a46e6c338c6943f2e348aebce8c5b637c)) |
 | Safe made in the run above | [`CCTKTCBJS232DMF4VUBPQMTTFDMPYVUPEFWCORMTCHSY74U6RSVLPIWU`](https://stellar.expert/explorer/testnet/contract/CCTKTCBJS232DMF4VUBPQMTTFDMPYVUPEFWCORMTCHSY74U6RSVLPIWU) |
 | XLM token (testnet) | `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` |
 
@@ -485,12 +510,12 @@ Said plainly, so nothing here is mistaken for finished:
   and `Buffer`; the browser version needs Web Crypto.
 - **Assets that need the issuer's approval** (regulated assets) are untested.
   The client doesn't read issuer flags yet, so it can't warn before the move.
-- **The shared safe code is kept on testnet until about 2027-01-16.** It was
-  extended for about 31 days at deployment. Before then, anyone can push it
-  further out by calling any safe's `extend()`. If it lapses, safes stop
-  working (the funds stay where they are) until someone restores the code with
-  a restore transaction, which anyone can send. The client doesn't do that
-  restore yet.
+- **Restoring an expired deployment has only been tested offline.** If the
+  shared code or the mover's record ever expires, the client sends the restore
+  the network asks for before the call, and then continues
+  ([Keeping the deployment alive](#keeping-the-deployment-alive)). Nothing on
+  testnet can be made to expire within the hackathon, so this path is checked
+  against a simulated network response only.
 - **An unknown transaction result is treated as a failure.** If the network
   doesn't confirm a transaction in time, the client gives up, but the
   transaction may still land. The web app must look up the hash before
@@ -541,6 +566,7 @@ Said plainly, so nothing here is mistaken for finished:
 | `contracts/demo-token` | Demo only: a token that lives purely on Soroban, used by the demo and the mover tests |
 | `scripts/lib/omnisafe.mjs` | Client library: ML-DSA-87 keys, signed messages, listing, the authorization check, move, spend, key changes, close |
 | `scripts/demo.mjs` | The one-command testnet demo |
+| `scripts/keep-alive.mjs` | Extends the shared deployment's lifetime on testnet (`npm run keep-alive`) |
 | `scripts/prove-facts.mjs` | The testnet checks the design rests on |
 | `scripts/test/` | Offline JavaScript tests and the message vectors shared with the Rust tests |
 | `deployments/testnet.json` | Deployed contract IDs, Wasm hashes and their transactions |

@@ -64,7 +64,8 @@ npm run demo
 ```
 
 Exit code 0 means every check passed. Results and transaction hashes go to
-`docs/evidence/demo-latest.json`. Deployed contract IDs are in
+`docs/evidence/demo-<start time>.json` (copied to `demo-latest.json`).
+`npm run keep-alive` extends the shared deployment's lifetime. Deployed contract IDs are in
 `deployments/testnet.json`; the demo redeploys if your safe build differs or
 testnet was reset (that needs a built `target/`, so run `stellar contract build` first).
 
@@ -72,8 +73,8 @@ No environment variables or secrets are needed.
 
 ## Status
 
-Contracts, tests, testnet deployment and the one-command demo (22 checks,
-including every key change) are done. The web app is not built yet; README.md
+Contracts, tests, testnet deployment and the one-command demo (23 checks,
+including every key change and the deployment's lifetime) are done. The web app is not built yet; README.md
 lists what else is open under "What's not done yet".
 
 ## Rules for changes

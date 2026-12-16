@@ -9,6 +9,7 @@
     "uploadSafe": "9b18f46251779999bc718a76ea5b6c48359ea09cfccf1fdbe26eb56a79a3192c",
     "uploadMover": "9e941bdd3bf2c6a02a34fb8446a1c2ce01b40359c423ef0c68a2b9c2f3da0903",
     "deployMover": "95809e3f125efe1147a7c532bfe0c59d02793660f25e56933ac267c595f60922",
-    "extendSafeCode": "59d70d6470f31dd6de7d2d3fa9aa64100362047c17c48a4b7f43b3ca86e1d481"
+    "extendSafeCode": "59d70d6470f31dd6de7d2d3fa9aa64100362047c17c48a4b7f43b3ca86e1d481",
+    "keepAlive": "177a0eb541d19364c2a28a63f1be547a46e6c338c6943f2e348aebce8c5b637c"
   }
 }

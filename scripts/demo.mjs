@@ -21,7 +21,7 @@ import { createHash } from 'node:crypto';
 import { Address, Contract, nativeToScVal } from '@stellar/stellar-sdk';
 import {
   Asset, Keypair, Operation, TESTNET, cancelBackupChange, cancelRecovery, checkMigrateAuth, classic, closeOps,
-  deployDemoToken, deployMover, extendCode, finishBackupChange, finishRecovery, fingerprint, fmt, fmtUnits, fund,
+  LEDGERS_PER_DAY, deployDemoToken, deployMover, deploymentEntries, finishBackupChange, keepAlive, ledgersLeft, finishRecovery, fingerprint, fmt, fmtUnits, fund,
   inventory, invoke, migrateAuthProblems, migrateOp, newKey, planXlm, read, rotateMain, safeAddressFor, safeState,
   spendFromSafe, startBackupChange, startRecovery, tokenBalance, txUrl, uploadWasm, whenReady, xlmToken,
 } from './lib/omnisafe.mjs';
@@ -66,7 +66,6 @@ async function contracts(deployer) {
   const s = await uploadWasm(deployer, safeWasm);
   const m = await uploadWasm(deployer, moverWasm);
   const d = await deployMover(deployer, m.wasmHash, s.wasmHash);
-  const e = await extendCode(deployer, s.wasmHash);
   const out = {
     network: 'testnet',
     deployed: new Date().toISOString(),
@@ -74,12 +73,37 @@ async function contracts(deployer) {
     safeWasmHash: s.wasmHash.toString('hex'),
     moverWasmHash: m.wasmHash.toString('hex'),
     xlmToken: xlmToken(),
-    transactions: { uploadSafe: s.hash, uploadMover: m.hash, deployMover: d.hash, extendSafeCode: e.hash },
+    transactions: { uploadSafe: s.hash, uploadMover: m.hash, deployMover: d.hash },
   };
+  const e = await keepAlive(deployer, out);
+  out.transactions.keepAlive = e.hash;
   mkdirSync(`${ROOT}deployments`, { recursive: true });
   writeFileSync(DEPLOY_FILE, JSON.stringify(out, null, 2) + '\n');
   line(`   deployed the mover ${d.mover}`);
   return out;
+}
+
+/**
+ * The mover's code and record and the safe code are shared by every user.
+ * If any has under `minDays` left, extend all of them to the most the
+ * network allows (anyone may pay for this), and record it.
+ */
+const MIN_DAYS = 60;
+async function ensureAlive(payer, d) {
+  const entries = deploymentEntries(d);
+  const days = async () => (await ledgersLeft(entries.map((e) => e.key))).map((l) => (l === null ? null : l / LEDGERS_PER_DAY));
+  let left = await days();
+  line(`   lifetime left: ${entries.map((e, i) => `${e.name} ${left[i] === null ? 'archived' : `${left[i].toFixed(1)} days`}`).join(', ')}`);
+  if (left.some((x) => x === null || x < MIN_DAYS)) {
+    const e = await keepAlive(payer, d);
+    left = await days();
+    line(`   extended all three to ${(e.extendTo / LEDGERS_PER_DAY).toFixed(0)} days`);
+    step('keep the deployment alive', { hash: e.hash, fee: e.fee.toString() });
+    d.transactions.keepAlive = e.hash;
+    writeFileSync(DEPLOY_FILE, JSON.stringify(d, null, 2) + '\n');
+  }
+  check(`the mover and the safe code have at least ${MIN_DAYS} days of lifetime left`, left.every((x) => x !== null && x >= MIN_DAYS),
+    left.map((x) => (x === null ? 'archived' : `${x.toFixed(1)} d`)).join(', '));
 }
 
 function table(rows) {
@@ -100,6 +124,7 @@ head(0, 'Setting up throwaway testnet accounts and the OmniSafe contracts');
 await Promise.all([deployer, issuer, owner, relayer].map((k) => fund(k.publicKey())));
 const dep = await contracts(deployer);
 evidence.mover = dep.mover;
+await ensureAlive(deployer, dep);
 
 // An everyday account: XLM plus two tokens.
 const TUSD = new Asset('TUSD', issuer.publicKey());
@@ -285,6 +310,8 @@ check('a replaced main key is refused on-chain with WrongKey (#1)', old.status =
 evidence.finished = new Date().toISOString();
 evidence.result = failed === 0 ? 'all checks passed' : `${failed} check(s) failed`;
 mkdirSync(`${ROOT}docs/evidence`, { recursive: true });
-writeFileSync(`${ROOT}docs/evidence/demo-latest.json`, JSON.stringify(evidence, null, 2) + '\n');
-line(`\n${failed === 0 ? 'All checks passed.' : `${failed} check(s) FAILED.`} Every transaction is in docs/evidence/demo-latest.json.`);
+// Each run keeps its own file, so hashes quoted from an earlier run stay findable.
+const runFile = `docs/evidence/demo-${evidence.started.slice(0, 16).replaceAll(':', '-')}.json`;
+for (const f of [runFile, 'docs/evidence/demo-latest.json']) writeFileSync(`${ROOT}${f}`, JSON.stringify(evidence, null, 2) + '\n');
+line(`\n${failed === 0 ? 'All checks passed.' : `${failed} check(s) FAILED.`} Every transaction is in ${runFile} (and demo-latest.json).`);
 process.exit(failed === 0 ? 0 : 1);

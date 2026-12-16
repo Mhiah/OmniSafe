@@ -19,7 +19,10 @@ export const TAG = 'omnisafe_v1';
 export const STROOPS = 10_000_000n;
 export const BASE_RESERVE = 5_000_000n; // 0.5 XLM
 
-export const rpcServer = new rpc.Server(TESTNET.rpcUrl);
+export let rpcServer = new rpc.Server(TESTNET.rpcUrl);
+/** Points the library at another RPC server (the offline tests pass a fake one). */
+export const useRpcServer = (server) => { rpcServer = server; };
+export const LEDGERS_PER_DAY = 17_280;
 export const horizon = new Horizon.Server(TESTNET.horizonUrl);
 export const networkId = () => hash(Buffer.from(TESTNET.passphrase));
 export const xlmToken = () => Asset.native().contractId(TESTNET.passphrase);
@@ -127,16 +130,50 @@ export async function chargedFee(txHash) {
  * account's signature would authorize (see `migrateAuthProblems`).
  */
 export async function invoke(signer, op, { checkSimulation } = {}) {
-  const raw = await build(signer.publicKey(), op);
-  const sim = await rpcServer.simulateTransaction(raw);
-  if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`simulation failed: ${sim.error ?? 'restore needed'}`, sim);
+  const { raw, sim, restored } = await simulateReady(signer, () => build(signer.publicKey(), op));
+  if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`simulation failed: ${sim.error}`, sim);
   const problems = checkSimulation ? checkSimulation(sim) : [];
   if (problems.length) throw new TxError(`refused to sign: ${problems.join('; ')}`, { problems, sim });
   const tx = rpc.assembleTransaction(raw, sim).build();
   tx.sign(signer);
   const out = await sendAndWait(tx);
   if (out.status !== 'SUCCESS') throw new TxError(`transaction ${out.status}: ${out.hash}`, out);
-  return { hash: out.hash, fee: await chargedFee(out.hash), declaredFee: BigInt(tx.fee), envelopeBytes: out.envelopeBytes, returnValue: out.res.returnValue, sim };
+  return { hash: out.hash, fee: await chargedFee(out.hash), declaredFee: BigInt(tx.fee), envelopeBytes: out.envelopeBytes, returnValue: out.res.returnValue, sim, restored };
+}
+
+/**
+ * Simulates the transaction `makeRaw()` builds. If the simulation says
+ * archived entries (for example contract code whose lifetime ran out) must be
+ * restored first, `signer` sends that restore, then the transaction is built
+ * again (new sequence number) and simulated again. Stellar's library counts a
+ * "restore needed" simulation as a success, so without this the call would be
+ * sent and fail.
+ */
+export async function simulateReady(signer, makeRaw) {
+  let raw = await makeRaw();
+  let sim = await rpcServer.simulateTransaction(raw);
+  let restored;
+  if (rpc.Api.isSimulationRestore(sim)) {
+    restored = await restoreEntries(signer, sim.restorePreamble);
+    raw = await makeRaw();
+    sim = await rpcServer.simulateTransaction(raw);
+    if (rpc.Api.isSimulationRestore(sim)) throw new TxError('still needs a restore after restoring', sim);
+  }
+  return { raw, sim, restored };
+}
+
+/** Sends the restore a simulation asked for (its `restorePreamble`). Anyone can pay for it. */
+export async function restoreEntries(signer, preamble) {
+  const acct = await rpcServer.getAccount(signer.publicKey());
+  const data = preamble.transactionData instanceof SorobanDataBuilder ? preamble.transactionData.build() : preamble.transactionData;
+  const tx = new TransactionBuilder(acct, {
+    fee: (BigInt(BASE_FEE) + BigInt(preamble.minResourceFee)).toString(),
+    networkPassphrase: TESTNET.passphrase,
+  }).setSorobanData(data).addOperation(Operation.restoreFootprint({})).setTimeout(120).build();
+  tx.sign(signer);
+  const out = await sendAndWait(tx);
+  if (out.status !== 'SUCCESS') throw new TxError(`restore ${out.status}: ${out.hash}`, out);
+  return { hash: out.hash };
 }
 
 /** Classic (non-contract) operations in one transaction, signed by `signer`. */
@@ -177,25 +214,73 @@ export async function uploadWasm(signer, wasm) {
   return { ...r, wasmHash: Buffer.from(scValToNative(r.returnValue)) };
 }
 
+// -------------------------------------------------------------- lifetime
+//
+// Everything stored on Soroban has a lifetime (TTL) that someone must pay to
+// extend. When it runs out the entry is archived: nothing is lost, but it
+// can't be used until it is restored. The safe code and the mover are shared
+// by every user, so the deployer keeps them alive with `keepAlive`.
+
+/** The longest lifetime the network allows for an entry, in ledgers. */
+export async function maxEntryTtl() {
+  const key = xdr.LedgerKey.configSetting(new xdr.LedgerKeyConfigSetting({ configSettingId: xdr.ConfigSettingId.configSettingStateArchival }));
+  const { entries } = await rpcServer.getLedgerEntries(key);
+  const g = (o, k) => (typeof o[k] === 'function' ? o[k]() : o[k]);
+  return Number(g(g(g(entries[0].val, 'configSetting'), 'stateArchivalSettings'), 'maxEntryTtl'));
+}
+
+export const codeKey = (wasmHash) =>
+  xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(wasmHash, typeof wasmHash === 'string' ? 'hex' : undefined) }));
+export const instanceKey = (contract) =>
+  xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
+    contract: new Address(contract).toScAddress(),
+    key: xdr.ScVal.scvLedgerKeyContractInstance(),
+    durability: xdr.ContractDataDurability.persistent,
+  }));
+
+/** The entries every safe needs: the mover's code and record, and the safe code. */
+export const deploymentEntries = (d) => [
+  { name: 'safe code', key: codeKey(d.safeWasmHash) },
+  { name: 'mover code', key: codeKey(d.moverWasmHash) },
+  { name: 'mover record', key: instanceKey(d.mover) },
+];
+
+/** How many ledgers each entry has left; `null` if it is archived or gone. */
+export async function ledgersLeft(keys) {
+  const [{ entries }, latest] = await Promise.all([rpcServer.getLedgerEntries(...keys), rpcServer.getLatestLedger()]);
+  const live = new Map(entries.map((e) => [e.key.toXDR('base64'), e.liveUntilLedgerSeq]));
+  return keys.map((k) => {
+    const until = live.get(k.toXDR('base64'));
+    return until === undefined || until < latest.sequence ? null : until - latest.sequence;
+  });
+}
+
 /**
- * Extends the lifetime of uploaded contract code (shared by every safe) so
- * safes keep working. Anyone can pay for this; the deploy script does it once.
+ * Extends every entry in `keys` to `ledgers` from now (default: the most the
+ * network allows), in one transaction paid by `signer`. Anyone can do this.
  */
-export async function extendCode(signer, wasmHash, ledgers = 535_679) {
-  const key = xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(wasmHash) }));
+export async function extendEntries(signer, keys, ledgers) {
+  const extendTo = ledgers ?? (await maxEntryTtl()) - 1;
   const acct = await rpcServer.getAccount(signer.publicKey());
   const raw = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
-    .setSorobanData(new SorobanDataBuilder().setReadOnly([key]).build())
-    .addOperation(Operation.extendFootprintTtl({ extendTo: ledgers }))
+    .setSorobanData(new SorobanDataBuilder().setReadOnly(keys).build())
+    .addOperation(Operation.extendFootprintTtl({ extendTo }))
     .setTimeout(120).build();
   const sim = await rpcServer.simulateTransaction(raw);
   if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`extend simulation failed: ${sim.error}`, sim);
+  if (rpc.Api.isSimulationRestore(sim)) throw new TxError('an entry is archived: restore it before extending', sim);
   const tx = rpc.assembleTransaction(raw, sim).build();
   tx.sign(signer);
   const out = await sendAndWait(tx);
   if (out.status !== 'SUCCESS') throw new TxError(`extend ${out.status}: ${out.hash}`, out);
-  return { hash: out.hash, fee: await chargedFee(out.hash) };
+  return { hash: out.hash, fee: await chargedFee(out.hash), extendTo };
 }
+
+/** Extends uploaded contract code (shared by every safe). */
+export const extendCode = (signer, wasmHash, ledgers) => extendEntries(signer, [codeKey(wasmHash)], ledgers);
+
+/** Extends the mover's code and record and the safe code to the most the network allows. */
+export const keepAlive = (signer, deployment) => extendEntries(signer, deploymentEntries(deployment).map((e) => e.key));
 
 export async function deployMover(signer, moverWasmHash, safeWasmHash) {
   const r = await invoke(signer, Operation.createCustomContract({
@@ -459,9 +544,9 @@ export async function spendFromSafe({ safe, token, to, amount, key, feePayer, ex
  * with the ML-DSA-87 `key`. Same options as `spendFromSafe`.
  */
 export async function callAsSafe({ op, key, feePayer, expectFailure = false, goodKey }) {
-  const raw = await build(feePayer.publicKey(), op);
-  // 1. Record which authorization the safe must give.
-  const rec = await rpcServer.simulateTransaction(raw);
+  // 1. Record which authorization the safe must give (restoring archived
+  //    entries first if the network asks, paid by `feePayer`).
+  const { raw, sim: rec } = await simulateReady(feePayer, () => build(feePayer.publicKey(), op));
   if (!rpc.Api.isSimulationSuccess(rec)) throw new TxError(`simulation failed: ${rec.error}`, rec);
   const expiry = (await rpcServer.getLatestLedger()).sequence + 100;
   const entries = rec.result.auth;
