@@ -11,13 +11,14 @@ docs/MESSAGES.md for the exact signed bytes.
 
 | Path | What it is |
 | --- | --- |
-| `contracts/safe` | The ML-DSA-87 contract account (`__check_auth`, rotation, recovery) |
+| `contracts/safe` | The ML-DSA-87 contract account (`__check_auth`, rotation, backup change with a wait, recovery) |
 | `contracts/mover` | Creates the safe and moves the funds in one call |
 | `contracts/demo-token` | Demo only: a token that lives purely on Soroban (no trustline), used by the demo and mover tests |
-| `scripts/lib/omnisafe.mjs` | JavaScript client: keys, messages, list, move, spend, close |
+| `scripts/lib/omnisafe.mjs` | JavaScript client: keys, messages, list, authorization check, move, spend, key changes, close |
 | `scripts/demo.mjs` | One-command testnet demo |
 | `scripts/test/` | Offline JavaScript tests and the shared message vectors |
 | `docs/MESSAGES.md` | Exact bytes each key signs |
+| `docs/HANDOVER.md` | Project notes from 2026-12-15 (a snapshot; README.md is current) |
 | `CLAUDE.md` | Extra rules for Claude Code sessions |
 
 ## Requirements
@@ -33,7 +34,7 @@ docs/MESSAGES.md for the exact signed bytes.
 ```bash
 rustup target add wasm32v1-none
 stellar contract build   # must come first: the mover's tests deploy the built safe
-cargo test
+cargo test               # 32 tests
 ```
 
 JavaScript client tests (offline, no network):
@@ -71,8 +72,9 @@ No environment variables or secrets are needed.
 
 ## Status
 
-Contracts, tests, testnet deployment and the one-command demo are done. The
-web app is not built yet.
+Contracts, tests, testnet deployment and the one-command demo (22 checks,
+including every key change) are done. The web app is not built yet; README.md
+lists what else is open under "What's not done yet".
 
 ## Rules for changes
 

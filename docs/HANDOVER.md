@@ -1,5 +1,11 @@
 # OmniSafe: handover
 
+> **Snapshot from 2026-12-15.** The contract IDs, hashes, numbers and plans
+> below were true that day and some have changed since (the safe now has a
+> waiting period on backup changes, and the mover was redeployed). For what
+> is current, read the [README](../README.md) and
+> [`deployments/testnet.json`](../deployments/testnet.json).
+
 Written on 2026-12-15 (Lagos time, UTC+1) when the project moved from a Claude
 chat session to Claude Code. It holds everything needed to carry on without
 redoing earlier work. Read this first, then AGENTS.md (commands) and CLAUDE.md
