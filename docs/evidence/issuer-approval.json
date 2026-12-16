@@ -1,0 +1,80 @@
+{
+  "network": "testnet",
+  "started": "2026-12-16T03:57:03.686Z",
+  "mover": "CCE26D34O7K7CUL3OUXMCFZRL2NSKEQGLUCZKYI42CNENOWON46EOEOH",
+  "results": [
+    {
+      "name": "issuer requires approval",
+      "hash": "f00c1ba13b8f6349f81afcea4fc09f8f737cbad50f1f16015666d8bb24ca5cb9"
+    },
+    {
+      "name": "setup",
+      "owner": "GARFRYV4QHKQ2W4C3VWS6QKRWIC2MCZGSKVGIKX6SDWIUWRJPKRYFTWI",
+      "safe": "CCHN225X2DB3H6KAKJBX77RNV2ZWWWVYOJS76HX7WOIWP3YX7X7UOHL2",
+      "sac": "CBYLODAHHA3KPWJF6ZG744SLVBJO6YHAW56Q2QL6D2FCNDA6OYLNBU35",
+      "ownerHolds": "100.0000000",
+      "safeAuthorized": false
+    },
+    {
+      "name": "A1: client check before signing",
+      "blockers": [
+        "RUSD needs its issuer (GAFSI7NQ5AM3XSBUKXX4PBVGCOZ65CW45M2IRSRSHNPRE6R7DEFTTBAD) to approve your safe address CCHN225X2DB3H6KAKJBX77RNV2ZWWWVYOJS76HX7WOIWP3YX7X7UOHL2 before the move. Nothing is sent until then."
+      ],
+      "warnings": []
+    },
+    {
+      "name": "check: the client stops before signing and says the issuer must approve the safe",
+      "pass": true
+    },
+    {
+      "name": "check: without approval the move is refused before anything is sent, and nothing moves",
+      "pass": true
+    },
+    {
+      "name": "A2: move without approval",
+      "outcome": "refused",
+      "sentToNetwork": false,
+      "error": "migrate simulation failed: HostError: Error(Contract, #11)",
+      "ownerStillHolds": "100.0000000",
+      "xlmUnchanged": true
+    },
+    {
+      "name": "B1: issuer approves the safe before it exists",
+      "outcome": "succeeded",
+      "hash": "c62462072af01ad443516c9de674a37ef62866eae0f5b2b5533184618bc3cbec",
+      "safeAuthorized": true
+    },
+    {
+      "name": "B1: client check after approval",
+      "blockers": [],
+      "warnings": []
+    },
+    {
+      "name": "check: after approval the client finds nothing in the way",
+      "pass": true
+    },
+    {
+      "name": "B2: move after approval",
+      "outcome": "succeeded",
+      "hash": "7bf60ad1b458f12089ad48b49bb97566b49903d3adc29c3184a00ad965be8616",
+      "inSafe": "100.0000000",
+      "leftInOld": "0.0000000"
+    },
+    {
+      "name": "check: after approval all of it moves into the safe, none left",
+      "pass": true
+    },
+    {
+      "name": "C: safe spends 1 RUSD to an approved holder",
+      "outcome": "SUCCESS",
+      "hash": "820f7765b81eb36e826f90d6b9bba6ea0f18589f1fdad7c3bc0174012281f7be",
+      "relayerHolds": "1.0000000"
+    },
+    {
+      "name": "check: the safe can spend it",
+      "pass": true
+    }
+  ],
+  "finished": "2026-12-16T03:58:12.467Z",
+  "result": "all checks passed"
+}

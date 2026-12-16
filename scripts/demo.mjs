@@ -4,7 +4,8 @@
 //    lives only on Soroban (no trustline, so Horizon doesn't list it).
 // 2. Lists everything it holds.
 // 3. Makes the owner's ML-DSA-87 main and backup keys.
-// 4. Checks exactly what the old account's signature would authorize, then
+// 4. Checks that every token can reach the safe (no issuer approval missing)
+//    and exactly what the old account's signature would authorize, then
 //    moves everything into a new safe with ONE signature from the old account.
 // 5. Spends from the safe with the main key (accepted) and the backup key (refused on-chain).
 // 6. Closes the old account. Its last XLM, which can't go to a contract, goes to a G... address.
@@ -20,7 +21,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Address, Contract, nativeToScVal } from '@stellar/stellar-sdk';
 import {
-  Asset, Keypair, Operation, TESTNET, cancelBackupChange, cancelRecovery, checkMigrateAuth, classic, closeOps,
+  Asset, Keypair, Operation, TESTNET, cancelBackupChange, checkApprovals, cancelRecovery, checkMigrateAuth, classic, closeOps,
   LEDGERS_PER_DAY, deployDemoToken, deployMover, deploymentEntries, finishBackupChange, keepAlive, ledgersLeft, finishRecovery, fingerprint, fmt, fmtUnits, fund,
   inventory, invoke, migrateAuthProblems, migrateOp, newKey, planXlm, read, rotateMain, safeAddressFor, safeState,
   spendFromSafe, startBackupChange, startRecovery, tokenBalance, txUrl, uploadWasm, whenReady, xlmToken,
@@ -177,6 +178,13 @@ const args = {
   mover: dep.mover, owner: owner.publicKey(), main, backup, recoveryDelay: RECOVERY_DELAY,
   tokens: before.tokens.map((t) => t.contract),
 };
+// Before anything is signed: a token whose issuer must approve holders
+// (scripts/prove-issuer-approval.mjs) can only reach the safe once the issuer
+// has approved it, and a frozen holding can't be sent at all.
+const approvals = await checkApprovals(before.tokens, safe, owner.publicKey());
+approvals.warnings.forEach((w) => line(`   note: ${w}`));
+check('every token can be received by the safe (no issuer approval missing, nothing frozen)', approvals.blockers.length === 0,
+  approvals.blockers.join('; ') || `${before.tokens.filter((t) => t.kind === 'classic').length} classic tokens checked`);
 const plan = await planXlm(args, before);
 // Before signing: the simulation shows every call the signature would
 // authorize. Anything beyond migrate + full transfers to the safe is refused

@@ -1,0 +1,245 @@
+{
+  "network": "testnet",
+  "started": "2026-12-16T03:58:19.867Z",
+  "steps": [
+    {
+      "step": "move",
+      "hash": "79018561fd87e2663ee1303cf585f2c6b326ec19a67a5d012b2fcf5eb1df8158",
+      "fee": "5565410",
+      "envelopeBytes": 31548,
+      "xlmMoved": "99973501955",
+      "safe": "CDM3EXBGPJ7VX4AYFW2YTB4SGKZV7HMMA2L4EZ6F7PPJLICZEV6PE2DB"
+    },
+    {
+      "step": "spend_main_key",
+      "hash": "6c800aecd09ee89b7d72a1d00b63a590c21ffc7ee4b85791c12ece014ceb9ab6",
+      "status": "SUCCESS",
+      "fee": "26825",
+      "envelopeBytes": 8208
+    },
+    {
+      "step": "spend_wrong_key",
+      "hash": "cf537a3df94eac79db90f6b85203de0187db0396db517ea0559185fc6965c6e7",
+      "status": "FAILED",
+      "safeError": 1
+    },
+    {
+      "step": "close",
+      "hash": "08e5525e56eedb591eafe45de1b7f721947716d98cd5eeec9aeaa702d1c66fa7",
+      "fee": "300",
+      "lastXlm": "20932135",
+      "sentTo": "GCYB6GM27NCV56MTHPEKRRQAI5UVXS7XGTP4CC7CAJMYDC7VGABR7BDS"
+    },
+    {
+      "step": "rotate_main_key",
+      "hash": "e75fa0ef4b8d13a61c8534f971db23a5d5cc1b97d3423d502a7543fa399eac3b",
+      "fee": "57111"
+    },
+    {
+      "step": "start_backup_change",
+      "hash": "9d7c453a41e7543081e09d92ee278377491d2cf3242dd4ee0eb840f7601e1911",
+      "fee": "693644"
+    },
+    {
+      "step": "cancel_backup_change_by_backup_key",
+      "hash": "855b5d2921e727b2a21950cc0a1a55f6f8912549498728f6c20dc5d43aea952b",
+      "fee": "20579"
+    },
+    {
+      "step": "start_recovery",
+      "hash": "eea546774be83a3feaff9e0b7d5dde2e473ce8555c49bc996019f2e3978ce1df",
+      "fee": "640844"
+    },
+    {
+      "step": "cancel_recovery_by_main_key",
+      "hash": "d270234afa2f882ce0dbfc08d3e995d15c2dee7926e683400ca5f6d1de91a5bb",
+      "fee": "23844"
+    },
+    {
+      "step": "start_backup_change",
+      "hash": "b703aa279c2dd9162dfb327e791656a3a5dd2ab5849112360a16bdf9992bdce6",
+      "fee": "693643"
+    },
+    {
+      "step": "finish_backup_change",
+      "hash": "a9955633cbc4745e231b5e4481ddcc3f26f380a62dceba2a30a236fce2887d52",
+      "fee": "3525"
+    },
+    {
+      "step": "start_recovery",
+      "hash": "3ad6eba6a265e86add9fa85a87afcb750ef8d582f1c5ad263699154a0f3856dd",
+      "fee": "640837"
+    },
+    {
+      "step": "finish_recovery",
+      "hash": "f0bdf7e4418b865baf3ecd554caa0792a9e624b01f5a65535401d0595c2b7bd2",
+      "fee": "3506"
+    },
+    {
+      "step": "spend_recovered_key",
+      "hash": "80c6986dec50a00c5a29a3380cb1759e97a1821c68daf89991c23f0be7980c93",
+      "status": "SUCCESS",
+      "fee": "26825"
+    },
+    {
+      "step": "spend_replaced_key",
+      "hash": "ed183830182edef568f6bc62e066cfe127d5a7a294a9c799d6f69538b77045d1",
+      "status": "FAILED",
+      "safeError": 1
+    }
+  ],
+  "checks": [
+    {
+      "check": "the mover and the safe code have at least 60 days of lifetime left",
+      "pass": true,
+      "detail": "180.0 d, 180.0 d, 180.0 d"
+    },
+    {
+      "check": "nothing that blocks a full move (offers, pools, unclaimed balances, extra signers...)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "DSOR is found even though Horizon's balance list does not show it",
+      "pass": true,
+      "detail": "Horizon lists TEUR, TUSD; the token contract says 1234.5678901 DSOR"
+    },
+    {
+      "check": "every token can be received by the safe (no issuer approval missing, nothing frozen)",
+      "pass": true,
+      "detail": "2 classic tokens checked"
+    },
+    {
+      "check": "the one signature authorized only the move: migrate, plus one full transfer per asset into the safe",
+      "pass": true,
+      "detail": "4 transfers, all from the old account to CDM3EXBG..."
+    },
+    {
+      "check": "TEUR: all of it is in the safe, none in the old account",
+      "pass": true,
+      "detail": "90.0000000 in safe, 0.0000000 left"
+    },
+    {
+      "check": "TUSD: all of it is in the safe, none in the old account",
+      "pass": true,
+      "detail": "250.0000000 in safe, 0.0000000 left"
+    },
+    {
+      "check": "DSOR: all of it is in the safe, none in the old account",
+      "pass": true,
+      "detail": "1234.5678901 in safe, 0.0000000 left"
+    },
+    {
+      "check": "XLM above the reserve is in the safe",
+      "pass": true,
+      "detail": "9997.3501955 XLM"
+    },
+    {
+      "check": "the main key can spend",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "any other key is refused on-chain",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "refused for the right reason: the safe's WrongKey error (#1)",
+      "pass": true,
+      "detail": "contract error #1"
+    },
+    {
+      "check": "the refused attempt moved nothing",
+      "pass": true,
+      "detail": "9987.3501955 XLM in safe"
+    },
+    {
+      "check": "the old account no longer exists, so it has no XLM and no trustlines",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "DSOR: nothing left at the old address, read on-chain from the token contract",
+      "pass": true,
+      "detail": "0.0000000 DSOR"
+    },
+    {
+      "check": "every XLM is accounted for: moved + fees + last XLM at close",
+      "pass": true,
+      "detail": "9997.3501955 + 0.5565410 + 2.0932135 + 0.0000300 = 9999.9999800 of 9999.9999800"
+    },
+    {
+      "check": "rotate replaced the main key at once",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "a backup change does not take effect at once",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "the backup key can cancel a backup change it did not start",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "the main key can cancel a recovery",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "after the wait, the backup change takes effect",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "after the wait, recovery makes the new key the main key",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "the recovered main key can spend",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "a replaced main key is refused on-chain with WrongKey (#1)",
+      "pass": true,
+      "detail": "contract error #1"
+    }
+  ],
+  "mover": "CCE26D34O7K7CUL3OUXMCFZRL2NSKEQGLUCZKYI42CNENOWON46EOEOH",
+  "sorobanToken": {
+    "contract": "CDEH5V3SFOLBK4I2X6KKYYKMMYXLBMQH5C2L5GGX2F4AB5CUAC2UM64X",
+    "wasmHash": "f4e116641fa35b9a79a17050ec89b12c25420afb46db0b1302293d7a3db37eb9",
+    "deploy": "7b48ff4dd3522908ab73f8cdbb7656ae2b8eb68a285c26104fd641087c8d3521",
+    "mint": "76a390cd5d8507e6afe7ec8013f36ad3d1d508e45df31681edfe1850bb670a2f"
+  },
+  "before": {
+    "xlm": "99999999800",
+    "tokens": [
+      {
+        "code": "TEUR",
+        "kind": "classic",
+        "contract": "CD6KLGO5EQV4ILX3CFIXYR3RMFYQ2KK7THRZRP4WCOZ5Q2GCT7ZJ3U5Y",
+        "balance": "900000000"
+      },
+      {
+        "code": "TUSD",
+        "kind": "classic",
+        "contract": "CAG4KQJQ44KUOHEA56WSTYAHV5QPAISB4GNRN26R2LLHC75C7O2E2S3A",
+        "balance": "2500000000"
+      },
+      {
+        "code": "DSOR",
+        "kind": "soroban",
+        "contract": "CDEH5V3SFOLBK4I2X6KKYYKMMYXLBMQH5C2L5GGX2F4AB5CUAC2UM64X",
+        "balance": "12345678901"
+      }
+    ]
+  },
+  "finished": "2026-12-16T04:05:06.386Z",
+  "result": "all checks passed"
+}

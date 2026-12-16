@@ -73,8 +73,10 @@ No environment variables or secrets are needed.
 
 ## Status
 
-Contracts, tests, testnet deployment and the one-command demo (23 checks,
-including every key change and the deployment's lifetime) are done. The web app is not built yet; README.md
+Contracts, tests, testnet deployment and the one-command demo (24 checks,
+including every key change, the deployment's lifetime and issuer approval).
+`node scripts/prove-issuer-approval.mjs` proves tokens that need the issuer's
+approval (5 checks) are done. The web app is not built yet; README.md
 lists what else is open under "What's not done yet".
 
 ## Rules for changes

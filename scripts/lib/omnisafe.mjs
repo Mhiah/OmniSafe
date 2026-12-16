@@ -398,7 +398,12 @@ export async function inventory(publicKey, { sorobanTokens: extra = [], reader =
     .filter((b) => b.asset_type === 'credit_alphanum4' || b.asset_type === 'credit_alphanum12')
     .map((b) => {
       const asset = new Asset(b.asset_code, b.asset_issuer);
-      return { kind: 'classic', code: b.asset_code, issuer: b.asset_issuer, asset, contract: asset.contractId(TESTNET.passphrase), decimals: 7, balance: parseUnits(b.balance) };
+      return {
+        kind: 'classic', code: b.asset_code, issuer: b.asset_issuer, asset, contract: asset.contractId(TESTNET.passphrase), decimals: 7, balance: parseUnits(b.balance),
+        // The issuer's say over this holding: a frozen trustline can't send,
+        // and clawback lets the issuer take the token back.
+        authorized: b.is_authorized !== false, clawback: b.is_clawback_enabled === true,
+      };
     });
   // A listed contract that is a classic token the account already holds is
   // that same balance (its Stellar Asset Contract), so it isn't counted twice.
@@ -431,6 +436,43 @@ export async function inventory(publicKey, { sorobanTokens: extra = [], reader =
     tokens,
     blockers,
   };
+}
+
+// ------------------------------------------------------- issuer approval
+//
+// Some classic tokens need the issuer's approval to hold them (AUTH_REQUIRED).
+// Tested on testnet (scripts/prove-issuer-approval.mjs): a move into a safe the
+// issuer hasn't approved is refused in simulation with the token's error #11,
+// so nothing is sent; the issuer can approve the safe's address before the
+// safe exists, and the move then goes through in full.
+
+/**
+ * What stands in the way of each token reaching the safe, from what is
+ * already known: `safeApproved` maps a token contract to whether it accepts
+ * the safe as a holder. Blockers stop the move; warnings don't.
+ */
+export function approvalMessages(tokens, safe, safeApproved) {
+  const blockers = [];
+  const warnings = [];
+  for (const t of tokens.filter((x) => x.kind === 'classic')) {
+    if (t.authorized === false) {
+      blockers.push(`${t.code}: the issuer (${t.issuer}) has frozen this account's ${t.code}, so it can't be sent. Ask the issuer to unfreeze it first.`);
+    }
+    if (safeApproved.get(t.contract) === false) {
+      blockers.push(`${t.code} needs its issuer (${t.issuer}) to approve your safe address ${safe} before the move. Nothing is sent until then.`);
+    }
+    if (t.clawback) {
+      warnings.push(`${t.code}: its issuer can take it back (clawback), and keeps that power over the safe's ${t.code} too.`);
+    }
+  }
+  return { blockers, warnings };
+}
+
+/** Asks each classic token whether it accepts `safe` as a holder, then reports as `approvalMessages`. */
+export async function checkApprovals(tokens, safe, reader) {
+  const classicTokens = tokens.filter((t) => t.kind === 'classic');
+  const answers = await Promise.all(classicTokens.map((t) => read(t.contract, 'authorized', [new Address(safe).toScVal()], reader)));
+  return approvalMessages(tokens, safe, new Map(classicTokens.map((t, i) => [t.contract, Boolean(answers[i])])));
 }
 
 // ------------------------------------------------------------------ move

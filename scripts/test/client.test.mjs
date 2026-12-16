@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { ml_dsa87 } from '@noble/post-quantum/ml-dsa.js';
 import { Address, Keypair, StrKey, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import {
-  CONTEXT, fingerprint, fmt, fmtUnits, keyMessage, migrateAuthProblems, networkId, newKey, parseUnits, setupMessage,
+  CONTEXT, approvalMessages, fingerprint, fmt, fmtUnits, keyMessage, migrateAuthProblems, networkId, newKey, parseUnits, setupMessage,
   signMl, xlmToken,
 } from '../lib/omnisafe.mjs';
 
@@ -46,6 +46,27 @@ test('the same seed always gives the same key; different seeds differ', () => {
 test('fingerprint is the SHA-256 of the public key', () => {
   const k = newKey(Buffer.alloc(32, 3));
   assert.equal(fingerprint(k.publicKey).length, 32);
+});
+
+test('issuer approval: what stops the move, and what only warns', () => {
+  const issuer = Keypair.random().publicKey();
+  const safe = StrKey.encodeContract(Buffer.alloc(32, 9));
+  const tok = (code, extra = {}) => ({ kind: 'classic', code, issuer, contract: `C_${code}`, authorized: true, clawback: false, ...extra });
+  const tokens = [
+    tok('FREE'),
+    tok('RUSD'),
+    tok('FROZ', { authorized: false }),
+    tok('CLAW', { clawback: true }),
+    { kind: 'soroban', code: 'DSOR', contract: 'C_DSOR' },
+  ];
+  const approved = new Map([['C_FREE', true], ['C_RUSD', false], ['C_FROZ', true], ['C_CLAW', true]]);
+  const { blockers, warnings } = approvalMessages(tokens, safe, approved);
+  assert.equal(blockers.length, 2);
+  assert.match(blockers.find((b) => b.startsWith('RUSD')), new RegExp(`issuer \\(${issuer}\\) to approve your safe address ${safe}`));
+  assert.match(blockers.find((b) => b.startsWith('FROZ')), /frozen/);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /^CLAW: .*clawback/);
+  assert.deepEqual(approvalMessages([tok('FREE')], safe, new Map([['C_FREE', true]])), { blockers: [], warnings: [] }, 'an ordinary token raises nothing');
 });
 
 test('network id is the testnet passphrase hash', () => {

@@ -20,6 +20,7 @@ on Protocol 30 ("Bell"). Testnet only. Not audited. MIT licensed.
 - [How it works](#how-it-works)
 - [Security model](#security-model)
 - [Tokens that live only on Soroban](#tokens-that-live-only-on-soroban)
+- [Tokens that need the issuer's approval](#tokens-that-need-the-issuers-approval)
 - [The contracts](#the-contracts)
 - [What's new compared with existing work](#whats-new-compared-with-existing-work)
 - [Proven on testnet before building](#proven-on-testnet-before-building)
@@ -129,9 +130,12 @@ don't make ML-DSA keys yet.
 2. **Makes two ML-DSA-87 keys**: a main key for everyday use and a backup key
    kept offline. Today the demo makes them in Node.js; the planned web app will
    make them in the browser.
-3. **Checks what the one signature would authorize**, before anything is
-   signed. The move's simulation shows every call the old account's signature
-   covers. OmniSafe refuses to sign unless that is exactly the mover's
+3. **Checks that every token can reach the safe** and **what the one
+   signature would authorize**, before anything is signed. A token whose
+   issuer must approve holders stops the move until the issuer has approved
+   the safe (see [below](#tokens-that-need-the-issuers-approval)). The
+   move's simulation shows every call the old account's signature covers.
+   OmniSafe refuses to sign unless that is exactly the mover's
    `migrate` plus, for each asset, one transfer of its full balance from the
    old account into the safe, with nothing nested inside any transfer.
 4. **Moves everything in one signed transaction.** The old wallet signs once.
@@ -226,6 +230,31 @@ handles these tokens like this:
 
 The demo proves this on testnet with DSOR, a demo-only token
 (`contracts/demo-token`) that has no classic asset behind it.
+
+## Tokens that need the issuer's approval
+
+Some classic tokens, often regulated ones such as stablecoins, can only be
+held by addresses their issuer has approved (the issuer's "authorization
+required" setting). The new safe is a new address, so the issuer has to
+approve it too. We tested what happens on testnet
+(`scripts/prove-issuer-approval.mjs`, results in
+[`docs/evidence/issuer-approval.json`](docs/evidence/issuer-approval.json)),
+with a token RUSD that needs approval:
+
+| Case | What happened | Transaction |
+| --- | --- | --- |
+| The client checks before signing, with the safe not yet approved | It stops and says: "RUSD needs its issuer (G…) to approve your safe address C… before the move. Nothing is sent until then." | none needed |
+| The move sent anyway | Refused in simulation by the token itself (its error #11, "balance not authorized"), so nothing was sent. The owner still had all of the RUSD and XLM. | none, nothing sent |
+| The issuer approves the safe's address, **before the safe exists** | Works, because the address is known in advance. The client then finds nothing in the way. | [c62462…](https://stellar.expert/explorer/testnet/tx/c62462072af01ad443516c9de674a37ef62866eae0f5b2b5533184618bc3cbec) |
+| The same move after approval | All 100 RUSD moved into the safe, 0 left. | [7bf60a…](https://stellar.expert/explorer/testnet/tx/7bf60ad1b458f12089ad48b49bb97566b49903d3adc29c3184a00ad965be8616) |
+| The safe spends it | 1 RUSD sent to another approved holder. | [820f77…](https://stellar.expert/explorer/testnet/tx/820f7765b81eb36e826f90d6b9bba6ea0f18589f1fdad7c3bc0174012281f7be) |
+
+So before signing, OmniSafe asks every classic token whether it accepts the
+safe as a holder, and it stops if the answer is no. It also stops if the
+issuer has frozen the old account's holding, because that can't be sent. If
+the issuer can take a token back (clawback), OmniSafe warns that the issuer
+keeps that power over the safe's balance too, but this doesn't stop the move.
+The main demo runs the same check for TUSD and TEUR, which need no approval.
 
 ## The contracts
 
@@ -367,15 +396,19 @@ Mover:
 Demo token: mint and transfer, no overspending or negative amounts, transfers
 need the sender's authorization, an allowance is spent once.
 
-`npm test` runs 23 offline tests of the JavaScript client:
+`npm test` runs 24 offline tests of the JavaScript client:
 - ML-DSA-87 key and signature sizes, the `omnisafe/v1` context, a flipped bit failing, and the signed messages (setup, rotate, backup change and its cancel) matching the same vectors the Rust tests check.
 - Balances parse exactly, including the largest possible classic balance, which floating point would round.
+- Issuer approval: a token whose issuer hasn't approved the safe, and a frozen holding, each stop the move with a message naming what to do; clawback only warns; an ordinary token raises nothing.
 - What the move's signature authorizes: the exact expected tree passes; a token that asks for more authorization inside its transfer, an unlisted contract, a transfer to anywhere but the safe, a wrong amount, a missing token, a different root call or another owner is each refused.
 - Against a simulated network: a call that needs a restore sends the restore first, paid by the signer, then simulates again; a call that doesn't sends nothing extra; expired or missing entries show no lifetime left.
 - Against a simulated network and clock: a transaction confirmed only after the wait is reported as it landed; one never included is called expired only after its time limit, and is never resent on its own; one refused at sending says nothing happened, without waiting; an already-accepted duplicate is waited for; a failure on-chain is reported at once.
 
-`npm run demo` runs 23 checks on testnet: the 22 in [the result](#the-result-on-testnet),
-plus a check that the shared deployment has at least 60 days of lifetime left.
+`npm run demo` runs 24 checks on testnet: the 22 in [the result](#the-result-on-testnet),
+plus a check that the shared deployment has at least 60 days of lifetime left
+and a check that every token can reach the safe.
+`node scripts/prove-issuer-approval.mjs` runs 5 more for
+[tokens that need the issuer's approval](#tokens-that-need-the-issuers-approval).
 
 ## How to run
 
@@ -407,7 +440,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 32 tests
 npm install
-npm test                 # 23 offline tests
+npm test                 # 24 offline tests
 ```
 
 ### Run the whole move on testnet
@@ -519,8 +552,6 @@ Said plainly, so nothing here is mistaken for finished:
 - **A live link.** None yet.
 - **A browser-ready client.** `scripts/lib/omnisafe.mjs` uses Node's `crypto`
   and `Buffer`; the browser version needs Web Crypto.
-- **Assets that need the issuer's approval** (regulated assets) are untested.
-  The client doesn't read issuer flags yet, so it can't warn before the move.
 - **Restoring an expired deployment has only been tested offline.** If the
   shared code or the mover's record ever expires, the client sends the restore
   the network asks for before the call, and then continues
@@ -551,8 +582,10 @@ Said plainly, so nothing here is mistaken for finished:
   list every Soroban token an address holds, so OmniSafe moves and checks the
   ones the owner adds. A Soroban token nobody lists is not moved, and the
   completeness check can't know it exists.
-- **A token that needs the issuer's approval may block the move.** If a token
-  won't let the safe receive it, the whole move fails and nothing moves.
+- **A token that needs the issuer's approval waits for the issuer.** OmniSafe
+  can't approve the safe itself; it tells the owner which issuer must approve
+  which address, and moves nothing until then
+  ([details](#tokens-that-need-the-issuers-approval)).
 - **The main key has full control of spending.** Whoever holds it can spend
   at once and rotate it at once, like any single-key wallet. The wait on
   backup changes keeps the backup key in the owner's hands, but it does not
@@ -575,6 +608,7 @@ Said plainly, so nothing here is mistaken for finished:
 | `scripts/demo.mjs` | The one-command testnet demo |
 | `scripts/keep-alive.mjs` | Extends the shared deployment's lifetime on testnet (`npm run keep-alive`) |
 | `scripts/prove-facts.mjs` | The testnet checks the design rests on |
+| `scripts/prove-issuer-approval.mjs` | The testnet proof for tokens that need the issuer's approval |
 | `scripts/test/` | Offline JavaScript tests and the message vectors shared with the Rust tests |
 | `deployments/testnet.json` | Deployed contract IDs, Wasm hashes and their transactions |
 | `docs/evidence/` | Saved results of the testnet runs |
