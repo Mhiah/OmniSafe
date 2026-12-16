@@ -149,8 +149,15 @@ Mover:
 
 ### Requirements
 
-- Rust 1.92 or later, with the `wasm32v1-none` target
-- [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30.0.1 or later
+- Rust through [rustup](https://rustup.rs). `rust-toolchain.toml` pins Rust
+  1.97.0 with the `wasm32v1-none` target, and rustup installs it on the first
+  build.
+- [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30.0.1
+
+With these exact versions the build reproduces the deployed contracts byte for
+byte: `stellar contract build` prints the same Wasm hashes as
+`deployments/testnet.json` (safe `61a24c17…`, mover `a136ba26…`), so anyone can
+check that the code on testnet is this code.
 
 ### Build and test
 

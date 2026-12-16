@@ -1,34 +1,34 @@
 {
   "network": "testnet",
-  "started": "2026-12-15T16:48:35.102Z",
+  "started": "2026-12-16T02:37:31.725Z",
   "steps": [
     {
       "step": "move",
-      "hash": "03554766bc5e94effd52dc96e2e503af2cc2b7de80e1ba3f83f38bdd0aea043c",
-      "fee": "4056845",
+      "hash": "350b665dc372da22abb3bd52bab66f646e78599739ef68c0c9fa88288a8c6313",
+      "fee": "4414325",
       "envelopeBytes": 30992,
-      "xlmMoved": "99975236279",
-      "safe": "CAB2AQUVYYY354N2MFNO5BSGXJCGQIU26YCUJQ4WRT5YTUJIHIHS4D5M"
+      "xlmMoved": "99974825177",
+      "safe": "CCPSRWQ6YWYN3E4Q4ZO4CWPY7PPGI3VJCZR2FYUSRTW2WKK6GQZJ4GWO"
     },
     {
       "step": "spend_main_key",
-      "hash": "7083d964918799f35200509e26522e3b70d681758fb75d11cef175cdee11bab7",
+      "hash": "99850352de6c39fa2820150709af4df3ea8666d522680f1ab390f2209712abc9",
       "status": "SUCCESS",
-      "fee": "26812",
+      "fee": "26819",
       "envelopeBytes": 8208
     },
     {
       "step": "spend_wrong_key",
-      "hash": "b80ffd3cf42db109ede7a09278691848a0207166d7a035edb8514560dc1648d6",
+      "hash": "785bc319b000da9b6da44dcf9441c003bd098015d74e8f49b174b47d3ad457ab",
       "status": "FAILED",
       "safeError": 1
     },
     {
       "step": "close",
-      "hash": "59e9a1d7ee8bdd44f02e253f035f6af11ca1a41f3c954dee229d54c02f23b517",
+      "hash": "a90772ec65ca755f4f570d3161d2b8fb62661ae02f8b672157f4a38f9ebf7c0c",
       "fee": "300",
-      "lastXlm": "20706376",
-      "sentTo": "GB2T5Y4N7PIH3K36MRPRX6AFVQ7BEABLOAR4ULUHQTZC5BITRENQY6VP"
+      "lastXlm": "20759998",
+      "sentTo": "GC3T7577BZECADS2DSTSNZDCXJ562TJUC7OGKIB6TBYWSESFB5F44ZTG"
     }
   ],
   "checks": [
@@ -50,7 +50,7 @@
     {
       "check": "XLM above the reserve is in the safe",
       "pass": true,
-      "detail": "9997.5236279 XLM"
+      "detail": "9997.4825177 XLM"
     },
     {
       "check": "the main key can spend",
@@ -70,7 +70,7 @@
     {
       "check": "the refused attempt moved nothing",
       "pass": true,
-      "detail": "9987.5236279 XLM in safe"
+      "detail": "9987.4825177 XLM in safe"
     },
     {
       "check": "the old account no longer exists, so it holds nothing",
@@ -80,7 +80,7 @@
     {
       "check": "every XLM is accounted for: moved + fees + last XLM at close",
       "pass": true,
-      "detail": "9997.5236279 + 0.4056845 + 2.0706376 + 0.0000300 = 9999.9999800 of 9999.9999800"
+      "detail": "9997.4825177 + 0.4414325 + 2.0759998 + 0.0000300 = 9999.9999800 of 9999.9999800"
     }
   ],
   "mover": "CCPQWLMVDGGDO44E2N4SCQUJNB3ASZGP22SX4US2O2XJM4SZXZIPPAJ6",
@@ -97,6 +97,6 @@
       }
     ]
   },
-  "finished": "2026-12-15T16:49:19.502Z",
+  "finished": "2026-12-16T02:38:31.957Z",
   "result": "all checks passed"
 }

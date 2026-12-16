@@ -21,8 +21,11 @@ docs/MESSAGES.md for the exact signed bytes.
 
 ## Requirements
 
-- Rust 1.92 or later, with the `wasm32v1-none` target
-- Stellar CLI 30.0.1 or later
+- Rust 1.97.0 with the `wasm32v1-none` target, pinned by `rust-toolchain.toml`
+  (rustup installs it on first use). This exact version rebuilds both contracts
+  to the Wasm hashes in `deployments/testnet.json`; a newer Rust gives different
+  bytes, and the demo would then redeploy.
+- Stellar CLI 30.0.1
 
 ## Build and test
 

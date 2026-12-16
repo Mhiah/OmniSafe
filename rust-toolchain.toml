@@ -1,0 +1,8 @@
+# Pinned so anyone who builds this repo gets the exact Wasm that is deployed on
+# testnet (deployments/testnet.json). Rust 1.97.0 with soroban-sdk 30.0.0 and
+# Stellar CLI 30.0.1 rebuilds both contracts to the deployed hashes; a newer
+# Rust produces different bytes.
+[toolchain]
+channel = "1.97.0"
+targets = ["wasm32v1-none"]
+profile = "minimal"
