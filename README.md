@@ -165,6 +165,15 @@ minimum balance, minus the most the transaction could charge), checks the
 authorization before signing, signs the safe's authorizations with ML-DSA-87,
 and runs the completeness checks.
 
+**A slow network never gives a wrong answer.** Every transaction carries a
+time limit (2 minutes). If the network hasn't confirmed one after about a
+minute, it may still land, so the client doesn't call it failed and doesn't
+send it again. It waits until the time limit has passed, then looks it up
+once more. The answer is always definite: it succeeded, it failed on-chain, or
+it expired without being included, which means nothing happened and it is
+safe to send again. A transaction the network refuses outright says so in
+the same words.
+
 ## Security model
 
 What each key can do with a safe, as the contract enforces it:
@@ -358,11 +367,12 @@ Mover:
 Demo token: mint and transfer, no overspending or negative amounts, transfers
 need the sender's authorization, an allowance is spent once.
 
-`npm test` runs 19 offline tests of the JavaScript client:
+`npm test` runs 23 offline tests of the JavaScript client:
 - ML-DSA-87 key and signature sizes, the `omnisafe/v1` context, a flipped bit failing, and the signed messages (setup, rotate, backup change and its cancel) matching the same vectors the Rust tests check.
 - Balances parse exactly, including the largest possible classic balance, which floating point would round.
 - What the move's signature authorizes: the exact expected tree passes; a token that asks for more authorization inside its transfer, an unlisted contract, a transfer to anywhere but the safe, a wrong amount, a missing token, a different root call or another owner is each refused.
 - Against a simulated network: a call that needs a restore sends the restore first, paid by the signer, then simulates again; a call that doesn't sends nothing extra; expired or missing entries show no lifetime left.
+- Against a simulated network and clock: a transaction confirmed only after the wait is reported as it landed; one never included is called expired only after its time limit, and is never resent on its own; one refused at sending says nothing happened, without waiting; an already-accepted duplicate is waited for; a failure on-chain is reported at once.
 
 `npm run demo` runs 23 checks on testnet: the 22 in [the result](#the-result-on-testnet),
 plus a check that the shared deployment has at least 60 days of lifetime left.
@@ -397,7 +407,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 32 tests
 npm install
-npm test                 # 19 offline tests
+npm test                 # 23 offline tests
 ```
 
 ### Run the whole move on testnet
@@ -453,9 +463,10 @@ shared by every user, so OmniSafe keeps them alive:
   a minute and run the demo again.
 - **"saved deployment not found on testnet"**: testnet was reset. The demo
   deploys again automatically (it needs `stellar contract build` first).
-- **A transaction times out on a slow connection**: the demo waits up to about
-  a minute for each one. A timeout doesn't always mean it failed; look up the
-  printed hash on the explorer before running again.
+- **A step pauses for about 2 minutes on a slow connection**: the network
+  hasn't confirmed a transaction yet, so the client waits for its time limit
+  to pass before deciding. If it then says "expired without being included",
+  nothing happened and you can run the demo again.
 
 ## Verify it yourself
 
@@ -516,10 +527,6 @@ Said plainly, so nothing here is mistaken for finished:
   ([Keeping the deployment alive](#keeping-the-deployment-alive)). Nothing on
   testnet can be made to expire within the hackathon, so this path is checked
   against a simulated network response only.
-- **An unknown transaction result is treated as a failure.** If the network
-  doesn't confirm a transaction in time, the client gives up, but the
-  transaction may still land. The web app must look up the hash before
-  offering a retry.
 - **Smaller gaps:** offers and unclaimed balances are read up to 200 with no
   paging; closing into an exchange's muxed (`M...`) address with its memo isn't
   supported yet; the fee doesn't adjust when the network is busy; two contract

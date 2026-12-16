@@ -101,13 +101,52 @@ export function contractErrorCode(res) {
   return m ? Number(m[1]) : undefined;
 }
 
-async function sendAndWait(tx) {
+/** Wall clock and waiting, replaceable so the offline tests don't really wait. */
+let clock = { now: () => Date.now(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
+export const useClock = (c) => { clock = c; };
+
+/**
+ * Sends a transaction and waits for a definite answer. The status is
+ * SUCCESS, FAILED (included in a ledger but its operations had no effect), or
+ * EXPIRED (never included, and now never can be, because its time limit has
+ * passed: safe to send again).
+ *
+ * If the network hasn't confirmed it after about a minute, the transaction
+ * may still land, so this never guesses: it waits until the transaction's
+ * own time limit (`maxTime`) has passed, then looks it up once more.
+ * Refused at sending (ERROR, TRY_AGAIN_LATER) throws a TxError with
+ * `notApplied: true`: it was never accepted, so nothing happened.
+ */
+export async function sendAndWait(tx, { attempts = 60 } = {}) {
   const sent = await rpcServer.sendTransaction(tx);
+  const hash = sent.hash;
+  const envelopeBytes = tx.toEnvelope().toXDR().length;
   if (sent.status === 'ERROR' || sent.status === 'TRY_AGAIN_LATER') {
-    throw new TxError(`send failed: ${sent.status}`, sent);
+    throw new TxError(`not accepted by the network (${sent.status}); nothing happened, safe to send again`, { ...sent, notApplied: true });
   }
-  const res = await rpcServer.pollTransaction(sent.hash, { attempts: 60, sleepStrategy: () => 1000 });
-  return { hash: sent.hash, status: res.status, res, envelopeBytes: tx.toEnvelope().toXDR().length };
+  // PENDING, or DUPLICATE (already accepted earlier): wait for it.
+  let res = await rpcServer.pollTransaction(hash, { attempts, sleepStrategy: () => 1000 });
+  if (res.status === 'NOT_FOUND') {
+    const maxTime = Number(tx.timeBounds?.maxTime ?? 0);
+    if (!maxTime) throw new TxError(`no answer for ${hash}, and it has no time limit: look it up before sending again`, { hash, status: 'UNKNOWN' });
+    // Ledgers close every ~5 s; a margin past maxTime covers any drift
+    // between this clock and the network's ledger times.
+    const wait = maxTime * 1000 + 15_000 - clock.now();
+    if (wait > 0) await clock.sleep(wait);
+    for (let i = 0; i < 3 && res.status === 'NOT_FOUND'; i++) {
+      if (i) await clock.sleep(6_000);
+      res = await rpcServer.getTransaction(hash);
+    }
+    if (res.status === 'NOT_FOUND') return { hash, status: 'EXPIRED', res, envelopeBytes };
+  }
+  return { hash, status: res.status, res, envelopeBytes };
+}
+
+/** Throws unless the transaction succeeded, saying plainly whether anything happened. */
+function requireSuccess(what, out) {
+  if (out.status === 'SUCCESS') return;
+  if (out.status === 'EXPIRED') throw new TxError(`${what} expired without being included: nothing happened, safe to send again (${out.hash})`, { ...out, notApplied: true });
+  throw new TxError(`${what} ${out.status}: ${out.hash}`, { ...out, notApplied: out.status === 'FAILED' });
 }
 
 /** The fee a transaction actually paid, from Horizon (after any refund). */
@@ -137,7 +176,7 @@ export async function invoke(signer, op, { checkSimulation } = {}) {
   const tx = rpc.assembleTransaction(raw, sim).build();
   tx.sign(signer);
   const out = await sendAndWait(tx);
-  if (out.status !== 'SUCCESS') throw new TxError(`transaction ${out.status}: ${out.hash}`, out);
+  requireSuccess('transaction', out);
   return { hash: out.hash, fee: await chargedFee(out.hash), declaredFee: BigInt(tx.fee), envelopeBytes: out.envelopeBytes, returnValue: out.res.returnValue, sim, restored };
 }
 
@@ -172,19 +211,22 @@ export async function restoreEntries(signer, preamble) {
   }).setSorobanData(data).addOperation(Operation.restoreFootprint({})).setTimeout(120).build();
   tx.sign(signer);
   const out = await sendAndWait(tx);
-  if (out.status !== 'SUCCESS') throw new TxError(`restore ${out.status}: ${out.hash}`, out);
+  requireSuccess('restore', out);
   return { hash: out.hash };
 }
 
 /** Classic (non-contract) operations in one transaction, signed by `signer`. */
 export async function classic(signer, ops) {
-  const acct = await horizon.loadAccount(signer.publicKey());
+  // Sent through RPC like every other transaction, so a slow confirmation
+  // gets the same definite answer (see sendAndWait) instead of a timeout.
+  const acct = await rpcServer.getAccount(signer.publicKey());
   let b = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase }).setTimeout(120);
   ops.forEach((o) => (b = b.addOperation(o)));
   const tx = b.build();
   tx.sign(signer);
-  const res = await horizon.submitTransaction(tx);
-  return { hash: res.hash, fee: BigInt(res.fee_charged ?? 0) };
+  const out = await sendAndWait(tx);
+  requireSuccess('transaction', out);
+  return { hash: out.hash, fee: await chargedFee(out.hash) };
 }
 
 export async function fund(publicKey) {
@@ -272,7 +314,7 @@ export async function extendEntries(signer, keys, ledgers) {
   const tx = rpc.assembleTransaction(raw, sim).build();
   tx.sign(signer);
   const out = await sendAndWait(tx);
-  if (out.status !== 'SUCCESS') throw new TxError(`extend ${out.status}: ${out.hash}`, out);
+  requireSuccess('extend', out);
   return { hash: out.hash, fee: await chargedFee(out.hash), extendTo };
 }
 
@@ -566,7 +608,9 @@ export async function callAsSafe({ op, key, feePayer, expectFailure = false, goo
   }
   tx.sign(feePayer);
   const out = await sendAndWait(tx);
-  if (!expectFailure && out.status !== 'SUCCESS') throw new TxError(`transaction ${out.status}: ${out.hash}`, out);
+  // A refusal on-chain (FAILED) is the expected outcome with `expectFailure`;
+  // never having been included (EXPIRED) is not an answer either way.
+  if (!expectFailure || out.status === 'EXPIRED') requireSuccess('transaction', out);
   return {
     hash: out.hash, status: out.status, fee: await chargedFee(out.hash), envelopeBytes: out.envelopeBytes,
     cpu: Number(sim2.cost?.cpuInsns ?? 0), errorCode: out.status === 'SUCCESS' ? undefined : contractErrorCode(out.res),

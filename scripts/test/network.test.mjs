@@ -3,23 +3,37 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { Account, Contract, Keypair, Networks, SorobanDataBuilder, TransactionBuilder, xdr } from '@stellar/stellar-sdk';
-import { codeKey, instanceKey, ledgersLeft, rpcServer, simulateReady, useRpcServer, xlmToken } from '../lib/omnisafe.mjs';
+import {
+  codeKey, instanceKey, ledgersLeft, rpcServer, sendAndWait, simulateReady, useClock, useRpcServer, xlmToken,
+} from '../lib/omnisafe.mjs';
 
 const real = rpcServer;
-after(() => useRpcServer(real));
+const realClock = { now: () => Date.now(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
+after(() => { useRpcServer(real); useClock(realClock); });
 
 /** A stand-in for the RPC server that answers from scripts and records what was sent. */
-function fakeServer({ sims = [], entries = [], latest = 1000 } = {}) {
+function fakeServer({ sims = [], entries = [], latest = 1000, send = 'PENDING', poll = 'SUCCESS', lookups = [] } = {}) {
   const sent = [];
+  const calls = { poll: 0, lookup: 0 };
   return {
     sent,
+    calls,
     getAccount: async (pk) => new Account(pk, '100'),
     simulateTransaction: async () => sims.shift(),
-    sendTransaction: async (tx) => { sent.push(tx); return { status: 'PENDING', hash: tx.hash().toString('hex') }; },
-    pollTransaction: async () => ({ status: 'SUCCESS' }),
+    sendTransaction: async (tx) => { sent.push(tx); return { status: send, hash: tx.hash().toString('hex') }; },
+    pollTransaction: async () => { calls.poll++; return { status: poll }; },
+    getTransaction: async () => { calls.lookup++; return { status: lookups.shift() ?? 'NOT_FOUND' }; },
     getLatestLedger: async () => ({ sequence: latest }),
     getLedgerEntries: async () => ({ entries }),
   };
+}
+
+/** A clock whose sleep returns at once and only moves time forward. */
+function fakeClock() {
+  const c = { t: Date.now(), slept: [] };
+  c.now = () => c.t;
+  c.sleep = async (ms) => { c.slept.push(ms); c.t += ms; };
+  return c;
 }
 
 const ok = () => ({
@@ -56,6 +70,54 @@ test('a simulation that needs no restore sends nothing', async () => {
   const out = await simulateReady(signer, async () => tx(signer));
   assert.equal(fake.sent.length, 0);
   assert.equal(out.restored, undefined);
+});
+
+// --- M5: an unconfirmed transaction is never reported as failed or retried blindly.
+
+const maxTimeMs = (t) => Number(t.timeBounds.maxTime) * 1000;
+
+test('no answer within the poll, then found after its time limit: reported as it landed', async () => {
+  const fake = fakeServer({ poll: 'NOT_FOUND', lookups: ['SUCCESS'] });
+  const clock = fakeClock();
+  useRpcServer(fake); useClock(clock);
+  const t = tx(Keypair.random());
+  const out = await sendAndWait(t);
+  assert.equal(out.status, 'SUCCESS', 'a late confirmation is a success, not a failure');
+  assert.ok(clock.now() > maxTimeMs(t), 'it waited until the time limit had passed before deciding');
+});
+
+test('never included by its time limit: EXPIRED, which means safe to send again', async () => {
+  const fake = fakeServer({ poll: 'NOT_FOUND' });
+  const clock = fakeClock();
+  useRpcServer(fake); useClock(clock);
+  const t = tx(Keypair.random());
+  const out = await sendAndWait(t);
+  assert.equal(out.status, 'EXPIRED');
+  assert.ok(clock.now() > maxTimeMs(t), 'not called expired before its time limit');
+  assert.equal(fake.calls.lookup, 3, 'looked it up again after the limit, more than once');
+  assert.equal(fake.sent.length, 1, 'never resent on its own');
+});
+
+test('refused at sending: an error that says nothing happened, with no waiting', async () => {
+  for (const status of ['TRY_AGAIN_LATER', 'ERROR']) {
+    const fake = fakeServer({ send: status });
+    const clock = fakeClock();
+    useRpcServer(fake); useClock(clock);
+    await assert.rejects(sendAndWait(tx(Keypair.random())), (e) => e.detail.notApplied === true && /nothing happened/.test(e.message));
+    assert.equal(fake.calls.poll, 0);
+    assert.equal(clock.slept.length, 0);
+  }
+});
+
+test('already accepted (DUPLICATE) is waited for, and a failure on-chain is reported at once', async () => {
+  useClock(fakeClock());
+  useRpcServer(fakeServer({ send: 'DUPLICATE' }));
+  assert.equal((await sendAndWait(tx(Keypair.random()))).status, 'SUCCESS');
+  const clock = fakeClock();
+  useClock(clock);
+  useRpcServer(fakeServer({ poll: 'FAILED' }));
+  assert.equal((await sendAndWait(tx(Keypair.random()))).status, 'FAILED');
+  assert.equal(clock.slept.length, 0, 'a definite answer needs no waiting');
 });
 
 test('lifetime left: live entries count down, archived or missing ones are null', async () => {
