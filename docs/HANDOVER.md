@@ -41,8 +41,8 @@
 > Coverage workflow); `npm run verify` rechecks the README's claims with no
 > keys (15 of 15 on 2026-12-17).
 >
-> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 109/109 (38 client,
-> 71 web app), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
+> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 115/115 (40 client,
+> 75 web app), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
 > replay 3/3, wallet spike 7/7 with Freighter and 7/7 with the test signer,
 > Scout 26 findings all reviewed, `npm run verify` 15/15, CI green.
 >
@@ -106,9 +106,22 @@
 > a test account moved (`b3c02292…`), closed into Friendbot (`f706d702…`)
 > and the screen found nothing left behind, 10,000 XLM exactly accounted
 > for. The failure states are tested offline only.
+> Screen 8 is built in three parts. Part 1, Your safe and Send, is pushed
+> (`web/src/safe.js`, `web/src/screens/Safe.jsx`, and `prepareSafeCall` and
+> `safeTransferOp` in the client): the safe's balances; a fee account (a new
+> Friendbot account in a test run, else the wallet's current account, never
+> the closed old one); and a send approved by the main key, loaded from its
+> 24 words for that one send, matched to the safe's key by fingerprint, then
+> wiped, with the fee account signing only to pay (`prepareSafeCall` refuses
+> any approval asked of anyone but the safe). On testnet the backup key's
+> words were refused before signing, and the main key sent 10 XLM
+> (`c0e084fe…`). Testnet's simulation now returns address approvals as
+> `sorobanCredentialsAddressV2`; the check reads both kinds. Not yet run
+> live: a wallet as the fee account, and sending a token other than XLM.
 >
-> **Next:** screen 8, Use the safe (balances, a spend, and the key changes);
-> old and new previews, pushed only on Mia's "push". `npm audit` lists 29 findings, all from the
+> **Next:** screen 8 part 2, Replace the main key (`rotateMain`), then part
+> 3, Change the backup key and Recover; old and new previews, pushed only on
+> Mia's "push". `npm audit` lists 29 findings, all from the
 > wallets kit's other wallet modules (NEAR, Solana, Reown), the same before
 > and after Radix; to look at in step 6.
 >

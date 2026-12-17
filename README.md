@@ -603,7 +603,7 @@ every push and fails if the number in
 [`docs/coverage.json`](docs/coverage.json), which the badge shows, no longer
 matches.
 
-`npm test` runs 109 offline tests: 38 of the JavaScript client and 71 of the web app's step flow, key handling, wallet connection, holdings view, review, signing, close and check (`npm run test:web` runs only those 71). The client tests cover:
+`npm test` runs 115 offline tests: 40 of the JavaScript client and 75 of the web app's step flow, key handling, wallet connection, holdings view, review, signing, close, check and safe (`npm run test:web` runs only those 75). The client tests cover:
 - ML-DSA-87 key and signature sizes, the `omnisafe/v1` context, a flipped bit failing, and the signed messages (setup, rotate, backup change and its cancel) matching the same vectors the Rust tests check.
 - Balances parse exactly, including the largest possible classic balance, which floating point would round.
 - Issuer approval: a token whose issuer hasn't approved the safe, and a frozen holding, each stop the move with a message naming what to do; clawback only warns; an ordinary token raises nothing.
@@ -612,19 +612,21 @@ matches.
 - Against a simulated network and clock: a transaction confirmed only after the wait is reported as it landed; one never included is called expired only after its time limit, and is never resent on its own; one refused at sending says nothing happened, without waiting; an already-accepted duplicate is waited for; a failure on-chain is reported at once.
 - A wallet-style signer (one that never hands over its secret key, as a browser wallet doesn't) is asked to sign once, and what it returns is what gets sent.
 - Preparing a call for a wallet to sign (`prepareCall`) assembles it unsigned and sends nothing; a failed simulation, one that needs a restore first (a second transaction to sign), or a failed authorization check each refuse it before any signature is asked for.
+- Preparing a call the safe approves (`prepareSafeCall`, used by the web app to send from the safe): the safe's approval is signed with its ML-DSA-87 key and the call simulated again so the fee covers the safe's check, while the fee account is left to sign and nothing is sent; approval asked of any other address, or of the fee account itself, or a needed restore, refuses it before any signing. Both kinds of address approval testnet returns (the older kind and Protocol 30's V2) are read.
 - Read-only checks (balances, the "nothing left behind" check) fetch no account first, so an RPC answer that wrongly says an account doesn't exist can't break them. If the connection drops before any answer arrives, a read is asked again, up to 4 times; an answer from the network, even an error, is never retried. Nothing that moves money is retried this way.
 - Building a transaction reads its source account first. That read is asked again, up to 4 times, when RPC wrongly says "Account not found" (seen on testnet on 2026-12-17 for a funded account) or gives no answer; nothing is signed or sent meanwhile, an account that really doesn't exist still fails, and any other answer is not retried.
 - The [migration record](#migration-records): a complete move says nothing was left behind; one unit of a token left at the old address, a token short in the safe, an old account still open, or XLM off by one stroop each makes it say no; a failed check elsewhere in the run is kept; a secret key or a bad hash can't go into a record.
 
 The web app tests (`web/test/`) cover:
 - The step flow (`web/src/flow.js`): no screen opens before the one before it is done; a blocker in the holdings keeps the keys screen closed; Review opens only once both backups are checked; making a key again, or changing the recovery delay, undoes the review; the recovery delay defaults to 7 days, gets a warning under 1 day, and refuses anything under 60 seconds; once the move is sent, the keys, the delay and the earlier screens are locked; an unknown result keeps the same transaction, so a second one is never signed; an expired or failed move unlocks signing again; the close destination must be a G or M address other than the old account; the state holds only fingerprints, never a seed.
-- Key handling (`web/src/keys.js`): a 32-byte seed is exactly 24 BIP39 words and back (standard vectors and random seeds); typed words ignore spaces and capitals but refuse a wrong count, an unknown word or a bad checksum, without repeating the words in the error; keys come from `crypto.getRandomValues`, and a missing, short or all-zero source is refused; the check asks for three different random positions spread over all 24 words, and passes only with all three right; keys are wiped after use (also on an error), when replaced, and when the page is left; working out the move borrows both keys without wiping them, and only once both backups are checked; nothing writes to the console; and the web app's key, flow, wallet and holdings code, the page itself (`App.jsx`) and the keys, review, signing, close and check screens never use storage, cookies, the console or the network.
+- Key handling (`web/src/keys.js`): a 32-byte seed is exactly 24 BIP39 words and back (standard vectors and random seeds); typed words ignore spaces and capitals but refuse a wrong count, an unknown word or a bad checksum, without repeating the words in the error; keys come from `crypto.getRandomValues`, and a missing, short or all-zero source is refused; the check asks for three different random positions spread over all 24 words, and passes only with all three right; keys are wiped after use (also on an error), when replaced, and when the page is left; working out the move borrows both keys without wiping them, and only once both backups are checked; nothing writes to the console; and the web app's key, flow, wallet and holdings code, the page itself (`App.jsx`) and the keys, review, signing, close, check and safe screens never use storage, cookies, the console or the network.
 - Wallet connection (`web/src/wallet.js`, `web/src/test-signer.js`, against a stand-in wallet): a wallet on testnet signs exactly the transaction it is given, once, for testnet; a wallet on another network is refused with the network named; a wallet that hands back a different transaction is refused, so nothing is sent; a refusal, a missing wallet and a bad address each give a plain sentence; the test account is funded once by Friendbot and signs without its secret ever being reachable; and a failed funding leaves no test account.
 - The holdings view (`web/src/holdings.js`, screen 2): amounts are exact and grouped, with every decimal place, up to the largest classic balance; each holding is listed with its kind, XLM first; blockers from the account and from token issuers are both shown and stop the move, while clawback only warns; an account not yet on testnet says so and can't continue; holding only XLM is an empty state, not an error; what goes to the step flow is plain data; and a token contract ID to add must be a `C...` address that isn't XLM or already listed.
 - The review (`web/src/review.js`, screen 4): every token moves in full and the XLM above the reserve, the most the fee can be and a little for the close; what the one signature must authorize is exactly the amounts shown; an account that changed since it was last read says so; too little XLM to pay the fee and keep the reserve blocks signing and says how much more is needed, and so does having nothing to move; new account or issuer blockers stop signing while clawback only warns; and every recovery delay offered reads plainly and is one the step flow accepts.
 - Signing (`web/src/sign.js`, screen 5, against a stand-in network and wallet): the move is checked, then signed, then its hash noted, then sent, in that order; a check that finds anything beyond the move, a needed restore or a failure while building stops before the wallet is asked; a wallet that says no sends nothing; every answer from the network becomes one plain outcome, and with no answer the hash is kept to ask about that same transaction; the step flow then refuses a second signature, while a failed, expired or refused move allows one; and a later look calls a transaction expired only well past its time limit.
 - The close (`web/src/close.js`, screen 6): it sends all the old account's XLM less the fee (the base fee for each trustline removed and for the merge), and removes every trustline while Soroban tokens, which have none, are left out; a token that arrived since the move, an account blocker or too little XLM for the fee stops it; an account already gone can't be closed again; the last XLM goes only to a G or M address that exists on testnet and isn't the old account (an M address is checked by the account behind it, and a refused address is never looked up); and the close transaction sets each trustline to zero, then merges into the address given, an exchange's M address kept whole.
 - The check (`web/src/verify.js`, screen 7), built on the same [migration record](#migration-records) as `npm run demo`: a complete move and close says nothing was left behind, with every XLM accounted for; one unit of a Soroban token at the old address, an old account still open (its classic tokens then read, not assumed), a token short in the safe, or XLM off by one stroop each says no, in a plain sentence; and the record to download holds public data only and refuses a secret key or a bad hash.
+- The safe (`web/src/safe.js`, screen 8): its balances are exact, XLM first; fees are paid by a G account that is neither the closed old account nor the safe; a send is exact, never more than the safe holds, with the token's decimal places, to a G or C address other than the safe (an M address is refused for now); and typed words are matched to the safe's keys by fingerprint, so the backup key's words, or any other key's, are refused before anything is signed.
 
 `npm run demo` runs 24 checks on testnet, all listed in
 [the result](#the-result-on-testnet)'s evidence file, including that the
@@ -822,7 +824,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 42 tests, about 2 minutes
 npm install
-npm test                 # 109 offline tests
+npm test                 # 115 offline tests
 ```
 
 The web app is being built screen by screen (plan in
@@ -850,7 +852,15 @@ closed in
 [f706d7…](https://stellar.expert/explorer/testnet/tx/f706d702c4ba98def818a4b40f29cc2331e8d7ccbec8dcd8617c4e7ae3f7aaa4),
 and the screen found nothing left behind: 9,998.3131750 XLM in the safe,
 plus 0.5885917 and 0.0000100 in fees and 1.0982233 back to Friendbot,
-exactly 10,000).
+exactly 10,000);
+and the first part of screen 8, Your safe (what the safe holds, the account
+that pays its fees, and sending from it: the main key loaded from its 24
+words for that one send, checked against the safe, then wiped; on testnet
+the backup key's words were refused before signing, and the main key sent
+10 XLM from a safe in
+[c0e084…](https://stellar.expert/explorer/testnet/tx/c0e084fe5cd6a5a66e2a39798638d4283cd236ac92fee9aedf562e756af6c82f),
+its fee paid by a Friendbot-funded test account). Replacing the main key,
+changing the backup key and recovery come next.
 To run it locally on testnet:
 
 ```bash
@@ -977,7 +987,7 @@ times); a check that still can't run counts as a failure. Its output on
 
 2. The tests pass
    PASS  cargo test: every contract test passes (42 passed)
-   PASS  npm test: every client test passes (109 passed)
+   PASS  npm test: every client test passes (115 passed)
 
 3. Testnet runs exactly that code, built and attested by GitHub
    PASS  the deployed mover has the mover hash (CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A)

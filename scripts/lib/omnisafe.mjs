@@ -742,9 +742,53 @@ export function signSafeEntry(entry, key, expiryLedger) {
  * happens on-chain and leaves a transaction anyone can look up.
  */
 export async function spendFromSafe({ safe, token, to, amount, key, feePayer, expectFailure = false, goodKey }) {
-  const op = new Contract(token).call('transfer', new Address(safe).toScVal(), new Address(to).toScVal(), nativeToScVal(amount, { type: 'i128' }));
+  const op = safeTransferOp({ safe, token, to, amount });
   return callAsSafe({ op, key, feePayer, expectFailure, goodKey });
 }
+
+/**
+ * Prepares a contract call that only `safe` authorizes, signed for the safe
+ * with the ML-DSA-87 `key`, for `source` (the fee account, often a wallet)
+ * to sign and send. Nothing is signed by `source` and nothing is sent. The
+ * call is simulated twice: once to learn which authorization it needs, and
+ * again with the safe's signature in place, so its fee covers the safe's
+ * __check_auth. Refuses (TxError) a failed simulation, one that needs a
+ * restore first, and any authorization asked of anyone but the safe: the fee
+ * account's signature must only pay, never approve part of the call.
+ * Returns { tx, sim }.
+ */
+export async function prepareSafeCall(source, safe, op, key) {
+  const raw = await build(source, op);
+  const rec = await rpcServer.simulateTransaction(raw);
+  if (rpc.Api.isSimulationRestore(rec)) throw new TxError('testnet must restore archived contract data before this call; nothing was signed', { sim: rec, restoreNeeded: true });
+  if (!rpc.Api.isSimulationSuccess(rec)) throw new TxError(`simulation failed: ${rec.error}`, rec);
+  const entries = rec.result?.auth ?? [];
+  const others = entries.map((e) => {
+    // Address credentials come as sorobanCredentialsAddress or, on Protocol 30
+    // testnet, sorobanCredentialsAddressV2; source-account credentials would
+    // make the fee account's signature approve part of the call.
+    const c = field(e, 'credentials');
+    const arm = c?.type ?? c?.switch?.().name;
+    if (arm === 'sorobanCredentialsSourceAccount') return 'the fee account itself';
+    const creds = arm === 'sorobanCredentialsAddress' ? field(c, 'address') : arm === 'sorobanCredentialsAddressV2' ? field(c, 'addressV2') : null;
+    if (!creds) return `an approval of a kind this page doesn't check (${arm})`;
+    const who = Address.fromScAddress(field(creds, 'address')).toString();
+    return who === safe ? null : who;
+  }).filter(Boolean);
+  if (others.length) throw new TxError(`refused to sign: the call asks for approval from ${others.join(', ')}, not only the safe`, { problems: others, sim: rec });
+  if (!entries.length) throw new TxError('refused to sign: the call asks nothing of the safe', { problems: ['no authorization'], sim: rec });
+  const expiry = (await rpcServer.getLatestLedger()).sequence + 100;
+  const auth = await Promise.all(entries.map((e) => signSafeEntry(e, key, expiry)));
+  const signed = await build(source, Operation.invokeHostFunction({ func: raw.operations[0].func, auth }));
+  const sim = await rpcServer.simulateTransaction(signed);
+  if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`signed simulation failed: ${sim.error}`, sim);
+  return { tx: rpc.assembleTransaction(signed, sim).build(), sim };
+}
+
+/** The transfer of `amount` of `token` out of `safe` to `to`, as an operation for prepareSafeCall. */
+export const safeTransferOp = ({ safe, token, to, amount }) => new Contract(token).call(
+  'transfer', new Address(safe).toScVal(), new Address(to).toScVal(), nativeToScVal(amount, { type: 'i128' }),
+);
 
 /**
  * Submits any contract call that needs the safe's authorization (a spend, or

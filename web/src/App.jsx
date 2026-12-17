@@ -5,11 +5,11 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { StellarWalletsKit } from '@creit.tech/stellar-wallets-kit/sdk';
 import { VarialModule, VARIAL_ID } from '@creit.tech/stellar-wallets-kit/modules/freighter';
 import { Networks } from '@stellar/stellar-sdk';
-import { faArrowLeft } from '@fortawesome/free-solid-svg-icons';
 import {
-  TxError, accountExists, chargedFee, checkApprovals, checkMigrateAuth, closeOps, fund, funderOf, inventory, lookUpTransaction, migrateOp, planXlm,
-  prepareCall, prepareClassic, safeAddressFor, sendAndWait, tokenBalance, xlmToken,
+  TxError, accountExists, chargedFee, checkApprovals, checkMigrateAuth, closeOps, fingerprint, fund, funderOf, inventory, lookUpTransaction, migrateOp,
+  planXlm, prepareCall, prepareClassic, prepareSafeCall, safeAddressFor, safeState, safeTransferOp, sendAndWait, toHex, tokenBalance, xlmToken,
 } from '../../scripts/lib/omnisafe.mjs';
+import { withKeyFromWords } from './keys.js';
 import dep from '../../deployments/testnet.json' with { type: 'json' };
 import { blockedBy, initialState, next } from './flow.js';
 import { connectWallet, WalletError } from './wallet.js';
@@ -26,7 +26,9 @@ import { closeView, destinationCheck } from './close.js';
 import { useOneTransaction } from './useOneTransaction.js';
 import { Verify } from './screens/Verify.jsx';
 import { verifyView } from './verify.js';
-import { Button, Card, Pill, Screen, TestnetPill, short } from './ui.jsx';
+import { Safe } from './screens/Safe.jsx';
+import { feeAccountProblem, safeView, spendKeyProblem, whichKey } from './safe.js';
+import { baseAccount } from './close.js';
 
 let kitReady = false;
 function kit() {
@@ -69,6 +71,8 @@ async function workOutMove(address, sorobanTokens, keyStore, recoveryDelay, seen
 const NO_REVIEW = { view: null, inv: null, loading: false, error: null, delay: null };
 const NO_CLOSE = { view: null, loading: false, error: null, funder: null, sent: null };
 const NO_VERIFY = { view: null, loading: false, error: null };
+const NO_SAFE = { balances: null, loading: false, error: null };
+const NO_FEE = { address: null, busy: false, problem: null };
 
 /**
  * Everything screen 7 shows, read from testnet after the close: the old
@@ -124,6 +128,15 @@ export function App({ keyStore }) {
   const moveSigned = useRef(null); // { startedAt, before, xlmAmount, safe }: what the move was signed for
   const [verify, setVerify] = useState(NO_VERIFY);
   const verifyRead = useRef(0);
+  // Screen 8: the safe's balances, the account that pays its fees (a G...
+  // account: the old one is closed, and the safe can't pay), and one send at a time.
+  const [safeHold, setSafeHold] = useState(NO_SAFE);
+  const safeRead = useRef(0);
+  const feeAccount = useRef(null); // { address, kind, signer }
+  const [fee, setFee] = useState(NO_FEE);
+  const spendTx = useOneTransaction(lookUpTransaction);
+  const spending = useRef(null); // { asset, amount, to }: the send that is out
+  const [spent, setSpent] = useState(null);
 
   async function connectWith(kind, make) {
     setBusy(kind);
@@ -271,6 +284,70 @@ export function App({ keyStore }) {
     if (state.step === 'verify' && !verify.view && !verify.loading && !verify.error) readVerify();
   }, [state.step, verify, readVerify]);
 
+  /** What the safe holds now: XLM and each token that moved in. Reads only. */
+  const readSafe = useCallback(async () => {
+    const run = ++safeRead.current;
+    setSafeHold((s) => ({ ...s, loading: true, error: null }));
+    try {
+      const { safe, before } = moveSigned.current;
+      const assets = [{ code: 'XLM', contract: xlmToken(), decimals: 7 }, ...before.tokens.map((t) => ({ code: t.code, contract: t.contract, decimals: t.decimals }))];
+      const reader = feeAccount.current?.address;
+      const rows = await Promise.all(assets.map(async (a) => ({ ...a, balance: await tokenBalance(a.contract, safe, reader) })));
+      if (run !== safeRead.current) return;
+      setSafeHold({ balances: safeView(rows), loading: false, error: null });
+    } catch {
+      if (run !== safeRead.current) return;
+      setSafeHold((s) => ({ ...s, loading: false, error: READ_FAILED }));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (state.step === 'safe' && !safeHold.balances && !safeHold.loading && !safeHold.error) readSafe();
+  }, [state.step, safeHold, readSafe]);
+
+  /** The account that pays the safe's fees: a new Friendbot account for a test run, else the wallet's account now. */
+  async function chooseFeeAccount(make) {
+    const kind = account.current?.kind;
+    setFee({ ...NO_FEE, busy: true });
+    try {
+      const acct = await make();
+      const problem = feeAccountProblem(acct.address, { oldAccount: state.address, safe: moveSigned.current.safe })
+        ?? (await accountExists(acct.address) ? null : 'that account is not on testnet yet. Fund it, or switch your wallet to another account');
+      if (problem) {
+        setFee({ ...NO_FEE, problem });
+        return;
+      }
+      feeAccount.current = acct;
+      setFee({ ...NO_FEE, address: acct.address });
+    } catch (e) {
+      setFee({ ...NO_FEE, problem: kind === 'test' ? 'Friendbot could not fund a test fee account just now. Try again in a minute' : plain(e).replace(/\.$/, '') });
+    }
+  }
+
+  function sendFromSafe({ contract, amount, to, words }) {
+    const { safe } = moveSigned.current;
+    const payer = feeAccount.current;
+    const asset = safeHold.balances.find((b) => b.contract === contract);
+    setSpent(null);
+    spending.current = { asset, amount, to };
+    spendTx.run({
+      // The main key exists only inside this: made from the words, checked
+      // against the safe, used to approve the transfer, then wiped.
+      prepare: () => withKeyFromWords(words, async (key) => {
+        const problem = spendKeyProblem(whichKey(toHex(fingerprint(key.publicKey)), await safeState(safe, payer.address)));
+        if (problem) throw new TxError('refused to sign', { problems: [problem] });
+        return prepareSafeCall(payer.address, safe, safeTransferOp({ safe, token: contract, to, amount }), key);
+      }),
+      sign: (tx) => payer.signer.signTransaction(tx),
+      send: (signed) => sendAndWait(signed),
+      onOutcome: (status) => {
+        if (status !== 'SUCCESS') return;
+        setSpent(spending.current);
+        readSafe();
+      },
+    });
+  }
+
   function startAgain() {
     keyStore.wipeAll();
     reviewRun.current++;
@@ -283,6 +360,11 @@ export function App({ keyStore }) {
     setClosing(NO_CLOSE);
     verifyRead.current++;
     setVerify(NO_VERIFY);
+    safeRead.current++;
+    setSafeHold(NO_SAFE);
+    spendTx.reset({ startAgain: true });
+    feeAccount.current = null;
+    setFee(NO_FEE);
     account.current = null;
     setHoldings({ view: null, loading: false, error: null, funding: false });
     setSorobanTokens([]);
@@ -443,20 +525,28 @@ export function App({ keyStore }) {
     );
   }
 
-  // Screen 8 is built next (plan, step 4).
+  const kind = account.current?.kind;
+  const closedTo = state.close.destination ? baseAccount(state.close.destination) : null;
   return (
-    <Screen label="Coming next">
-      <header className="flex min-h-11 items-center gap-3">
-        <span className="flex-1" />
-        {account.current?.kind === 'test' && <Pill>Test account</Pill>}
-        <TestnetPill />
-      </header>
-      <Card>
-        <h2 className="text-h2 font-semibold">Your safe</h2>
-        <p className="num">{short(moveSigned.current?.safe, 6, 6)}</p>
-        <p className="text-sm text-muted">This screen is built next. Nothing was left behind.</p>
-      </Card>
-      <Button icon={faArrowLeft} onClick={() => dispatch({ type: 'open', step: 'verify' })}>Back to the check</Button>
-    </Screen>
+    <Safe
+      safe={moveSigned.current?.safe}
+      accountKind={kind}
+      balances={safeHold.balances}
+      loading={safeHold.loading}
+      error={safeHold.error}
+      fee={fee.address}
+      feeKind={kind}
+      feeBusy={fee.busy}
+      feeProblem={fee.problem}
+      suggestion={kind === 'wallet' ? closedTo : null}
+      tx={spendTx}
+      sent={spent}
+      onUseWallet={() => chooseFeeAccount(() => connectWallet(kit()))}
+      onUseTest={() => chooseFeeAccount(() => createTestAccount())}
+      onRefresh={readSafe}
+      onSend={sendFromSafe}
+      onSendMore={() => spendTx.reset({ startAgain: spendTx.result?.status === 'SUCCESS' })}
+      onCheckAgain={spendTx.checkAgain}
+    />
   );
 }
