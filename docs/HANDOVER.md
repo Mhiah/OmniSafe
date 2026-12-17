@@ -41,12 +41,21 @@
 > Coverage workflow); `npm run verify` rechecks the README's claims with no
 > keys (15 of 15 on 2026-12-17).
 >
-> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 36/36,
-> `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18, replay 3/3,
+> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 69/69 (36 client,
+> 33 web app), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
+> replay 3/3, wallet spike 7/7 with Freighter and 7/7 with the test signer,
 > Scout 26 findings all reviewed, `npm run verify` 15/15, CI green.
 >
-> **Next:** plan the web app (section 11) against mover
-> `CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A`.
+> **Web app:** the plan is `plans/web-app/plan.mdx`, with all four decisions
+> made by Mia on 2026-12-17: fees for safe spends from another wallet account
+> (a Friendbot payer in Try it); Stellar Wallets Kit 2.8.0 with a few wallet
+> modules, Freighter (now called Varial) first; 24 words per key and nothing
+> else; React 19.3, Radix and Tailwind 4.3. Step 1 (wallet spike) is done:
+> Freighter signed the real move, `ccdb2878…`. Step 2 (step flow and key
+> handling, `web/src/flow.js` and `web/src/keys.js`, 33 tests) is done.
+>
+> **Next:** step 3 of the plan, the design direction: two or three directions
+> on screens 1, 4 and 7, for Mia to pick.
 >
 > **Still open:** the web app, the live link, a clean-clone run, an independent
 > review, the submission, the optional video and Lumen Loop page, a license
