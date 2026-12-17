@@ -245,6 +245,26 @@ export async function invoke(signer, op, { checkSimulation } = {}) {
 }
 
 /**
+ * Builds, simulates and assembles a contract call for `source` to sign, and
+ * neither signs nor sends it: for a wallet, whose signature is asked for
+ * separately. Refuses (TxError) when the simulation fails, when it needs
+ * archived entries restored first (that would be a second transaction to
+ * sign), or when `checkSimulation(sim)` returns problems. Returns { tx, sim }.
+ */
+export async function prepareCall(source, op, { checkSimulation } = {}) {
+  const raw = await build(source, op);
+  const sim = await rpcServer.simulateTransaction(raw);
+  if (rpc.Api.isSimulationRestore(sim)) throw new TxError('testnet must restore archived contract data before this call; nothing was signed', { sim, restoreNeeded: true });
+  if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`simulation failed: ${sim.error}`, sim);
+  const problems = checkSimulation ? checkSimulation(sim) : [];
+  if (problems.length) throw new TxError(`refused to sign: ${problems.join('; ')}`, { problems, sim });
+  return { tx: rpc.assembleTransaction(raw, sim).build(), sim };
+}
+
+/** A transaction's status as the network knows it now: SUCCESS, FAILED or NOT_FOUND. One read, nothing sent. */
+export const lookUpTransaction = (hash) => rpcServer.getTransaction(hash).then((r) => r.status);
+
+/**
  * Simulates the transaction `makeRaw()` builds. If the simulation says
  * archived entries (for example contract code whose lifetime ran out) must be
  * restored first, `signer` sends that restore, then the transaction is built

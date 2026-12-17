@@ -160,7 +160,7 @@ export function next(state, event) {
       const st = event.status;
       if (st === 'SUCCESS' || st === 'UNKNOWN' || st === 'PENDING') {
         s.move.status = st;
-      } else if (st === 'EXPIRED' || st === 'FAILED') {
+      } else if (st === 'EXPIRED' || st === 'FAILED' || st === 'NOT_ACCEPTED') {
         // Nothing moved: the same review may be signed again.
         s.move = { hash: null, status: null, last: st };
       } else {

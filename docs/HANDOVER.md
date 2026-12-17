@@ -41,8 +41,8 @@
 > Coverage workflow); `npm run verify` rechecks the README's claims with no
 > keys (15 of 15 on 2026-12-17).
 >
-> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 90/90 (36 client,
-> 54 web app), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
+> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 99/99 (38 client,
+> 61 web app), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
 > replay 3/3, wallet spike 7/7 with Freighter and 7/7 with the test signer,
 > Scout 26 findings all reviewed, `npm run verify` 15/15, CI green.
 >
@@ -75,10 +75,18 @@
 > keeps them for signing), the recovery delay with warnings, and a confirm
 > dialog. Screens 2 to 4 now share one header (`Header` in `web/src/ui.jsx`),
 > which fixed an overflow at 320 px on screens 2 and 3.
+> Screen 5, Sign the move, is pushed too (`web/src/sign.js`,
+> `web/src/screens/Sign.jsx`, and `prepareCall` and `lookUpTransaction` in
+> the client): the simulated authorization checked with `checkMigrateAuth`
+> before the wallet is asked, one signature, the hash noted before sending,
+> and with no answer the same transaction asked about every 10 s, never a
+> second one; keys wiped once the move lands. On testnet a test account
+> moved in `130e9a56…`, and a run with testnet's reply thrown away in the
+> page (`8256c6bc…`) showed "No answer yet", then found the move by itself.
+> Signing with Freighter on this screen is still to do (plan step 8).
 >
-> **Next:** screen 5, Sign the move (one wallet signature, the simulated
-> authorization checked first, one transaction only); old and new previews,
-> pushed only on Mia's "push". `npm audit` lists 29 findings, all from the
+> **Next:** screen 6, Close the old account (its reserve to an address the
+> user chooses); old and new previews, pushed only on Mia's "push". `npm audit` lists 29 findings, all from the
 > wallets kit's other wallet modules (NEAR, Solana, Reown), the same before
 > and after Radix; to look at in step 6.
 >

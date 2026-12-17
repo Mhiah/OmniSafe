@@ -4,8 +4,8 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { Account, Contract, Keypair, Networks, SorobanDataBuilder, TransactionBuilder, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import {
-  NULL_ACCOUNT, codeKey, instanceKey, ledgersLeft, read, rpcServer, sendAndWait, simulateReady, sourceAccount, tokenBalance, useClock,
-  useRpcServer, walletSigner, xlmToken,
+  NULL_ACCOUNT, TxError, codeKey, instanceKey, ledgersLeft, lookUpTransaction, prepareCall, read, rpcServer, sendAndWait, simulateReady,
+  sourceAccount, tokenBalance, useClock, useRpcServer, walletSigner, xlmToken,
 } from '../lib/omnisafe.mjs';
 
 const real = rpcServer;
@@ -206,6 +206,33 @@ test('a read whose connection drops is asked again; an answer from the network i
   fake.simulateTransaction = async () => { calls++; throw dropped(); };
   await assert.rejects(read(xlmToken(), 'decimals', []), /fetch failed/);
   assert.equal(calls, 4, 'gives up after 4 tries and says so');
+});
+
+test('preparing a call for a wallet assembles it unsigned and sends nothing', async () => {
+  const fake = fakeServer({ sims: [{ ...ok(), minResourceFee: '5000' }] });
+  useRpcServer(fake);
+  const pk = Keypair.random().publicKey();
+  const { tx: out } = await prepareCall(pk, new Contract(xlmToken()).call('decimals'));
+  assert.equal(out.source, pk);
+  assert.equal(out.signatures.length, 0, 'unsigned');
+  assert.equal(out.operations[0].type, 'invokeHostFunction', 'the contract call, assembled');
+  assert.equal(fake.sent.length, 0, 'nothing sent');
+});
+
+test('preparing a call refuses a failed simulation, a needed restore and a failed check, and sends nothing', async () => {
+  const pk = Keypair.random().publicKey();
+  const op = () => new Contract(xlmToken()).call('decimals');
+  const fake = fakeServer({ sims: [needsRestore(), { error: 'HostError: boom', events: [], _parsed: true, latestLedger: 1 }, ok(), ok()] });
+  useRpcServer(fake);
+  await assert.rejects(prepareCall(pk, op()), (e) => e instanceof TxError && e.detail.restoreNeeded === true);
+  await assert.rejects(prepareCall(pk, op()), /simulation failed: HostError: boom/);
+  await assert.rejects(prepareCall(pk, op(), { checkSimulation: () => ['unexpected authorization: approve on CABC'] }),
+    (e) => e instanceof TxError && e.detail.problems[0].includes('approve'));
+  const { tx: out } = await prepareCall(pk, op(), { checkSimulation: () => [] });
+  assert.equal(out.signatures.length, 0);
+  assert.equal(fake.sent.length, 0, 'no restore and no call was sent');
+  fake.getTransaction = async () => ({ status: 'SUCCESS' });
+  assert.equal(await lookUpTransaction('ab'.repeat(32)), 'SUCCESS');
 });
 
 test('lifetime left: live entries count down, archived or missing ones are null', async () => {
