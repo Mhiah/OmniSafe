@@ -603,7 +603,7 @@ every push and fails if the number in
 [`docs/coverage.json`](docs/coverage.json), which the badge shows, no longer
 matches.
 
-`npm test` runs 69 offline tests: 36 of the JavaScript client and 33 of the web app's step flow and key handling (`npm run test:web` runs only those 33). The client tests cover:
+`npm test` runs 75 offline tests: 36 of the JavaScript client and 39 of the web app's step flow, key handling and wallet connection (`npm run test:web` runs only those 39). The client tests cover:
 - ML-DSA-87 key and signature sizes, the `omnisafe/v1` context, a flipped bit failing, and the signed messages (setup, rotate, backup change and its cancel) matching the same vectors the Rust tests check.
 - Balances parse exactly, including the largest possible classic balance, which floating point would round.
 - Issuer approval: a token whose issuer hasn't approved the safe, and a frozen holding, each stop the move with a message naming what to do; clawback only warns; an ordinary token raises nothing.
@@ -617,7 +617,8 @@ matches.
 
 The web app tests (`web/test/`) cover:
 - The step flow (`web/src/flow.js`): no screen opens before the one before it is done; a blocker in the holdings keeps the keys screen closed; Review opens only once both backups are checked; making a key again, or changing the recovery delay, undoes the review; the recovery delay defaults to 7 days, gets a warning under 1 day, and refuses anything under 60 seconds; once the move is sent, the keys, the delay and the earlier screens are locked; an unknown result keeps the same transaction, so a second one is never signed; an expired or failed move unlocks signing again; the close destination must be a G or M address other than the old account; the state holds only fingerprints, never a seed.
-- Key handling (`web/src/keys.js`): a 32-byte seed is exactly 24 BIP39 words and back (standard vectors and random seeds); typed words ignore spaces and capitals but refuse a wrong count, an unknown word or a bad checksum, without repeating the words in the error; keys come from `crypto.getRandomValues`, and a missing, short or all-zero source is refused; the check asks for three different random positions spread over all 24 words, and passes only with all three right; keys are wiped after use (also on an error), when replaced, and when the page is left; nothing writes to the console; and the code never uses storage, cookies, the console or the network.
+- Key handling (`web/src/keys.js`): a 32-byte seed is exactly 24 BIP39 words and back (standard vectors and random seeds); typed words ignore spaces and capitals but refuse a wrong count, an unknown word or a bad checksum, without repeating the words in the error; keys come from `crypto.getRandomValues`, and a missing, short or all-zero source is refused; the check asks for three different random positions spread over all 24 words, and passes only with all three right; keys are wiped after use (also on an error), when replaced, and when the page is left; nothing writes to the console; and the web app's key, flow and wallet code never uses storage, cookies, the console or the network.
+- Wallet connection (`web/src/wallet.js`, `web/src/test-signer.js`, against a stand-in wallet): a wallet on testnet signs exactly the transaction it is given, once, for testnet; a wallet on another network is refused with the network named; a wallet that hands back a different transaction is refused, so nothing is sent; a refusal, a missing wallet and a bad address each give a plain sentence; the test account is funded once by Friendbot and signs without its secret ever being reachable; and a failed funding leaves no test account.
 
 `npm run demo` runs 24 checks on testnet, all listed in
 [the result](#the-result-on-testnet)'s evidence file, including that the
@@ -815,7 +816,15 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 42 tests, about 2 minutes
 npm install
-npm test                 # 69 offline tests
+npm test                 # 75 offline tests
+```
+
+The web app is being built screen by screen (plan in
+[`plans/web-app/plan.mdx`](plans/web-app/plan.mdx)); so far, screen 1,
+Connect. To run it locally on testnet:
+
+```bash
+npm run dev:web          # builds web/dist and serves http://127.0.0.1:8790
 ```
 
 ### Run the whole move on testnet
@@ -938,7 +947,7 @@ times); a check that still can't run counts as a failure. Its output on
 
 2. The tests pass
    PASS  cargo test: every contract test passes (42 passed)
-   PASS  npm test: every client test passes (69 passed)
+   PASS  npm test: every client test passes (75 passed)
 
 3. Testnet runs exactly that code, built and attested by GitHub
    PASS  the deployed mover has the mover hash (CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A)
@@ -1093,6 +1102,9 @@ Said plainly, so nothing here is mistaken for finished:
 | `scripts/test/` | Offline JavaScript tests and the message vectors shared with the Rust tests |
 | `scripts/browser/` | The browser proof page (`npm run browser-proof`) |
 | `web/spike/` | The wallet spike: a real wallet signs the move through Stellar Wallets Kit 2.8.0 (`npm run spike`; results in `docs/evidence/wallet-spike.json`) |
+| `web/index.html`, `web/src/` | The web app (React, Radix and Tailwind, built by esbuild): step flow, keys, wallet connection, and the screens built so far (`npm run dev:web`) |
+| `web/test/` | Offline tests of the web app's flow, keys and wallet code |
+| `web/design/` | Draws the three design directions shown to Mia; she chose A, Ledger |
 | `plans/web-app/` | The web app plan: screens, design rules, build order and decisions |
 | `.npmrc` | `ignore-scripts=true`: no package runs its own install script |
 | `scripts/verify-claims.mjs` | Rechecks the README's claims with no keys (`npm run verify`) |

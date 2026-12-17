@@ -16,19 +16,30 @@
     "browser-proof": "npm run build:browser && esbuild --servedir=scripts/browser --serve=127.0.0.1:8787",
     "build:spike": "esbuild web/spike/spike.mjs --bundle --format=esm --platform=browser --target=es2022 --outdir=web/spike/dist --metafile=web/spike/dist/meta.json && node web/spike/bundle-report.mjs web/spike/dist/meta.json",
     "spike": "npm run build:spike && esbuild --servedir=web/spike --serve=127.0.0.1:8788",
-    "test:web": "node --test web/test/*.test.mjs"
+    "test:web": "node --test web/test/*.test.mjs",
+    "build:web": "tailwindcss -i web/src/app.css -o web/dist/app.css --minify && esbuild web/src/main.jsx --bundle --format=esm --platform=browser --target=es2022 --jsx=automatic --loader:.woff2=file --loader:.woff=file --asset-names=assets/[name]-[hash] --outdir=web/dist --minify --metafile=web/dist/meta.json && node web/spike/bundle-report.mjs web/dist/meta.json",
+    "dev:web": "npm run build:web && tail -f /dev/null | esbuild --servedir=web --serve=127.0.0.1:8790"
   },
   "engines": {
     "node": ">=22.12"
   },
   "dependencies": {
     "@creit.tech/stellar-wallets-kit": "2.8.0",
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "@fortawesome/fontawesome-svg-core": "7.3.1",
+    "@fortawesome/free-solid-svg-icons": "7.3.1",
+    "@fortawesome/react-fontawesome": "3.5.0",
     "@noble/hashes": "2.5.0",
     "@noble/post-quantum": "0.8.0",
     "@scure/bip39": "2.5.0",
-    "@stellar/stellar-sdk": "17.5.0"
+    "@stellar/stellar-sdk": "17.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "@tailwindcss/cli": "4.3.5",
+    "esbuild": "0.28.2",
+    "tailwindcss": "4.3.5"
   }
 }

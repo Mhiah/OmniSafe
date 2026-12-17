@@ -1,0 +1,67 @@
+// Shared pieces for every screen: the page frame, buttons, pills and icons.
+// One button pair, one card style, one radius scale.
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faCircleNotch, faFlask } from '@fortawesome/free-solid-svg-icons';
+
+/** An icon beside text. Decorative unless given a label. */
+export function Icon({ icon, label, className = '', spin = false }) {
+  return label
+    ? <FontAwesomeIcon icon={icon} spin={spin} className={className} role="img" aria-label={label} aria-hidden={false} />
+    : <FontAwesomeIcon icon={icon} spin={spin} className={className} aria-hidden="true" />;
+}
+
+/** The one column every screen sits in: full height, safe-area aware, centred on wide screens. */
+export function Screen({ children, label }) {
+  return (
+    <main
+      aria-label={label}
+      className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col gap-5 px-5 pt-[calc(12px+env(safe-area-inset-top))] pb-[calc(20px+env(safe-area-inset-bottom))] md:gap-6 md:pt-10 md:pb-12"
+    >
+      {children}
+    </main>
+  );
+}
+
+const BTN = 'flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-btn border px-[18px] font-semibold transition-[transform,opacity] duration-150 ease-out active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100';
+
+export function Button({ primary = false, icon, busy = false, busyText, children, className = '', ...props }) {
+  const look = primary ? 'border-accent bg-accent text-on-accent' : 'border-line bg-card text-ink';
+  return (
+    <button type="button" className={`${BTN} ${look} ${className}`} disabled={busy || props.disabled} aria-busy={busy || undefined} {...props}>
+      {busy ? <Icon icon={faCircleNotch} spin /> : icon && <Icon icon={icon} />}
+      <span>{busy && busyText ? busyText : children}</span>
+    </button>
+  );
+}
+
+export function Pill({ icon, children }) {
+  return (
+    <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-line bg-card px-[11px] text-[13px] font-medium text-muted">
+      {icon && <Icon icon={icon} />}{children}
+    </span>
+  );
+}
+
+export const TestnetPill = () => <Pill icon={faFlask}>Testnet</Pill>;
+
+export function Card({ children, className = '', ...props }) {
+  return <section className={`flex flex-col gap-3.5 rounded-card border border-line bg-card p-4 ${className}`} {...props}>{children}</section>;
+}
+
+export const CardTitle = ({ children }) => <h3 className="text-[13px] font-semibold uppercase tracking-[.04em] text-muted">{children}</h3>;
+
+/** A warning or error box: colour plus a word, never colour alone. */
+export function Notice({ icon, title, children }) {
+  return (
+    <div role="alert" className="flex gap-3 rounded-card bg-warn-soft p-4 text-warn">
+      {icon && <span className="pt-0.5"><Icon icon={icon} /></span>}
+      <div className="flex flex-col gap-1">
+        <strong className="font-semibold">{title}</strong>
+        <p className="text-sm">{children}</p>
+      </div>
+    </div>
+  );
+}
+
+/** G…ABCD style shortening for addresses and hashes. */
+export const short = (s, head = 4, tail = 4) => (s && s.length > head + tail + 1 ? `${s.slice(0, head)}…${s.slice(-tail)}` : s);

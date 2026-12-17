@@ -41,8 +41,8 @@
 > Coverage workflow); `npm run verify` rechecks the README's claims with no
 > keys (15 of 15 on 2026-12-17).
 >
-> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 69/69 (36 client,
-> 33 web app), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
+> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 75/75 (36 client,
+> 39 web app), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
 > replay 3/3, wallet spike 7/7 with Freighter and 7/7 with the test signer,
 > Scout 26 findings all reviewed, `npm run verify` 15/15, CI green.
 >
@@ -57,8 +57,13 @@
 > Step 3 (design direction) is done: Mia chose A, Ledger (light, deep green,
 > Geist and Geist Mono), recorded in the plan as `decision-look`.
 >
-> **Next:** step 4 of the plan, the screens one at a time, starting with
-> Connect; old and new previews for each, pushed only on Mia's "push".
+> Step 4 (screens one at a time) has started: screen 1, Connect, is built
+> and pushed on Mia's "push" (wallet connect through the kit, a Friendbot
+> test account, plain errors; `web/src/wallet.js`, `web/src/test-signer.js`,
+> `web/src/screens/Connect.jsx`). `npm run dev:web` serves it.
+>
+> **Next:** screen 2, Assets (what the account holds and what blocks the
+> move); old and new previews, pushed only on Mia's "push".
 >
 > **Still open:** the web app, the live link, a clean-clone run, an independent
 > review, the submission, the optional video and Lumen Loop page, a license

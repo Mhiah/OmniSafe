@@ -1,0 +1,48 @@
+/* Tailwind input. The look is direction A, Ledger (plans/web-app/plan.mdx,
+   decision-look). These are the only colours the screens use. */
+@import "tailwindcss";
+@source "./";
+
+@theme {
+  --color-ground: #F6F6F3;
+  --color-card: #FFFFFF;
+  --color-ink: #15171A;
+  --color-muted: #585D65;
+  --color-line: #E1E1DA;
+  --color-accent: #0D6A4D;
+  --color-on-accent: #FFFFFF;
+  --color-accent-soft: #E2F0EA;
+  --color-accent-ink: #0B5C42;
+  --color-warn: #7A4F00;
+  --color-warn-soft: #FBF1DC;
+
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+
+  --radius-card: 12px;
+  --radius-btn: 10px;
+
+  --text-h1: 34px;
+  --text-h1--line-height: 1.08;
+  --text-h2: 26px;
+  --text-h2--line-height: 1.15;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-ground text-ink font-sans antialiased; font-size: 16px; line-height: 1.5; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.02em; }
+  p { text-wrap: pretty; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+}
+
+@utility num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.94em;
+  letter-spacing: -0.01em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
