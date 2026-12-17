@@ -1,4 +1,4 @@
-// Rechecks every claim in the README, with no keys and no account:
+// Rechecks what the README says about the code and testnet, with no keys and no account:
 //   npm run verify            # everything (about 2 minutes once the contracts have built)
 //   npm run verify -- --quick # skip the offline test suites (about 1.5 minutes)
 //
@@ -28,6 +28,23 @@ const runAll = (cmd, args) => {
   const r = spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 });
   return { ok: r.status === 0, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.replace(/\x1b\[[0-9;]*m/g, '') };
 };
+// Asked again, up to 4 times, only when the request got no answer at all
+// (testnet RPC sometimes drops a connection: "fetch failed").
+const noAnswer = (e) => (e?.isAxiosError === true && !e.response) || /fetch failed|ECONNRESET|ETIMEDOUT/.test(String(e?.message ?? e));
+async function retry(fn, tries = 4) {
+  for (let i = 1; ; i++) {
+    try { return await fn(); } catch (e) {
+      if (!noAnswer(e) || i >= tries) throw e;
+      await new Promise((res) => setTimeout(res, 1500 * i));
+    }
+  }
+}
+// A claim whose check itself throws (network down, a file missing) is a FAIL
+// with the reason, not a crash.
+async function part(title, body) {
+  head(title);
+  try { await body(); } catch (e) { check('this section could run', false, String(e?.message ?? e).split('\n')[0]); }
+}
 const getJson = async (url, { allow404 = false } = {}) => {
   for (let i = 1; ; i++) {
     try {
@@ -66,24 +83,27 @@ if (quick) {
 }
 
 // ------------------------------------------------------- 3. on testnet now
-head('3. Testnet runs exactly that code, built and attested by GitHub');
-const hashOf = (id) => (runAll('stellar', ['contract', 'info', 'hash', '--contract-id', id, '--network', 'testnet']).out.match(/\b[0-9a-f]{64}\b/) ?? [])[0];
+await part('3. Testnet runs exactly that code, built and attested by GitHub', async () => {
+// The CLI's own requests get the same retry: asked again up to 4 times if no hash or attestation came back.
+const cli = (args, ok) => { let r; for (let i = 0; i < 4; i++) { r = runAll('stellar', args); if (ok(r.out)) break; } return r.out; };
+const hashOf = (id) => (cli(['contract', 'info', 'hash', '--contract-id', id, '--network', 'testnet'], (o) => /\b[0-9a-f]{64}\b/.test(o)).match(/\b[0-9a-f]{64}\b/) ?? [])[0];
 check('the deployed mover has the mover hash', hashOf(dep.mover) === dep.moverWasmHash, dep.mover);
 const demo = JSON.parse(readFileSync(`${ROOT}docs/evidence/demo-latest.json`, 'utf8'));
 const demoSafe = demo.steps.find((s) => s.step === 'move')?.safe;
 check('a safe it created runs the safe hash', !!demoSafe && hashOf(demoSafe) === dep.safeWasmHash, demoSafe);
 for (const [what, args] of [['mover', ['--contract-id', dep.mover]], ['safe code', ['--wasm-hash', dep.safeWasmHash]]]) {
-  const info = runAll('stellar', ['contract', 'info', 'build', ...args, '--network', 'testnet']).out;
+  const info = cli(['contract', 'info', 'build', ...args, '--network', 'testnet'], (o) => /Attestation found|No attestation/i.test(o));
   check(`GitHub's attestation for the ${what} names release ${dep.release}, built by release.yml from Mhiah/OmniSafe`,
     /Attestation found/.test(info) && info.includes(`refs/tags/${dep.release}`) && info.includes('.github/workflows/release.yml') && info.includes('github.com/Mhiah/OmniSafe'),
     (info.match(/Git Commit:\s*(\w{7})/) ?? [])[1] ?? 'no attestation');
 }
-const left = await ledgersLeft(deploymentEntries(dep).map((e) => e.key));
+const left = await retry(() => ledgersLeft(deploymentEntries(dep).map((e) => e.key)));
 check('the mover and the safe code are live on testnet (not archived)', left.every((l) => l !== null),
   left.map((l) => (l === null ? 'archived' : `${(l / LEDGERS_PER_DAY).toFixed(0)} days left`)).join(', '));
+});
 
 // ------------------------------------------------------- 4. transactions
-head('4. Every transaction linked in the README and the evidence happened, as described');
+await part('4. Every transaction linked in the README and the evidence happened, as described', async () => {
 const expected = new Map(); // hash -> expected success, where the evidence says
 // The current runs: the README's tables and the deployment point at these.
 const evidenceFiles = ['demo-latest.json', 'demo-2026-12-17T15-16.json', 'browser-proof.json', 'issuer-approval.json'];
@@ -108,9 +128,10 @@ for (const [h, want] of expected) {
 check(`all ${expected.size} transactions exist on testnet (${linked.length} linked in the README, the rest in docs/evidence and deployments)`,
   missing.length === 0, missing.length ? `not found: ${missing.join(', ')}` : `${found} found on Horizon`);
 check('each succeeded or was refused exactly as the evidence says (refused spends failed on-chain, everything else succeeded)', wrong.length === 0, wrong.join('; '));
+});
 
 // ------------------------------------------------------- 5. records
-head(`5. Every migration record in ${RECORDS_REPO} still holds on-chain`);
+await part(`5. Every migration record in ${RECORDS_REPO} still holds on-chain`, async () => {
 const raw = (p) => `https://raw.githubusercontent.com/${RECORDS_REPO}/main/${p}`;
 const index = await getJson(raw('README.md'));
 const paths = [...new Set([...index.matchAll(/\]\((records\/[^)]+\.json)\)/g)].map((m) => m[1]))];
@@ -124,12 +145,15 @@ for (const p of paths) {
   if (!move?.successful) problems.push('move transaction not found or failed');
   const old = await getJson(`${TESTNET.horizonUrl}/accounts/${r.oldAccount}`, { allow404: true });
   if (old) problems.push('the old account still exists');
-  for (const a of r.assets.filter((x) => x.kind === 'soroban')) {
-    const b = await tokenBalance(a.contract, r.oldAccount);
+  const soroban = r.assets.filter((x) => x.kind === 'soroban');
+  for (const a of soroban) {
+    const b = await retry(() => tokenBalance(a.contract, r.oldAccount));
     if (b !== 0n) problems.push(`${b} ${a.code} at the old address`);
   }
-  check(`${p.split('/').pop()}: old account closed, nothing at the old address, move on-chain`, problems.length === 0, problems.join('; '));
+  check(`${p.split('/').pop()}: old account closed, nothing at the old address, move on-chain`, problems.length === 0,
+    problems.join('; ') || `${soroban.map((a) => a.code).join(', ') || 'no Soroban-only token'} read at the old address: 0`);
 }
+});
 
 // ---------------------------------------------------------------- summary
 const failed = results.filter((r) => !r.ok);

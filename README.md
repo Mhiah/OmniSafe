@@ -916,8 +916,9 @@ npm run verify              # or: npm run verify -- --quick, to skip the test su
 ```
 
 It needs the [requirements](#requirements) above, and exits with an error if
-any claim fails. Its output on 2026-12-17, in 104 seconds with the contracts
-already built:
+any claim fails. If testnet drops a connection, it asks again (up to 4
+times); a check that still can't run counts as a failure. Its output on
+2026-12-17, in 109 seconds with the contracts already built:
 
 ```text
 1. The code in this repo is the deployed code
@@ -942,8 +943,8 @@ already built:
 
 5. Every migration record in Mhiah/omnisafe-records still holds on-chain
    PASS  the records repo lists records (2 records)
-   PASS  2026-12-17T17-11-48Z-CBIM75RR.json: old account closed, nothing at the old address, move on-chain
-   PASS  2026-12-17T16-09-03Z-CDG23MUM.json: old account closed, nothing at the old address, move on-chain
+   PASS  2026-12-17T17-11-48Z-CBIM75RR.json: old account closed, nothing at the old address, move on-chain (DSOR read at the old address: 0)
+   PASS  2026-12-17T16-09-03Z-CDG23MUM.json: old account closed, nothing at the old address, move on-chain (DSOR read at the old address: 0)
 
 15 of 15 claims rechecked and true.
 ```
