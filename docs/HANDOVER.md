@@ -41,8 +41,8 @@
 > Coverage workflow); `npm run verify` rechecks the README's claims with no
 > keys (15 of 15 on 2026-12-17).
 >
-> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 104/104 (38 client,
-> 66 web app), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
+> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 109/109 (38 client,
+> 71 web app), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
 > replay 3/3, wallet spike 7/7 with Freighter and 7/7 with the test signer,
 > Scout 26 findings all reviewed, `npm run verify` 15/15, CI green.
 >
@@ -96,10 +96,19 @@
 > yet", then found closed, one transaction sent. A close that removes a
 > trustline is tested offline only in the web app (the same `closeOps` ran
 > on testnet in `npm run demo`).
+> Screen 7, Nothing left behind, is pushed too (`web/src/verify.js`,
+> `web/src/screens/Verify.jsx`): after the close the old address (closed,
+> each Soroban token read from its contract), the safe's balances and both
+> fees as charged are read from testnet and put into the same migration
+> record `npm run demo` writes (`buildRecord`); the screen shows each asset
+> before, in the safe and left behind, every XLM accounted for, both
+> transactions, and the record to download (public data only). On testnet
+> a test account moved (`b3c02292…`), closed into Friendbot (`f706d702…`)
+> and the screen found nothing left behind, 10,000 XLM exactly accounted
+> for. The failure states are tested offline only.
 >
-> **Next:** screen 7, Nothing left behind (the old address read back from
-> testnet, every asset before and after, and the migration record); old and
-> new previews, pushed only on Mia's "push". `npm audit` lists 29 findings, all from the
+> **Next:** screen 8, Use the safe (balances, a spend, and the key changes);
+> old and new previews, pushed only on Mia's "push". `npm audit` lists 29 findings, all from the
 > wallets kit's other wallet modules (NEAR, Solana, Reown), the same before
 > and after Radix; to look at in step 6.
 >

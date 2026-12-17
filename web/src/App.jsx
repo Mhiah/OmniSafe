@@ -8,7 +8,7 @@ import { Networks } from '@stellar/stellar-sdk';
 import { faArrowLeft } from '@fortawesome/free-solid-svg-icons';
 import {
   TxError, accountExists, chargedFee, checkApprovals, checkMigrateAuth, closeOps, fund, funderOf, inventory, lookUpTransaction, migrateOp, planXlm,
-  prepareCall, prepareClassic, safeAddressFor, sendAndWait,
+  prepareCall, prepareClassic, safeAddressFor, sendAndWait, tokenBalance, xlmToken,
 } from '../../scripts/lib/omnisafe.mjs';
 import dep from '../../deployments/testnet.json' with { type: 'json' };
 import { blockedBy, initialState, next } from './flow.js';
@@ -24,6 +24,8 @@ import { Sign } from './screens/Sign.jsx';
 import { Close } from './screens/Close.jsx';
 import { closeView, destinationCheck } from './close.js';
 import { useOneTransaction } from './useOneTransaction.js';
+import { Verify } from './screens/Verify.jsx';
+import { verifyView } from './verify.js';
 import { Button, Card, Pill, Screen, TestnetPill, short } from './ui.jsx';
 
 let kitReady = false;
@@ -64,8 +66,43 @@ async function workOutMove(address, sorobanTokens, keyStore, recoveryDelay, seen
   return { view: reviewView({ inv, plan, safe, approvals, seen }), inv, approvals };
 }
 
-const NO_REVIEW = { view: null, loading: false, error: null, delay: null };
+const NO_REVIEW = { view: null, inv: null, loading: false, error: null, delay: null };
 const NO_CLOSE = { view: null, loading: false, error: null, funder: null, sent: null };
+const NO_VERIFY = { view: null, loading: false, error: null };
+
+/**
+ * Everything screen 7 shows, read from testnet after the close: the old
+ * address (closed, and each Soroban token read from its contract), the
+ * safe's balances, and both fees as charged, put into the migration record.
+ * `moved` is what the move was signed for; `closed` the balance it closed
+ * from and where that went. Reads only.
+ */
+async function checkNothingLeft({ address, sorobanTokens, moved, closed, hashes }) {
+  const { before, safe } = moved;
+  const [after, moveFee, closeFee, inSafeXlm, inSafeTokens] = await Promise.all([
+    inventory(address, { sorobanTokens }),
+    chargedFee(hashes.move),
+    chargedFee(hashes.close),
+    tokenBalance(xlmToken(), safe),
+    Promise.all(before.tokens.map(async (t) => [t.contract, await tokenBalance(t.contract, safe)])).then(Object.fromEntries),
+  ]);
+  return verifyView({
+    network: 'testnet',
+    startedAt: moved.startedAt,
+    finishedAt: new Date().toISOString(),
+    source: { tool: 'web app', repo: 'github:Mhiah/OmniSafe' },
+    deployment: { mover: dep.mover, safeWasmHash: dep.safeWasmHash, moverWasmHash: dep.moverWasmHash, release: dep.release ?? null },
+    oldAccount: address,
+    safe,
+    before: { xlm: before.xlm, tokens: before.tokens.map((t) => ({ code: t.code, kind: t.kind, contract: t.contract, balance: t.balance, decimals: t.decimals })) },
+    inSafe: { xlm: inSafeXlm, tokens: inSafeTokens },
+    leftInOld: { exists: after.exists, tokens: Object.fromEntries(after.tokens.map((t) => [t.contract, t.balance])) },
+    xlm: { moved: moved.xlmAmount, moveFee, lastXlm: closed.xlm - closeFee, closeFee, closedTo: closed.to },
+    tx: hashes,
+    // The move is only ever signed after this check passes (screen 5).
+    checks: [{ check: 'the one signature authorized only the move, checked against testnet\'s simulation before the wallet was asked', pass: true }],
+  });
+}
 
 export function App({ keyStore }) {
   const [state, dispatch] = useReducer(next, undefined, initialState);
@@ -84,6 +121,9 @@ export function App({ keyStore }) {
   const [closing, setClosing] = useState(NO_CLOSE);
   const closeRead = useRef(0); // only the latest read of the old account may land
   const closeSent = useRef(null); // { xlm, to }: the balance the close was built from, and where it goes
+  const moveSigned = useRef(null); // { startedAt, before, xlmAmount, safe }: what the move was signed for
+  const [verify, setVerify] = useState(NO_VERIFY);
+  const verifyRead = useRef(0);
 
   async function connectWith(kind, make) {
     setBusy(kind);
@@ -125,7 +165,7 @@ export function App({ keyStore }) {
       if (run !== reviewRun.current) return;
       // The flow keeps the account as it is now, so a new blocker also stops signing there.
       dispatch({ type: 'holdings', holdings: holdingsView(inv, approvals ?? undefined).forFlow });
-      setReview({ view, loading: false, error: null, delay });
+      setReview({ view, inv, loading: false, error: null, delay });
     } catch {
       if (run !== reviewRun.current) return;
       setReview({ ...NO_REVIEW, error: 'Testnet did not answer, or could not work out the move. Nothing was signed or sent. Check your connection and try again.', delay });
@@ -146,6 +186,7 @@ export function App({ keyStore }) {
     const { move, safe } = review.view;
     const owner = state.address;
     const expect = { mover: dep.mover, owner, safe, amounts: move.amounts, xlmAmount: move.xlmAmount };
+    moveSigned.current = { startedAt: new Date().toISOString(), before: review.inv, xlmAmount: move.xlmAmount, safe };
     moveTx.run({
       prepare: () => keyStore.use(({ main, backup }) => prepareCall(owner, migrateOp({
         mover: dep.mover, owner, main, backup, recoveryDelay: state.recoveryDelay, tokens: move.tokens, xlmAmount: move.xlmAmount,
@@ -210,6 +251,26 @@ export function App({ keyStore }) {
     });
   }
 
+  const readVerify = useCallback(async () => {
+    const run = ++verifyRead.current;
+    setVerify((v) => ({ ...v, loading: true, error: null }));
+    try {
+      const view = await checkNothingLeft({
+        address: state.address, sorobanTokens, moved: moveSigned.current, closed: closeSent.current, hashes: { move: state.move.hash, close: state.close.hash },
+      });
+      if (run !== verifyRead.current) return;
+      dispatch({ type: 'verified', pass: view.pass });
+      setVerify({ view, loading: false, error: null });
+    } catch {
+      if (run !== verifyRead.current) return;
+      setVerify((v) => ({ ...v, loading: false, error: READ_FAILED }));
+    }
+  }, [state.address, state.move.hash, state.close.hash, sorobanTokens]);
+
+  useEffect(() => {
+    if (state.step === 'verify' && !verify.view && !verify.loading && !verify.error) readVerify();
+  }, [state.step, verify, readVerify]);
+
   function startAgain() {
     keyStore.wipeAll();
     reviewRun.current++;
@@ -220,6 +281,8 @@ export function App({ keyStore }) {
     setMoveFee(null);
     closeRead.current++;
     setClosing(NO_CLOSE);
+    verifyRead.current++;
+    setVerify(NO_VERIFY);
     account.current = null;
     setHoldings({ view: null, loading: false, error: null, funding: false });
     setSorobanTokens([]);
@@ -365,7 +428,22 @@ export function App({ keyStore }) {
     );
   }
 
-  // Screens 7 and 8 are built next, one at a time (plan, step 4).
+  if (state.step === 'verify') {
+    return (
+      <Verify
+        address={state.address}
+        accountKind={account.current?.kind}
+        view={verify.view}
+        loading={verify.loading}
+        error={verify.error}
+        hashes={{ move: state.move.hash, close: state.close.hash }}
+        onRefresh={readVerify}
+        onNext={() => dispatch({ type: 'open', step: 'safe' })}
+      />
+    );
+  }
+
+  // Screen 8 is built next (plan, step 4).
   return (
     <Screen label="Coming next">
       <header className="flex min-h-11 items-center gap-3">
@@ -374,11 +452,11 @@ export function App({ keyStore }) {
         <TestnetPill />
       </header>
       <Card>
-        <h2 className="text-h2 font-semibold">Nothing left behind?</h2>
-        <p className="num">{short(state.address, 6, 6)}</p>
-        <p className="text-sm text-muted">This screen is built next. The old account is closed.</p>
+        <h2 className="text-h2 font-semibold">Your safe</h2>
+        <p className="num">{short(moveSigned.current?.safe, 6, 6)}</p>
+        <p className="text-sm text-muted">This screen is built next. Nothing was left behind.</p>
       </Card>
-      <Button icon={faArrowLeft} onClick={() => dispatch({ type: 'open', step: 'close' })}>Back to the close</Button>
+      <Button icon={faArrowLeft} onClick={() => dispatch({ type: 'open', step: 'verify' })}>Back to the check</Button>
     </Screen>
   );
 }

@@ -217,8 +217,8 @@ test('a key error never carries the words or the seed', () => {
 });
 
 test('the web app code never uses storage, cookies, the console or the network for keys', () => {
-  for (const f of ['keys.js', 'flow.js', 'wallet.js', 'test-signer.js', 'holdings.js', 'review.js', 'sign.js', 'close.js', 'useOneTransaction.js', 'App.jsx',
-    'screens/Keys.jsx', 'screens/Review.jsx', 'screens/Sign.jsx', 'screens/Close.jsx', 'screens/tx.jsx']) {
+  for (const f of ['keys.js', 'flow.js', 'wallet.js', 'test-signer.js', 'holdings.js', 'review.js', 'sign.js', 'close.js', 'verify.js', 'useOneTransaction.js', 'App.jsx',
+    'screens/Keys.jsx', 'screens/Review.jsx', 'screens/Sign.jsx', 'screens/Close.jsx', 'screens/tx.jsx', 'screens/Verify.jsx']) {
     const src = fs.readFileSync(fileURLToPath(new URL(`../src/${f}`, import.meta.url)), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
     for (const banned of ['localStorage', 'sessionStorage', 'indexedDB', 'document.cookie', 'console.', 'fetch(', 'XMLHttpRequest', 'navigator.sendBeacon', 'location.hash', 'history.']) {
       assert.ok(!src.includes(banned), `${f} must not use ${banned}`);
