@@ -5,6 +5,7 @@ name: Build
 
 on:
   push:
+    branches: ["**"]  # not on release tags
   pull_request:
   workflow_dispatch:
 

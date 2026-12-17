@@ -1,0 +1,60 @@
+# Builds the safe and the mover on GitHub from a tagged commit, attests the
+# build (GitHub artifact attestation, signed through Sigstore), and publishes
+# the two Wasm files as a GitHub release. The testnet deployment is made from
+# exactly these files, so anyone can check that the contract on-chain is this
+# source:
+#   stellar contract info build --contract-id <mover> --network testnet
+#   gh attestation verify omnisafe_mover.wasm --repo Mhiah/OmniSafe
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write      # create the release
+  id-token: write      # sign the attestation
+  attestations: write  # store the attestation
+
+jobs:
+  release:
+    name: Build, attest and publish
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      # Rust 1.97.0 + wasm32v1-none, read from rust-toolchain.toml.
+      - run: rustup toolchain install && rustc --version
+      - uses: stellar/stellar-cli@v30.0.1
+      - name: Build the contracts
+        run: |
+          stellar contract build --package omnisafe-safe
+          stellar contract build --package omnisafe-mover
+          mkdir dist
+          cp target/wasm32v1-none/release/omnisafe_safe.wasm target/wasm32v1-none/release/omnisafe_mover.wasm dist/
+          cd dist && sha256sum *.wasm | tee SHA256SUMS
+      - name: The Wasm names its source repo
+        run: |
+          for w in dist/*.wasm; do
+            stellar contract info meta --wasm "$w" --output json | tee /dev/stderr | grep -q 'github:Mhiah/OmniSafe'
+          done
+      - uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: |
+            dist/omnisafe_safe.wasm
+            dist/omnisafe_mover.wasm
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Built on GitHub from ${GITHUB_SHA} with Rust $(rustc --version | cut -d' ' -f2) and $(stellar --version | head -1)."
+            echo
+            echo '```'
+            cat dist/SHA256SUMS
+            echo '```'
+            echo
+            echo "Check a file against this build: \`gh attestation verify <file> --repo ${GITHUB_REPOSITORY}\`"
+            echo "Testnet only. Not audited."
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" dist/omnisafe_safe.wasm dist/omnisafe_mover.wasm dist/SHA256SUMS \
+            --title "OmniSafe $GITHUB_REF_NAME" --notes-file notes.md

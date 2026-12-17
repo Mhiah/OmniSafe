@@ -20,6 +20,9 @@ use soroban_sdk::{
     BytesN, ContractExecutable, Env, Vec,
 };
 
+// Where this code comes from, inside the Wasm itself (SEP-55).
+soroban_sdk::contractmeta!(key = "source_repo", val = "github:Mhiah/OmniSafe");
+
 #[cfg(test)]
 mod test;
 #[cfg(test)]
@@ -48,6 +51,9 @@ pub enum Error {
     LeftBehind = 2,
     /// The XLM amount must not be negative.
     BadAmount = 3,
+    /// The mover's record is missing a value its constructor writes. Can't
+    /// happen on a mover deployed normally; named so it never fails silently.
+    NotSetUp = 4,
 }
 
 #[contracttype]
@@ -105,8 +111,8 @@ impl Mover {
         if xlm_amount < 0 {
             return Err(Error::BadAmount);
         }
-        let xlm: Address = env.storage().instance().get(&DataKey::XlmToken).unwrap();
-        let wasm: BytesN<32> = env.storage().instance().get(&DataKey::SafeWasm).unwrap();
+        let xlm: Address = env.storage().instance().get(&DataKey::XlmToken).ok_or(Error::NotSetUp)?;
+        let wasm: BytesN<32> = env.storage().instance().get(&DataKey::SafeWasm).ok_or(Error::NotSetUp)?;
 
         let safe = env
             .deployer()

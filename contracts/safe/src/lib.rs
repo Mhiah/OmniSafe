@@ -4,7 +4,7 @@
 //! A normal Stellar account (`G...`) is its Ed25519 public key, so the key that
 //! guards it is public from the start. A large enough quantum computer could
 //! derive the private key from it. Stellar plans quantum-safe signers for `G...`
-//! accounts in Q1 2027; until then the way to put existing funds behind a
+//! accounts in 2027; until then the way to put existing funds behind a
 //! quantum-safe key is to move them into a contract account like this one.
 //!
 //! - Spending: every `require_auth` on this account (a token transfer, any
@@ -36,8 +36,12 @@ use soroban_sdk::{
     crypto::Hash,
     panic_with_error,
     xdr::ToXdr,
-    Bytes, BytesN, Env, IntoVal, Symbol, Val, Vec,
+    Bytes, BytesN, Env, IntoVal, Symbol, TryFromVal, Val, Vec,
 };
+
+// Where this code comes from, inside the Wasm itself (SEP-55): explorers and
+// `stellar contract info build` read it to find the build that made it.
+soroban_sdk::contractmeta!(key = "source_repo", val = "github:Mhiah/OmniSafe");
 
 #[cfg(test)]
 mod test;
@@ -120,6 +124,11 @@ pub enum Error {
     BackupChangeNotReady = 7,
     /// A backup change is already pending.
     BackupChangePending = 8,
+    /// The safe's record is missing a value its constructor writes. Can't
+    /// happen on a safe created normally; named so it never fails silently.
+    NotSetUp = 9,
+    /// The nonce can't go past 2^64 - 1.
+    NonceOverflow = 10,
 }
 
 #[contractevent]
@@ -442,7 +451,7 @@ impl CustomAccountInterface for Safe {
         signature: SafeSignature,
         _auth_contexts: Vec<Context>,
     ) -> Result<(), Error> {
-        let main: BytesN<32> = env.storage().instance().get(&DataKey::MainKey).unwrap();
+        let main: BytesN<32> = env.storage().instance().get(&DataKey::MainKey).ok_or(Error::NotSetUp)?;
         if fingerprint(&env, &signature.public_key) != main {
             return Err(Error::WrongKey);
         }
@@ -495,17 +504,25 @@ pub fn fingerprint(env: &Env, key: &BytesN<KEY_LEN>) -> BytesN<32> {
     env.crypto().sha256(&Bytes::from(key.clone())).to_bytes()
 }
 
+/// Reads a value the constructor always writes; fails with `NotSetUp` if not.
+fn required<V: TryFromVal<Env, Val>>(env: &Env, key: &DataKey) -> V {
+    env.storage()
+        .instance()
+        .get(key)
+        .unwrap_or_else(|| panic_with_error!(env, Error::NotSetUp))
+}
+
 fn state(env: &Env) -> SafeState {
     let s = env.storage().instance();
     SafeState {
-        main_key: s.get(&DataKey::MainKey).unwrap(),
-        backup_key: s.get(&DataKey::BackupKey).unwrap(),
-        recovery_delay: s.get(&DataKey::RecoveryDelay).unwrap(),
-        nonce: s.get(&DataKey::Nonce).unwrap(),
+        main_key: required(env, &DataKey::MainKey),
+        backup_key: required(env, &DataKey::BackupKey),
+        recovery_delay: required(env, &DataKey::RecoveryDelay),
+        nonce: required(env, &DataKey::Nonce),
         recovery_key: s.get(&DataKey::RecoveryKey),
-        recovery_ready_at: s.get(&DataKey::RecoveryReadyAt).unwrap(),
+        recovery_ready_at: required(env, &DataKey::RecoveryReadyAt),
         pending_backup: s.get(&DataKey::PendingBackup),
-        backup_ready_at: s.get(&DataKey::BackupReadyAt).unwrap(),
+        backup_ready_at: required(env, &DataKey::BackupReadyAt),
     }
 }
 
@@ -516,7 +533,10 @@ fn clear_backup_change(env: &Env) {
 }
 
 fn next_nonce(env: &Env, nonce: u64) {
-    env.storage().instance().set(&DataKey::Nonce, &(nonce + 1));
+    let next = nonce
+        .checked_add(1)
+        .unwrap_or_else(|| panic_with_error!(env, Error::NonceOverflow));
+    env.storage().instance().set(&DataKey::Nonce, &next);
     bump(env);
 }
 
