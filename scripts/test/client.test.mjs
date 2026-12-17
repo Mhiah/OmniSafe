@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ml_dsa87 } from '@noble/post-quantum/ml-dsa.js';
-import { Address, Keypair, StrKey, nativeToScVal, xdr } from '@stellar/stellar-sdk';
+import { Address, Keypair, Operation, StrKey, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
 import {
-  CONTEXT, approvalMessages, fingerprint, fmt, fmtUnits, keyMessage, migrateAuthProblems, networkId, newKey, parseUnits, setupMessage,
+  CONTEXT, approvalMessages, fingerprint, fmt, fmtUnits, keyMessage, migrateAuthProblems, networkId, newKey, parseUnits, rotateOp, setupMessage,
   signMl, xlmToken,
 } from '../lib/omnisafe.mjs';
 
@@ -100,6 +100,22 @@ test('the message changes with the nonce, action and network-bound fields', () =
   assert.notEqual(hex(keyMessage(v.safe, 'rotate', 1, fp)), base);
   assert.notEqual(hex(keyMessage(v.safe, 'start_recovery', 0, fp)), base);
   assert.notEqual(hex(keyMessage('CCPQWLMVDGGDO44E2N4SCQUJNB3ASZGP22SX4US2O2XJM4SZXZIPPAJ6', 'rotate', 0, fp)), base);
+});
+
+test('the rotate call carries the new key and its signature at the safe\'s current nonce, nothing else', () => {
+  const v = vectors.rotate;
+  const k = newKey(Buffer.alloc(32, 9));
+  const f = (o, key) => (typeof o?.[key] === 'function' ? o[key]() : o?.[key]);
+  const call = f(f(Operation.fromXDRObject(rotateOp({ safe: v.safe, newKey: k, nonce: 5n })), 'func'), 'invokeContract');
+  assert.equal(Address.fromScAddress(f(call, 'contractAddress')).toString(), v.safe);
+  assert.equal(f(call, 'functionName').toString(), 'rotate');
+  const [pk, sig, ...rest] = f(call, 'args').map((a) => Buffer.from(scValToNative(a)));
+  assert.equal(rest.length, 0);
+  assert.equal(hex(pk), hex(k.publicKey));
+  assert.equal(sig.length, 4627);
+  const fp = fingerprint(k.publicKey);
+  assert.equal(ml_dsa87.verify(sig, keyMessage(v.safe, 'rotate', 5n, fp), k.publicKey, { context: CONTEXT }), true);
+  assert.equal(ml_dsa87.verify(sig, keyMessage(v.safe, 'rotate', 6n, fp), k.publicKey, { context: CONTEXT }), false, 'another nonce');
 });
 
 test('amounts format as XLM with 7 decimals', () => {

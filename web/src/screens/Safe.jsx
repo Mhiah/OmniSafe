@@ -1,19 +1,17 @@
-// Screen 8, Use the safe: what it holds, the account that pays its fees, and
-// sending from it. A send is approved by the main key, loaded from its 24
-// words for that one send and wiped after; the fee account only signs to pay.
-// Key changes and recovery are added next.
+// Screen 8, Use the safe: what it holds, the account that pays its fees, its
+// keys, and sending from it. A send is approved by the main key, loaded from
+// its 24 words for that one send and wiped after; the fee account only signs
+// to pay. Replacing the main key is its own screen (ReplaceMain.jsx).
 import { useId, useRef, useState } from 'react';
-import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import {
-  faArrowRight, faArrowsRotate, faCircleCheck, faCircleExclamation, faFlask, faPaperPlane, faRotateRight, faWallet, faXmark,
+  faArrowRight, faArrowsRotate, faCircleCheck, faCircleExclamation, faFlask, faKey, faPaperPlane, faRotateRight, faWallet,
 } from '@fortawesome/free-solid-svg-icons';
 import { amountText } from '../holdings.js';
 import { spendCheck } from '../safe.js';
-import { KeyError, seedFrom } from '../keys.js';
 import { Button, Card, Header, Icon, Notice, Screen, short } from '../ui.jsx';
-import { NoAnswer, Problem, Progress, TxLink, showProgress } from './tx.jsx';
+import { TxLink } from './tx.jsx';
+import { Confirm, Outcome, RETRY, WordsField, groups, sentence, wordsProblem } from './safe-parts.jsx';
 
-const sentence = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const FIELD = 'min-h-[52px] w-full rounded-btn border bg-card px-3.5 text-[15px]';
 
 const NOT_SENT = {
@@ -21,16 +19,6 @@ const NOT_SENT = {
   EXPIRED: 'The send was never included and its time limit has passed, so it can never land. Nothing left the safe.',
   NOT_ACCEPTED: 'Testnet turned the send away when it was sent. Nothing happened.',
 };
-
-/** The words typed are checked here only for shape; the key is made from them when the send is prepared. */
-function wordsProblem(text) {
-  try {
-    seedFrom(text).fill(0);
-    return null;
-  } catch (e) {
-    return e instanceof KeyError ? e.message : 'these words could not be read';
-  }
-}
 
 function FeeAccount({ fee, feeKind, suggestion, busy, problem, onUseWallet, onUseTest }) {
   if (fee) {
@@ -57,13 +45,30 @@ function FeeAccount({ fee, feeKind, suggestion, busy, problem, onUseWallet, onUs
   );
 }
 
+/** The safe's two keys, by fingerprint, as testnet has them now. */
+function SafeKeys({ keys }) {
+  return (
+    <Card flush>
+      <ul className="m-0 list-none p-0" aria-label="The safe's keys">
+        {[['main', 'Main key'], ['backup', 'Backup key']].map(([k, label]) => (
+          <li key={k} className="flex items-baseline gap-3 border-b border-line px-4 py-3 last:border-b-0">
+            <span className="flex-1 font-semibold">{label}</span>
+            <span className="num whitespace-nowrap text-sm text-muted">{keys?.[k] ? groups(keys[k]) : '…'}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 /**
  * safe: its C... address. balances: safeView() rows, or null while read.
+ * keys: the safe's key fingerprints as hex ({ main, backup }), or null.
  * fee: the fee account's address, or null; feeKind: 'test' or 'wallet'.
  * tx: the page's hold on one send. onSend({ contract, amount, to, words })
  * starts a send; the words go no further than preparing it.
  */
-export function Safe({ safe, accountKind, balances, loading, error, fee, feeKind, feeBusy, feeProblem, suggestion, tx, sent, onUseWallet, onUseTest, onRefresh, onSend, onSendMore, onCheckAgain }) {
+export function Safe({ safe, accountKind, balances, keys, loading, error, fee, feeKind, feeBusy, feeProblem, suggestion, tx, sent, onUseWallet, onUseTest, onRefresh, onSend, onSendMore, onCheckAgain, onReplaceMain }) {
   const [mode, setMode] = useState('home');
   const [contract, setContract] = useState('');
   const [amount, setAmount] = useState('');
@@ -75,8 +80,7 @@ export function Safe({ safe, accountKind, balances, loading, error, fee, feeKind
   const words = useRef(null); // the 24 words stay in the field, never in React state
   const ids = { what: useId(), amount: useId(), to: useId(), words: useId() };
   const status = tx.result?.status;
-  const running = Boolean(tx.stage);
-  const inFlight = running || Boolean(status);
+  const inFlight = Boolean(tx.stage) || Boolean(status);
   const asset = balances?.find((b) => b.contract === (contract || balances[0]?.contract));
   const signer = feeKind === 'test' ? 'the test fee account' : 'your wallet';
 
@@ -124,43 +128,22 @@ export function Safe({ safe, accountKind, balances, loading, error, fee, feeKind
             </ul>
           </Card>
           <FeeAccount fee={fee} feeKind={feeKind} suggestion={suggestion} busy={feeBusy} problem={feeProblem} onUseWallet={onUseWallet} onUseTest={onUseTest} />
+          <SafeKeys keys={keys} />
         </>
       )}
 
-      {sending && showProgress(tx.stage, status) && (
-        <Progress stage={tx.stage} status={status} seconds={tx.seconds} info={tx.info} accountKind={feeKind} checked="Main key checked against the safe" />
-      )}
-
-      {sending && status === 'SUCCESS' && (
-        <Card className="gap-2 border-accent bg-accent-soft">
-          <strong className="flex items-center gap-2 font-semibold text-accent-ink"><Icon icon={faCircleCheck} />Sent</strong>
-          {sent && <p className="text-sm"><span className="num">{amountText(sent.amount, sent.asset.decimals)}</span> {sent.asset.code} went to <span className="num">{short(sent.to, 6, 6)}</span>, approved by your main key. The key has been wiped from this page.</p>}
-          <TxLink hash={tx.result.hash} />
-        </Card>
-      )}
-      {sending && status === 'UNKNOWN' && <NoAnswer hash={tx.result.hash} />}
-      {sending && NOT_SENT[status] && (
-        <Problem icon={faCircleExclamation} title="Not sent">
-          <p className="text-sm">{NOT_SENT[status]}</p>
-          {tx.result.hash && status !== 'NOT_ACCEPTED' && <TxLink hash={tx.result.hash} />}
-        </Problem>
-      )}
-      {sending && status === 'REFUSED' && (
-        <Problem icon={faCircleExclamation} title="Stopped before signing">
-          <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm break-words">
-            {tx.result.problems.map((p) => <li key={p}>{sentence(p)}.</li>)}
-          </ul>
-        </Problem>
-      )}
-      {sending && status === 'DECLINED' && (
-        <Problem icon={faCircleExclamation} title="Not signed">
-          <p className="text-sm">{tx.result.message ? sentence(tx.result.message) : `${sentence(signer)} did not sign. Nothing was sent.`}</p>
-        </Problem>
-      )}
-      {sending && (status === 'NOT_BUILT' || status === 'RESTORE') && (
-        <Problem icon={faCircleExclamation} title="Couldn't prepare the send">
-          <p className="text-sm">Testnet turned it down in a dry run, or did not answer. Nothing was signed or sent. A G… address must already be on testnet, and for a token other than XLM it must hold a trustline for it.</p>
-        </Problem>
+      {sending && (
+        <Outcome
+          tx={tx} feeKind={feeKind} checked="Main key checked against the safe" what="send" notSent={NOT_SENT}
+          notBuilt="Testnet turned it down in a dry run, or did not answer. Nothing was signed or sent. A G… address must already be on testnet, and for a token other than XLM it must hold a trustline for it."
+          success={(
+            <Card className="gap-2 border-accent bg-accent-soft">
+              <strong className="flex items-center gap-2 font-semibold text-accent-ink"><Icon icon={faCircleCheck} />Sent</strong>
+              {sent && <p className="text-sm"><span className="num">{amountText(sent.amount, sent.asset.decimals)}</span> {sent.asset.code} went to <span className="num">{short(sent.to, 6, 6)}</span>, approved by your main key. The key has been wiped from this page.</p>}
+              <TxLink hash={tx.result?.hash} />
+            </Card>
+          )}
+        />
       )}
 
       {sending && !inFlight && balances && (
@@ -185,50 +168,29 @@ export function Safe({ safe, accountKind, balances, loading, error, fee, feeKind
               aria-invalid={problem ? true : undefined} aria-describedby={problem ? `${ids.to}-problem` : undefined} className={`num ${FIELD} ${problem ? 'border-warn' : 'border-line'}`} />
             {problem && <p id={`${ids.to}-problem`} role="alert" className="text-sm text-warn">{sentence(problem)}.</p>}
           </div>
-          <div className="flex flex-col gap-2">
-            <label htmlFor={ids.words} className="font-semibold">Your main key's 24 words</label>
-            <textarea id={ids.words} ref={words} rows={3} onChange={() => setWordsWrong(null)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} data-1p-ignore data-lpignore="true"
-              aria-invalid={wordsWrong ? true : undefined} aria-describedby={`${ids.words}-note`} className={`num w-full rounded-btn border bg-card px-3.5 py-3 text-[15px] ${wordsWrong ? 'border-warn' : 'border-line'}`} />
-            <small id={`${ids.words}-note`} className={`text-sm ${wordsWrong ? 'text-warn' : 'text-muted'}`} role={wordsWrong ? 'alert' : undefined}>
-              {wordsWrong ? `${sentence(wordsWrong)}.` : 'They approve this one send, then are cleared from the page. Nothing is stored.'}
-            </small>
-          </div>
+          <WordsField id={ids.words} inputRef={words} label="Your main key's 24 words" problem={wordsWrong} onChange={() => setWordsWrong(null)}
+            note="They approve this one send, then are cleared from the page. Nothing is stored." />
         </div>
       )}
 
       <span className="flex-1" />
       <div className="flex flex-col gap-2.5">
         {!sending && balances && <Button primary icon={faPaperPlane} disabled={!fee || loading} onClick={() => setMode('send')}>Send</Button>}
+        {!sending && balances && <Button icon={faKey} disabled={!fee || loading || !keys} onClick={onReplaceMain}>Replace the main key</Button>}
         {!sending && (error || balances) && <Button icon={faArrowsRotate} busy={loading} busyText="Reading…" onClick={onRefresh}>Read the safe again</Button>}
         {sending && status === 'SUCCESS' && <Button primary icon={faArrowRight} onClick={() => { onSendMore(); setMode('home'); setAmount(''); setTo(''); }}>Back to your safe</Button>}
         {sending && status === 'UNKNOWN' && <Button icon={faArrowsRotate} busy={tx.checking} busyText="Asking testnet…" onClick={onCheckAgain}>Check again</Button>}
-        {sending && ['FAILED', 'EXPIRED', 'NOT_ACCEPTED', 'DECLINED', 'NOT_BUILT', 'RESTORE', 'REFUSED'].includes(status) && (
-          <Button primary icon={faRotateRight} onClick={onSendMore}>Try again</Button>
-        )}
+        {sending && RETRY.includes(status) && <Button primary icon={faRotateRight} onClick={onSendMore}>Try again</Button>}
         {sending && !inFlight && balances && (
-          <AlertDialog.Root open={confirming} onOpenChange={setConfirming}>
-            <Button primary icon={faPaperPlane} disabled={!amount || !to} onClick={review}>Review the send</Button>
-            <AlertDialog.Portal>
-              <AlertDialog.Overlay className="fixed inset-0 bg-ink/40" />
-              <AlertDialog.Content className="fixed inset-x-0 bottom-0 mx-auto flex max-h-[90dvh] w-full max-w-[560px] flex-col gap-4 overflow-y-auto rounded-t-card bg-card p-5 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-lg md:inset-y-0 md:my-auto md:h-fit md:rounded-card">
-                <AlertDialog.Title className="text-[20px] font-semibold leading-tight">Send {pending ? `${amountText(pending.amount, pending.asset.decimals)} ${pending.asset.code}` : ''}?</AlertDialog.Title>
-                <AlertDialog.Description asChild>
-                  <div className="flex flex-col gap-2 text-[15px]">
-                    <p>Your main key approves sending it from the safe to <span className="num break-all">{pending?.to}</span>. {sentence(signer)} then signs to pay the network fee, and only that.</p>
-                    <p className="text-sm text-muted">Check the address: what's sent to the wrong one can't be called back.</p>
-                  </div>
-                </AlertDialog.Description>
-                <div className="flex flex-col gap-2.5">
-                  <AlertDialog.Action asChild>
-                    <Button primary icon={faPaperPlane} onClick={send}>{feeKind === 'test' ? 'Send it' : 'Send it, my wallet pays the fee'}</Button>
-                  </AlertDialog.Action>
-                  <AlertDialog.Cancel asChild>
-                    <Button icon={faXmark}>Not yet</Button>
-                  </AlertDialog.Cancel>
-                </div>
-              </AlertDialog.Content>
-            </AlertDialog.Portal>
-          </AlertDialog.Root>
+          <Confirm
+            open={confirming} onOpenChange={setConfirming}
+            trigger={<Button primary icon={faPaperPlane} disabled={!amount || !to} onClick={review}>Review the send</Button>}
+            title={`Send ${pending ? `${amountText(pending.amount, pending.asset.decimals)} ${pending.asset.code}` : ''}?`}
+            action={feeKind === 'test' ? 'Send it' : 'Send it, my wallet pays the fee'} actionIcon={faPaperPlane} onAction={send}
+          >
+            <p>Your main key approves sending it from the safe to <span className="num break-all">{pending?.to}</span>. {sentence(signer)} then signs to pay the network fee, and only that.</p>
+            <p className="text-sm text-muted">Check the address: what's sent to the wrong one can't be called back.</p>
+          </Confirm>
         )}
         {!sending && <small className="text-center text-sm text-muted">Testnet only. Not audited.</small>}
       </div>

@@ -134,6 +134,15 @@ export function createKeyStore({ random, crypto = globalThis.crypto } = {}) {
       if (missing.length) throw new KeyError(`check the ${missing.join(' and ')} key backup first`);
       return fn({ main: entry('main').key, backup: entry('backup').key });
     },
+    /**
+     * Runs `fn(key)` with one key whose backup is checked, and keeps it: for
+     * a new key that takes over in the safe (screen 8), so a call that
+     * didn't go through can be tried again. Wipe it once the safe has it.
+     */
+    async useOne(which, fn) {
+      if (!held.get(name(which))?.checked) throw new KeyError(`check the new ${which} key's backup first`);
+      return fn(entry(which).key);
+    },
     /** Runs `fn({ main, backup })`, then wipes both keys, also on an error. */
     async withKeys(fn) {
       const main = entry('main').key;

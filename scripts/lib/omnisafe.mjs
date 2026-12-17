@@ -850,10 +850,20 @@ const keyProof = async (safe, action, signer, fpOf, reader) => {
   return signMl(signer, keyMessage(safe, action, nonce, fpOf));
 };
 
+/**
+ * The safe's `rotate` call: `newKey`'s public key and its signature over
+ * keyMessage(safe, 'rotate', nonce, its fingerprint), at the safe's current
+ * `nonce`. The current main key approves the call itself (prepareSafeCall or
+ * callAsSafe).
+ */
+export const rotateOp = ({ safe, newKey, nonce }) => new Contract(safe).call(
+  'rotate', bytes(newKey.publicKey), bytes(signMl(newKey, keyMessage(safe, 'rotate', nonce, fingerprint(newKey.publicKey)))),
+);
+
 /** Replaces the main key at once. Approved by the current main key; `newKey` signs too. */
 export async function rotateMain({ safe, main, newKey, feePayer }) {
-  const sig = await keyProof(safe, 'rotate', newKey, fingerprint(newKey.publicKey), feePayer.publicKey());
-  return callAsSafe({ op: new Contract(safe).call('rotate', bytes(newKey.publicKey), bytes(sig)), key: main, feePayer });
+  const { nonce } = await safeState(safe, feePayer.publicKey());
+  return callAsSafe({ op: rotateOp({ safe, newKey, nonce }), key: main, feePayer });
 }
 
 /** Starts a time-locked backup change. Approved by the main key; `newBackup` signs too. */

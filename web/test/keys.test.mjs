@@ -148,6 +148,22 @@ test('use lends both keys for working out the move, keeps them, and needs both b
   store.wipeAll();
 });
 
+test('useOne lends one checked key, keeps it until wiped, and refuses an unchecked or missing one', async () => {
+  const store = createKeyStore();
+  await assert.rejects(store.useOne('main', async () => {}), KeyError, 'not made');
+  store.make('main');
+  await assert.rejects(store.useOne('main', async () => {}), /backup first/, 'not checked');
+  checkKey(store, 'main');
+  const fp = await store.useOne('main', async (key) => toHex(fingerprint(key.publicKey)));
+  assert.equal(fp, store.fingerprint('main'));
+  await assert.rejects(store.useOne('main', async () => { throw new Error('not sent'); }), /not sent/);
+  const key = store.peekForTest('main');
+  assert.ok(!isWiped(key), 'kept for another try');
+  store.wipe('main');
+  assert.ok(isWiped(key));
+  assert.equal(store.size, 0);
+});
+
 test('withKeys refuses when a key is missing', async () => {
   const store = createKeyStore();
   store.make('main');
@@ -218,7 +234,8 @@ test('a key error never carries the words or the seed', () => {
 
 test('the web app code never uses storage, cookies, the console or the network for keys', () => {
   for (const f of ['keys.js', 'flow.js', 'wallet.js', 'test-signer.js', 'holdings.js', 'review.js', 'sign.js', 'close.js', 'verify.js', 'safe.js', 'useOneTransaction.js', 'App.jsx',
-    'screens/Keys.jsx', 'screens/Review.jsx', 'screens/Sign.jsx', 'screens/Close.jsx', 'screens/tx.jsx', 'screens/Verify.jsx', 'screens/Safe.jsx']) {
+    'screens/Keys.jsx', 'screens/Review.jsx', 'screens/Sign.jsx', 'screens/Close.jsx', 'screens/tx.jsx', 'screens/Verify.jsx', 'screens/Safe.jsx',
+    'screens/safe-parts.jsx', 'screens/ReplaceMain.jsx']) {
     const src = fs.readFileSync(fileURLToPath(new URL(`../src/${f}`, import.meta.url)), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
     for (const banned of ['localStorage', 'sessionStorage', 'indexedDB', 'document.cookie', 'console.', 'fetch(', 'XMLHttpRequest', 'navigator.sendBeacon', 'location.hash', 'history.']) {
       assert.ok(!src.includes(banned), `${f} must not use ${banned}`);

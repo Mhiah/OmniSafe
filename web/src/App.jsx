@@ -7,9 +7,9 @@ import { VarialModule, VARIAL_ID } from '@creit.tech/stellar-wallets-kit/modules
 import { Networks } from '@stellar/stellar-sdk';
 import {
   TxError, accountExists, chargedFee, checkApprovals, checkMigrateAuth, closeOps, fingerprint, fund, funderOf, inventory, lookUpTransaction, migrateOp,
-  planXlm, prepareCall, prepareClassic, prepareSafeCall, safeAddressFor, safeState, safeTransferOp, sendAndWait, toHex, tokenBalance, xlmToken,
+  planXlm, prepareCall, prepareClassic, prepareSafeCall, rotateOp, safeAddressFor, safeState, safeTransferOp, sendAndWait, toHex, tokenBalance, xlmToken,
 } from '../../scripts/lib/omnisafe.mjs';
-import { withKeyFromWords } from './keys.js';
+import { createKeyStore, wipeOnLeave, withKeyFromWords } from './keys.js';
 import dep from '../../deployments/testnet.json' with { type: 'json' };
 import { blockedBy, initialState, next } from './flow.js';
 import { connectWallet, WalletError } from './wallet.js';
@@ -27,7 +27,8 @@ import { useOneTransaction } from './useOneTransaction.js';
 import { Verify } from './screens/Verify.jsx';
 import { verifyView } from './verify.js';
 import { Safe } from './screens/Safe.jsx';
-import { feeAccountProblem, safeView, spendKeyProblem, whichKey } from './safe.js';
+import { ReplaceMain } from './screens/ReplaceMain.jsx';
+import { feeAccountProblem, rotateKeyProblem, safeView, spendKeyProblem, whichKey } from './safe.js';
 import { baseAccount } from './close.js';
 
 let kitReady = false;
@@ -71,7 +72,9 @@ async function workOutMove(address, sorobanTokens, keyStore, recoveryDelay, seen
 const NO_REVIEW = { view: null, inv: null, loading: false, error: null, delay: null };
 const NO_CLOSE = { view: null, loading: false, error: null, funder: null, sent: null };
 const NO_VERIFY = { view: null, loading: false, error: null };
-const NO_SAFE = { balances: null, loading: false, error: null };
+const NO_SAFE = { balances: null, keys: null, loading: false, error: null };
+const NO_NEW_KEY = { fingerprint: null, checked: false };
+const hexOf = (b) => (b ? toHex(b) : null);
 const NO_FEE = { address: null, busy: false, problem: null };
 
 /**
@@ -137,6 +140,14 @@ export function App({ keyStore }) {
   const spendTx = useOneTransaction(lookUpTransaction);
   const spending = useRef(null); // { asset, amount, to }: the send that is out
   const [spent, setSpent] = useState(null);
+  // Replacing the main key: the new key lives in a store of its own (as
+  // 'main') until the safe has it, then is wiped; one change at a time.
+  const [safePage, setSafePage] = useState('home');
+  const [newKeys] = useState(() => createKeyStore());
+  useEffect(() => wipeOnLeave(newKeys), [newKeys]);
+  const [newMain, setNewMain] = useState(NO_NEW_KEY);
+  const rotateTx = useOneTransaction(lookUpTransaction);
+  const [replaced, setReplaced] = useState(null); // { fingerprint, onChain }
 
   async function connectWith(kind, make) {
     setBusy(kind);
@@ -292,9 +303,12 @@ export function App({ keyStore }) {
       const { safe, before } = moveSigned.current;
       const assets = [{ code: 'XLM', contract: xlmToken(), decimals: 7 }, ...before.tokens.map((t) => ({ code: t.code, contract: t.contract, decimals: t.decimals }))];
       const reader = feeAccount.current?.address;
-      const rows = await Promise.all(assets.map(async (a) => ({ ...a, balance: await tokenBalance(a.contract, safe, reader) })));
+      const [rows, st] = await Promise.all([
+        Promise.all(assets.map(async (a) => ({ ...a, balance: await tokenBalance(a.contract, safe, reader) }))),
+        safeState(safe, reader),
+      ]);
       if (run !== safeRead.current) return;
-      setSafeHold({ balances: safeView(rows), loading: false, error: null });
+      setSafeHold({ balances: safeView(rows), keys: { main: hexOf(st.mainKey), backup: hexOf(st.backupKey) }, loading: false, error: null });
     } catch {
       if (run !== safeRead.current) return;
       setSafeHold((s) => ({ ...s, loading: false, error: READ_FAILED }));
@@ -348,8 +362,56 @@ export function App({ keyStore }) {
     });
   }
 
+  /**
+   * Replaces the main key. The current key exists only inside this: made
+   * from the words, checked against the safe, used to approve the change,
+   * then wiped. The new key must be checked (saved) already; it is wiped
+   * once the change has landed.
+   */
+  function replaceMain({ words }) {
+    const { safe } = moveSigned.current;
+    const payer = feeAccount.current;
+    const want = newMain.fingerprint;
+    setReplaced(null);
+    rotateTx.run({
+      prepare: () => withKeyFromWords(words, (current) => newKeys.useOne('main', async (incoming) => {
+        const st = await safeState(safe, payer.address);
+        const fp = (k) => toHex(fingerprint(k.publicKey));
+        const problem = rotateKeyProblem(whichKey(fp(current), st), whichKey(fp(incoming), st));
+        if (problem) throw new TxError('refused to sign', { problems: [problem] });
+        return prepareSafeCall(payer.address, safe, rotateOp({ safe, newKey: incoming, nonce: st.nonce }), current);
+      })),
+      sign: (tx) => payer.signer.signTransaction(tx),
+      send: (signed) => sendAndWait(signed),
+      onOutcome: async (status) => {
+        if (status !== 'SUCCESS') return;
+        newKeys.wipe('main');
+        let onChain = null;
+        try {
+          onChain = hexOf((await safeState(safe, payer.address)).mainKey);
+        } catch { /* shown as not confirmed; reading the safe again tells */ }
+        setReplaced({ fingerprint: want, onChain });
+        readSafe();
+      },
+    });
+  }
+
+  /** Leaves the Replace screen: a new key not yet in the safe is wiped. */
+  function leaveReplace() {
+    if (!rotateTx.reset({ startAgain: rotateTx.result?.status === 'SUCCESS' })) return;
+    newKeys.wipeAll();
+    setNewMain(NO_NEW_KEY);
+    setReplaced(null);
+    setSafePage('home');
+  }
+
   function startAgain() {
     keyStore.wipeAll();
+    newKeys.wipeAll();
+    setNewMain(NO_NEW_KEY);
+    rotateTx.reset({ startAgain: true });
+    setReplaced(null);
+    setSafePage('home');
     reviewRun.current++;
     setReview(NO_REVIEW);
     // Only reachable before a move is out: Assets is closed once one is.
@@ -527,11 +589,32 @@ export function App({ keyStore }) {
 
   const kind = account.current?.kind;
   const closedTo = state.close.destination ? baseAccount(state.close.destination) : null;
+  if (safePage === 'replace') {
+    return (
+      <ReplaceMain
+        safe={moveSigned.current?.safe}
+        accountKind={kind}
+        feeKind={kind}
+        store={newKeys}
+        newKey={newMain}
+        onMade={(_, fingerprint) => setNewMain({ fingerprint, checked: false })}
+        onChecked={() => setNewMain((k) => ({ ...k, checked: true }))}
+        tx={rotateTx}
+        replaced={replaced}
+        onReplace={replaceMain}
+        onAgain={() => rotateTx.reset()}
+        onCheckAgain={rotateTx.checkAgain}
+        onBack={leaveReplace}
+        onDone={leaveReplace}
+      />
+    );
+  }
   return (
     <Safe
       safe={moveSigned.current?.safe}
       accountKind={kind}
       balances={safeHold.balances}
+      keys={safeHold.keys}
       loading={safeHold.loading}
       error={safeHold.error}
       fee={fee.address}
@@ -547,6 +630,7 @@ export function App({ keyStore }) {
       onSend={sendFromSafe}
       onSendMore={() => spendTx.reset({ startAgain: spendTx.result?.status === 'SUCCESS' })}
       onCheckAgain={spendTx.checkAgain}
+      onReplaceMain={() => setSafePage('replace')}
     />
   );
 }

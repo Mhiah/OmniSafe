@@ -61,3 +61,17 @@ export function spendKeyProblem(which) {
   if (which === 'backup') return 'these are your backup key\'s words. Sending needs the main key. Nothing was signed';
   return 'these words are not a key of this safe. Check them against your main key\'s backup. Nothing was signed';
 }
+
+/**
+ * Why a main key replacement can't go ahead, or null. `typed` is whichKey()
+ * for the words typed (only the current main key approves a replacement);
+ * `incoming` is whichKey() for the new key, which must be neither of the
+ * safe's keys.
+ */
+export function rotateKeyProblem(typed, incoming) {
+  if (typed === 'backup') return 'these are your backup key\'s words. Replacing the main key needs the current main key\'s words. Nothing was signed';
+  if (typed !== 'main') return 'these words are not a key of this safe. Type the current main key\'s words. Nothing was signed';
+  if (incoming === 'main') return 'the new key is already the main key. Nothing was signed';
+  if (incoming === 'backup') return 'the new key is the backup key. Make a different one. Nothing was signed';
+  return null;
+}

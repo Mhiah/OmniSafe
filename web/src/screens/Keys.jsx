@@ -16,14 +16,17 @@ const ABOUT = {
 
 const groups = (hex) => hex.slice(0, 12).match(/.{4}/g).join(' ');
 
-/** One key: make it, show its words, check three of them. */
-function KeyCard({ which, store, fingerprint, checked, onMade, onChecked }) {
+/**
+ * One key: make it, show its words, check three of them. `about` overrides
+ * its title, role, icon and make button (screen 8 uses it for a new main key).
+ */
+export function KeyCard({ which, store, fingerprint, checked, onMade, onChecked, about: aboutOver }) {
   const [stage, setStage] = useState(fingerprint ? (checked ? 'saved' : 'hidden') : 'none');
   const [words, setWords] = useState(null); // only while shown
   const [positions, setPositions] = useState(null);
   const [answers, setAnswers] = useState({});
   const [wrong, setWrong] = useState(false);
-  const about = ABOUT[which];
+  const about = { ...ABOUT[which], ...aboutOver };
 
   const make = () => {
     onMade(which, store.make(which));
@@ -65,7 +68,7 @@ function KeyCard({ which, store, fingerprint, checked, onMade, onChecked }) {
 
       {fingerprint && <small className="block text-sm text-muted">Fingerprint <span className="num text-ink">{groups(fingerprint)}</span></small>}
 
-      {stage === 'none' && <Button icon={faKey} onClick={make}>Make the {which} key</Button>}
+      {stage === 'none' && <Button icon={faKey} onClick={make}>{about.make ?? `Make the ${which} key`}</Button>}
 
       {stage === 'hidden' && (
         <>

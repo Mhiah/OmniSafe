@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Keypair, StrKey } from '@stellar/stellar-sdk';
 import { fingerprint, newKey, toHex, xlmToken } from '../../scripts/lib/omnisafe.mjs';
-import { feeAccountProblem, safeView, spendCheck, spendKeyProblem, whichKey } from '../src/safe.js';
+import { feeAccountProblem, rotateKeyProblem, safeView, spendCheck, spendKeyProblem, whichKey } from '../src/safe.js';
 
 const SAFE = StrKey.encodeContract(new Uint8Array(32).fill(4));
 const OLD = Keypair.random().publicKey();
@@ -57,4 +57,12 @@ test('typed words are matched to the safe\'s keys by fingerprint, and only the m
   assert.equal(spendKeyProblem('main'), null);
   assert.match(spendKeyProblem('backup'), /backup key's words\. Sending needs the main key\. Nothing was signed/);
   assert.match(spendKeyProblem(null), /not a key of this safe/);
+});
+
+test('only the current main key replaces itself, and the new key must be neither of the safe\'s keys', () => {
+  assert.equal(rotateKeyProblem('main', null), null);
+  assert.match(rotateKeyProblem('backup', null), /backup key's words\. Replacing the main key needs the current main key's words\. Nothing was signed/);
+  assert.match(rotateKeyProblem(null, null), /not a key of this safe/);
+  assert.match(rotateKeyProblem('main', 'main'), /already the main key/);
+  assert.match(rotateKeyProblem('main', 'backup'), /new key is the backup key/);
 });
