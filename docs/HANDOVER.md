@@ -65,9 +65,13 @@
 > `web/src/screens/Assets.jsx`): exact amounts, the reserve that stays until
 > the close, account and issuer blockers, clawback warnings, Friendbot for an
 > account not yet on testnet, and adding a Soroban token by contract ID.
+> Screen 3, Make and save your keys, is pushed too
+> (`web/src/screens/Keys.jsx`, on the tested key store in `web/src/keys.js`):
+> each key's 24 words hidden until asked for and gone from the page at the
+> check, three words typed back, Review locked until both keys are saved.
 >
-> **Next:** screen 3, Make and save your keys (24 words each, the
-> three-word check); old and new previews, pushed only on Mia's "push".
+> **Next:** screen 4, Review the move (the recovery delay, the fee, and a
+> Radix confirm dialog); old and new previews, pushed only on Mia's "push".
 >
 > **Still open:** the web app, the live link, a clean-clone run, an independent
 > review, the submission, the optional video and Lumen Loop page, a license

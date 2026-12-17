@@ -14,6 +14,7 @@ import { createTestAccount } from './test-signer.js';
 import { contractIdProblem, holdingsView } from './holdings.js';
 import { Connect } from './screens/Connect.jsx';
 import { Assets } from './screens/Assets.jsx';
+import { Keys } from './screens/Keys.jsx';
 import { Button, Card, Pill, Screen, TestnetPill, short } from './ui.jsx';
 
 let kitReady = false;
@@ -38,7 +39,7 @@ async function readHoldings(address, sorobanTokens) {
   return { view: holdingsView(inv, approvals), safe };
 }
 
-export function App() {
+export function App({ keyStore }) {
   const [state, dispatch] = useReducer(next, undefined, initialState);
   const account = useRef(null);
   const [busy, setBusy] = useState(null);
@@ -78,6 +79,7 @@ export function App() {
   }, [state.step, state.address, holdings, load, sorobanTokens]);
 
   function startAgain() {
+    keyStore.wipeAll();
     account.current = null;
     setHoldings({ view: null, loading: false, error: null, funding: false });
     setSorobanTokens([]);
@@ -131,7 +133,22 @@ export function App() {
     );
   }
 
-  // Screens 3 to 8 are built next, one at a time (plan, step 4).
+  if (state.step === 'keys') {
+    return (
+      <Keys
+        store={keyStore}
+        keys={state.keys}
+        accountKind={account.current?.kind}
+        blockedReason={blockedBy(state, 'review')}
+        onMade={(which, fingerprint) => dispatch({ type: 'keyMade', which, fingerprint })}
+        onChecked={(which) => dispatch({ type: 'keyChecked', which })}
+        onBack={() => dispatch({ type: 'open', step: 'assets' })}
+        onNext={() => dispatch({ type: 'open', step: 'review' })}
+      />
+    );
+  }
+
+  // Screens 4 to 8 are built next, one at a time (plan, step 4).
   return (
     <Screen label="Coming next">
       <header className="flex min-h-11 items-center gap-3">
@@ -140,11 +157,11 @@ export function App() {
         <TestnetPill />
       </header>
       <Card>
-        <h2 className="text-h2 font-semibold">Make and save your keys</h2>
+        <h2 className="text-h2 font-semibold">Review the move</h2>
         <p className="num">{short(state.address, 6, 6)}</p>
         <p className="text-sm text-muted">This screen is built next.</p>
       </Card>
-      <Button icon={faArrowLeft} onClick={() => dispatch({ type: 'open', step: 'assets' })}>Back to what your account holds</Button>
+      <Button icon={faArrowLeft} onClick={() => dispatch({ type: 'open', step: 'keys' })}>Back to your keys</Button>
     </Screen>
   );
 }

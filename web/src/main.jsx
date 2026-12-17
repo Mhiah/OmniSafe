@@ -10,7 +10,7 @@ import { createKeyStore, wipeOnLeave } from './keys.js';
 
 config.autoAddCss = false; // the styles above are bundled; no runtime <style> injection
 
-const keyStore = createKeyStore(); // handed to the key screens as they are built
+const keyStore = createKeyStore(); // the page's only place for keys
 wipeOnLeave(keyStore, window);
 
-createRoot(document.getElementById('root')).render(<StrictMode><App /></StrictMode>);
+createRoot(document.getElementById('root')).render(<StrictMode><App keyStore={keyStore} /></StrictMode>);
