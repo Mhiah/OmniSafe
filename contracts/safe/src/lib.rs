@@ -41,6 +41,8 @@ use soroban_sdk::{
 
 #[cfg(test)]
 mod test;
+#[cfg(test)]
+mod fuzz;
 
 /// Size of an encoded ML-DSA-87 public key (FIPS 204).
 pub const KEY_LEN: usize = 2592;

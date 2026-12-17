@@ -18,3 +18,5 @@ soroban-sdk = { workspace = true, features = ["testutils"] }
 ml-dsa = { version = "0.1.2", default-features = false, features = ["alloc"] }
 omnisafe-safe = { path = "../safe" }
 omnisafe-demo-token = { path = "../demo-token" }
+# Generates the accounts for the "nothing left behind" invariant test.
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }

@@ -16,3 +16,6 @@ soroban-sdk = { workspace = true }
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
 ml-dsa = { version = "0.1.2", default-features = false, features = ["alloc"] }
+# Independent ML-DSA implementation, test-only: the reference the fuzz test
+# checks the host's answers against (the host itself uses RustCrypto ml-dsa).
+fips204 = { version = "=0.5.1", default-features = false, features = ["ml-dsa-87"] }

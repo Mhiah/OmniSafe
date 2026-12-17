@@ -22,6 +22,8 @@ use soroban_sdk::{
 
 #[cfg(test)]
 mod test;
+#[cfg(test)]
+mod invariant;
 
 pub const KEY_LEN: usize = 2592;
 pub const SIG_LEN: usize = 4627;

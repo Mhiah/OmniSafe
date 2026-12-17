@@ -372,8 +372,34 @@ with 3 tokens in the latest run).
 
 ## What the tests prove
 
-`cargo test` runs 32 tests (safe 19, mover 9, demo token 4), with real
+`cargo test` runs 37 tests (safe 22, mover 11, demo token 4), with real
 ML-DSA-87 keys and signatures.
+
+**The invariant: nothing is left behind.** After any migration the old
+account holds no token at all and only the XLM it kept for fees, and the safe
+holds everything else. `contracts/mover/src/invariant.rs` checks this on 96
+accounts generated with [proptest](https://crates.io/crates/proptest) each
+run: up to 12 classic tokens and 4 Soroban-only tokens, balances from zero to
+the largest a classic asset allows, the tokens listed in any order, and
+different amounts of XLM kept back. About one in five also holds a token that
+keeps 1 unit back on transfer; for those the whole migration must fail and
+nothing may move. Fixed edge cases are checked every time too: XLM only,
+every token at zero, all XLM kept for fees, and the largest balances. In the
+run on 2026-12-17: 96 accounts, 831 tokens, up to 17 in one account, all
+passed.
+
+**Forged signatures.** `contracts/safe/src/fuzz.rs` sends 600 forged
+ML-DSA-87 signatures to the safe and checks every one is refused: 200 with
+one flipped bit, 150 with up to 16 bytes overwritten, 50 random, all zeros,
+all `0xFF`, 50 valid signatures over a different payload, 100 by other keys,
+and 48 made with the wrong signing context. 15 signatures or keys of the
+wrong length are refused too. Each forgery is also checked outside the
+contract with two ML-DSA libraries: RustCrypto
+[`ml-dsa`](https://crates.io/crates/ml-dsa), which the Stellar network itself
+uses, and [`fips204`](https://crates.io/crates/fips204), an independent
+implementation used as the reference. Both refuse every one. The same test
+shows they agree when it matters: both derive the same key from the same seed,
+and the contract accepts a signature made by `fips204`.
 
 Safe:
 - The main key authorizes; the backup key and other keys don't.
@@ -446,7 +472,7 @@ Friendbot.
 git clone https://github.com/Mhiah/OmniSafe
 cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
-cargo test               # 32 tests
+cargo test               # 37 tests, about 2 minutes
 npm install
 npm test                 # 27 offline tests
 ```
