@@ -1,21 +1,58 @@
 # OmniSafe: handover
 
-> **Snapshot from 2026-12-15.** The contract IDs, hashes, numbers and plans
-> below were true that day and some have changed since (the safe now has a
-> waiting period on backup changes, and the mover was redeployed). For what
-> is current, read the [README](../README.md) and
+> **Sections 1 to 12 are a snapshot from 2026-12-15.** The contract IDs,
+> hashes, numbers and plans in them were true that day and many have changed
+> since. For what is current, read this box, the [README](../README.md) and
 > [`deployments/testnet.json`](../deployments/testnet.json).
 >
-> **Done since this snapshot (as of 2026-12-16):**
-> - M1: warn only (Mia's decision). M2: backup changes now wait out the delay (contract redeployed).
+> ### Current state, 2026-12-17
+>
+> **Deployed (the one to use):** release
+> [v0.1.0](https://github.com/Mhiah/OmniSafe/releases/tag/v0.1.0), built and
+> attested by GitHub from commit `cec39f2`, deployed with
+> `node scripts/deploy-release.mjs v0.1.0`.
+> - Mover **`CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A`**
+> - Safe Wasm `7a420eb16eb7b58d939503c18720013f3d39f71ac77a017bcfb7f1262b3da095`,
+>   mover Wasm `eec90f2141f54be7d00ccea4fe7cd5501620318f502efaa9ab371d310397a031`
+> - Lifetime extended to 180 days on 2026-12-17 (to about 2027-06-15).
+> - The older mover `CCE26D34…` (built locally) and `CCPQWLMV…` (section 7)
+>   are superseded. Don't use them.
+>
+> **Done on 2026-12-16:**
+> - M1: warn only (Mia's decision). M2: backup changes wait out the delay.
 > - Every key change (rotate, backup change, recovery, cancels) runs in `npm run demo` on testnet (M6).
-> - Client fixes: exact balance parsing; issuer-approval check (M3); deployment kept alive to about 2027-06-14 with restore handling (M4); a definite answer for slow transactions (M5); read-only checks that a network hiccup can't break.
-> - The client is browser-safe (Web Crypto, `@noble/hashes`, no `Buffer`), proven by a testnet move from a web page.
-> - License: MIT. README rewritten in full.
+> - Client fixes: exact balance parsing; issuer-approval check (M3); restore handling and a longer lifetime (M4); a definite answer for slow transactions (M5); reads a network hiccup can't break.
+> - H1: Soroban-only tokens are found by reading their contracts, moved, and checked at the old address after the close.
+> - The client is browser-safe, proven by a testnet move from a web page. License MIT. README rewritten.
+>
+> **Added on 2026-12-17 (Mia's nine-point request, each step committed on its own):**
+> 1. OpenZeppelin check: kept our safe; the reasons and sources are in the README.
+> 2. Invariant test (96 generated accounts, proptest) and fuzz test (600 forged signatures, cross-checked against `fips204`).
+> 3. Scout in CI on every push: 39 first findings, 13 fixed, every remaining one reviewed in `docs/scout/reviewed.json`; CI fails on any new one.
+> 4. Formal verification: skipped, because no Soroban tool models `ml_dsa_87_verify`; explained in the README.
+> 5. Replay of a real testnet account's ledger state (`tools/rpc-snapshot`, `contracts/mover/src/replay.rs`).
+> 6. Verified build: SEP-55 `source_repo` meta, the Release workflow with GitHub attestation, `deploy-release.mjs`, and the v0.1.0 redeploy (which also shipped the Scout fixes).
+> 7. Migration records: every demo move writes one; `npm run demo:publish` pushes it to [Mhiah/omnisafe-records](https://github.com/Mhiah/omnisafe-records) (2 records).
+> 8. `tools/rpc-snapshot`, built because `stellar snapshot create` 30.0.1 leaves out accounts, trustlines and code; reproduced in `docs/upstream/`, not reported upstream.
+> 9. The nine points as a standing rule in `CLAUDE.md`.
+>
+> Then: the README opens with the result and a "For judges, start here" table;
+> badges for Build, Tests, Scout and coverage (92.7% of contract lines,
+> Coverage workflow); `npm run verify` rechecks the README's claims with no
+> keys (15 of 15 on 2026-12-17).
+>
+> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 36/36,
+> `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18, replay 3/3,
+> Scout 26 findings all reviewed, `npm run verify` 15/15, CI green.
+>
+> **Next:** plan the web app (section 11) against mover
+> `CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A`.
 >
 > **Still open:** the web app, the live link, a clean-clone run, an independent
-> review, the submission, the optional video and Lumen Loop page, and the
-> smaller gaps (paging past 200, muxed close, surge fees, `#[should_panic]` reasons).
+> review, the submission, the optional video and Lumen Loop page, a license
+> for the records repo (it has none; Mia's call), and the smaller gaps (paging
+> past 200, muxed close, surge fees, `#[should_panic]` reasons, the four
+> untested refusals listed under Coverage in the README).
 
 Written on 2026-12-15 (Lagos time, UTC+1) when the project moved from a Claude
 chat session to Claude Code. It holds everything needed to carry on without

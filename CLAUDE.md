@@ -21,11 +21,35 @@ file adds the rules for Claude Code sessions on top of it.
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test
 npm test                 # offline JavaScript client tests
+npm run verify           # rechecks the README's claims, no keys
 npm run demo             # testnet only; when the contracts or client logic change
 ```
 
 Never say a feature works without a passing test or a real testnet run. Quote
 the result, and link the transaction when it is on-chain.
+
+## Every build follows these nine points
+
+Mia's rule for every build, mapped here to Rust, Soroban and Stellar testnet.
+If a point doesn't fit a build, say why in the README and skip it; never fake it.
+
+| # | Point | In OmniSafe |
+| --- | --- | --- |
+| 1 | Check for an audited standard library before writing your own, and say why if you don't use it | OpenZeppelin `stellar-contracts`; kept our safe (README "Why our own safe") |
+| 2 | Invariant and fuzz tests, cross-checked against a reference implementation | `contracts/mover/src/invariant.rs` (proptest), `contracts/safe/src/fuzz.rs` (checked against `fips204`) |
+| 3 | A security scanner in CI on every push; fix or review every finding; badge in the README | Scout, `scripts/scout-check.mjs`, `docs/scout/reviewed.json` |
+| 4 | Formal verification where the tools can model the code; otherwise say why not | Skipped: Certora and Komet don't model `ml_dsa_87_verify` (README "Formal verification") |
+| 5 | Replay against a real account's chain state | `tools/rpc-snapshot`, `contracts/mover/src/replay.rs` |
+| 6 | Verified build and attestation; deploy only from the attested release; verify command and its output in the README | `release.yml`, `scripts/deploy-release.mjs`, SEP-55 `source_repo` meta |
+| 7 | Every demo run writes a public record | `scripts/lib/record.mjs`, `npm run demo:publish` → `Mhiah/omnisafe-records` |
+| 8 | Build a missing tool in its own folder and say so in the README | `tools/rpc-snapshot` |
+| 9 | If an upstream tool or the network breaks: stop and tell Mia, reproduce it on testnet with transaction links, and open nothing upstream without her yes | `docs/upstream/` |
+
+And the README that goes with them: it opens with the main result, has a "For
+judges, start here" table (what, how long, link, no account needed), CI,
+tests, Scout and coverage badges, and one keyless command that rechecks its
+claims (`npm run verify`). Keep `npm run verify`, `docs/coverage.json` and the
+README's quoted outputs current when the code or deployment changes.
 
 ## Keys and secrets
 
