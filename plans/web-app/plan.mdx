@@ -192,6 +192,12 @@ The wallet already fits the library: `walletSigner(publicKey, signXdr)` in `scri
 
 </Callout>
 
+<Callout id="decision-ui-stack" tone="decision">
+
+**The screens use React 19.3, Radix primitives and Tailwind 4.3, built with the esbuild already in the repo.** Radix provides the dialogs, alert dialogs and focus handling. Tailwind runs at build time only, so none of it ships in the page. Motion stays in CSS, with no animation library. Every package is pinned to an exact version, and the security pass in step 6 lists each one in the bundle and why it is there. Decided by Mia on 2026-12-17.
+
+</Callout>
+
 ## Keys and privacy
 
 These rules hold on every screen, and each has a test.
@@ -250,23 +256,4 @@ These rules hold on every screen, and each has a test.
     { id: "v-meta", label: "Open Graph and Twitter cards render from the live link" },
     { id: "v-verify", label: "npm run verify passes with the new record check" },
   ]}
-/>
-
-### Open Questions
-
-<QuestionForm
-  id="open-questions"
-  questions={[
-    {
-      id: "ui-stack",
-      title: "Which UI stack?",
-      mode: "single",
-      options: [
-        { id: "react-radix", label: "React 19.3, Radix primitives, Tailwind 4.3, built with the esbuild already in the repo", detail: "Matches the PDF's rules: accessible primitives and Tailwind defaults. Tailwind runs at build time only. Motion stays in CSS, with no animation library.", recommended: true },
-        { id: "vanilla", label: "Plain JavaScript and CSS, like the browser proof", detail: "Fewest dependencies, but dialogs and focus handling would be built by hand, which the PDF advises against." },
-      ],
-      required: true,
-    },
-  ]}
-  submitLabel="Send answers"
 />
