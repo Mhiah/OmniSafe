@@ -163,7 +163,7 @@ The wallet already fits the library: `walletSigner(publicKey, signXdr)` in `scri
     { path: "web/index.html", change: "added", note: "The page shell, metadata and Open Graph tags." },
     { path: "web/src/flow.js", change: "added", note: "The step machine: what each step needs before the next one opens. Pure and unit-tested." },
     { path: "web/src/keys.js", change: "added", note: "Keys in memory, the 24-word backup, and wipe on reset and unload." },
-    { path: "web/src/wallet.js", change: "added", note: "Wallet connection and the adapter to walletSigner." },
+    { path: "web/src/wallet.js", change: "added", note: "Wallet connection, the adapter to walletSigner, and picking the fee account after the old one is closed." },
     { path: "web/src/test-signer.js", change: "added", note: "The labelled testnet-only signer for Try it and for end-to-end tests." },
     { path: "web/src/screens/", change: "added", note: "One file per screen." },
     { path: "web/test/", change: "added", note: "node --test unit tests for flow, keys and wallet." },
@@ -173,6 +173,12 @@ The wallet already fits the library: `walletSigner(publicKey, signXdr)` in `scri
     { path: "README.md", change: "modified", note: "A web app section with the live link, a real-wallet run and its transaction links." },
   ]}
 />
+
+<Callout id="decision-fee-payer" tone="decision">
+
+**Fees for spends from the safe are paid by another account in the user's wallet.** A safe is a contract account and can't pay its own network fees, so a `G...` account submits each safe action and pays its fee; the ML-DSA-87 key still authorizes every spend. The page suggests the account the old one was closed into and shows which account pays on screen 8. Only fee XLM is at risk there. In Try it, a throwaway account funded by Friendbot pays instead, labelled as testnet-only. This works the same way on mainnet later. No relayer and no backend. Decided by Mia on 2026-12-17.
+
+</Callout>
 
 ## Keys and privacy
 
@@ -239,18 +245,6 @@ These rules hold on every screen, and each has a test.
 <QuestionForm
   id="open-questions"
   questions={[
-    {
-      id: "fee-payer",
-      title: "Who pays the fees for spends from the safe after the old account is closed?",
-      subtitle: "A safe is a contract account and can't pay its own network fees, so some G… account has to. The ML-DSA key still authorizes every spend. The fee payer only pays the fee.",
-      mode: "single",
-      options: [
-        { id: "wallet-account", label: "Another account in the user's wallet, with a throwaway payer for Try it", detail: "Works the same way on mainnet later. Only fee XLM sits in that account. The user needs a second funded account, for example the one they closed into.", recommended: true },
-        { id: "throwaway", label: "A throwaway fee payer from Friendbot, always", detail: "Simplest, and nobody needs a second account. It is testnet-only and doesn't show how it would work for real." },
-        { id: "relayer", label: "A relayer service", detail: "No second account needed, but it adds a backend and a service to trust, which is out of scope for now." },
-      ],
-      required: true,
-    },
     {
       id: "wallet-scope",
       title: "Which wallets does the page support at first?",
