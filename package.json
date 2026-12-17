@@ -7,6 +7,7 @@
   "scripts": {
     "demo": "node scripts/demo.mjs",
     "keep-alive": "node scripts/keep-alive.mjs",
+    "snapshot-account": "node scripts/snapshot-account.mjs",
     "test": "node --test scripts/test/*.test.mjs",
     "test:js": "node --test scripts/test/*.test.mjs",
     "build:browser": "esbuild scripts/browser/proof.mjs --bundle --format=esm --platform=browser --target=es2022 --outdir=scripts/browser/dist",

@@ -377,7 +377,7 @@ with 3 tokens in the latest run).
 
 ## What the tests prove
 
-`cargo test` runs 39 tests (safe 22, mover 11, demo token 6), with real
+`cargo test` runs 42 tests (safe 22, mover 14, demo token 6), with real
 ML-DSA-87 keys and signatures.
 
 **The invariant: nothing is left behind.** After any migration the old
@@ -405,6 +405,31 @@ uses, and [`fips204`](https://crates.io/crates/fips204), an independent
 implementation used as the reference. Both refuse every one. The same test
 shows they agree when it matters: both derive the same key from the same seed,
 and the contract accepts a signature made by `fips204`.
+
+**Replayed on a real testnet account.** `contracts/mover/src/replay.rs` runs
+the migration offline against the real ledger state of a testnet account,
+saved in `contracts/mover/test_fixtures/real-account/`. The account
+[`GBLV2RZK…KLW5`](https://stellar.expert/explorer/testnet/account/GBLV2RZKBPXHRARM5L2BR2DFKQC3N7GMDWPHFAV6EF4GNNQOCSFTKLW5)
+holds 6 classic tokens (one trustline empty, one holding 1 stroop, one holding
+922,337,203,685.4775807, the largest balance a classic asset allows), a token
+that lives only on Soroban, and 9,999.99994 XLM. The snapshot holds the
+account, its trustlines, the issuer, the token contracts, the deployed mover
+and the safe code, exactly as they were at ledger 6298485, and the test first
+checks every balance in it is what was sent on testnet
+([trustlines](https://stellar.expert/explorer/testnet/tx/4b297f2ca66c3f68fb04dbd8fedf62157dea221f167c6296fbef5ffd1ae2ecd1),
+[payments](https://stellar.expert/explorer/testnet/tx/58fd3a1eea44ed902bdd398b1f3fe30decc1c887ff5af7052fbddb1edd065ccc),
+[Soroban token](https://stellar.expert/explorer/testnet/tx/3e7b4ed7219af0094ada1def9a42dbdfd78d064bb0affb28dc27239aee5164a7)).
+With the mover as deployed on testnet, and again with the mover built from
+this repo, all 7 tokens move in full and the account keeps only its reserve
+plus 1 XLM for closing it; listing XLM as "move in full" is refused. Only the
+owner's signature is mocked; the ML-DSA-87 key proofs are real.
+
+The snapshot is made by [`tools/rpc-snapshot`](tools/rpc-snapshot), a small
+tool built for this repo: `stellar snapshot create` in CLI 30.0.1 leaves out
+accounts, trustlines and contract code
+([reproduction](docs/upstream/stellar-cli-snapshot-create.md); related open
+issue [stellar/stellar-cli#1739](https://github.com/stellar/stellar-cli/issues/1739)).
+`npm run snapshot-account` saves it again.
 
 Safe:
 - The main key authorizes; the backup key and other keys don't.
@@ -505,7 +530,7 @@ Friendbot.
 git clone https://github.com/Mhiah/OmniSafe
 cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
-cargo test               # 39 tests, about 2 minutes
+cargo test               # 42 tests, about 2 minutes
 npm install
 npm test                 # 27 offline tests
 ```
@@ -714,6 +739,10 @@ Said plainly, so nothing here is mistaken for finished:
 | `scripts/test/` | Offline JavaScript tests and the message vectors shared with the Rust tests |
 | `scripts/browser/` | The browser proof page (`npm run browser-proof`) |
 | `scripts/scout-check.mjs` | Fails CI on any Scout finding not yet reviewed |
+| `scripts/snapshot-account.mjs` | Makes the real testnet account and saves its snapshot (`npm run snapshot-account`) |
+| `contracts/mover/test_fixtures/real-account/` | That account's ledger snapshot, replayed by `cargo test` |
+| `tools/rpc-snapshot/` | Built for this repo: saves a ledger snapshot from RPC, because `stellar snapshot create` 30.0.1 leaves out accounts, trustlines and code |
+| `docs/upstream/` | Bugs found in Stellar tools, with reproductions (not reported upstream) |
 | `.github/workflows/` | Build, Tests and Scout, run on every push |
 | `docs/scout/reviewed.json` | Every Scout finding, with the decision and the reason |
 | `deployments/testnet.json` | Deployed contract IDs, Wasm hashes and their transactions |
@@ -731,6 +760,7 @@ Said plainly, so nothing here is mistaken for finished:
 - [`ml-dsa`](https://crates.io/crates/ml-dsa) 0.1.3 (Rust tests only, to make real keys and signatures)
 - [`fips204`](https://crates.io/crates/fips204) 0.5.1 (Rust tests only: an independent ML-DSA library the fuzz test checks against)
 - [`proptest`](https://crates.io/crates/proptest) 1.12.0 (Rust tests only: generates the accounts for the invariant test)
+- `tools/rpc-snapshot` (built here; uses [`soroban-ledger-snapshot`](https://crates.io/crates/soroban-ledger-snapshot) 30.0.0, [`stellar-xdr`](https://crates.io/crates/stellar-xdr) 30.0.0, [`ureq`](https://crates.io/crates/ureq))
 - [Scout](https://github.com/CoinFabrik/scout-audit) 0.3.19 and [`scout-actions`](https://github.com/CoinFabrik/scout-actions) v3.2 (security scan in CI)
 - [`@noble/post-quantum`](https://www.npmjs.com/package/@noble/post-quantum) 0.8.0 (ML-DSA-87 keys and signatures in JavaScript)
 - [`@noble/hashes`](https://www.npmjs.com/package/@noble/hashes) 2.5.0 (SHA-256 in JavaScript, in Node.js and the browser)

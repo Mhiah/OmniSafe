@@ -1,0 +1,64 @@
+{
+  "about": "A real testnet account, saved by scripts/snapshot-account.mjs; snapshot.json is its ledger state from the history archive. Throwaway keys; no secrets.",
+  "network": "testnet",
+  "readyAtLedger": 6298177,
+  "snapshotLedger": 6298485,
+  "owner": "GBLV2RZKBPXHRARM5L2BR2DFKQC3N7GMDWPHFAV6EF4GNNQOCSFTKLW5",
+  "issuer": "GDOMUOV23U5MCM5UAZD7OSFCQXS66ACPJNO2ZERSFXJSBMQQDHWBBIUS",
+  "classicTokens": [
+    {
+      "code": "RUSD",
+      "amount": "1250.5",
+      "contract": "CAXE2Y7UMJHE5R554BWRR6TKHZF56MWHI65ADN52WSMZHPLNZWCH6CLY"
+    },
+    {
+      "code": "REUR",
+      "amount": "90",
+      "contract": "CDWEGY7IAFWHBWZOS3C7GXVAI52PKNZFBTVEH74WZRUTB6UAN4HVAIDA"
+    },
+    {
+      "code": "RNGN",
+      "amount": "1500000",
+      "contract": "CD4VCTP4LILWDKBJNOTFFRNCR6QLVQ7SZ3HXX4SAXISCKMBJ3UBBG7KA"
+    },
+    {
+      "code": "RGBP",
+      "amount": "0",
+      "contract": "CDL2B6CSPEG5VJTOHBF3CMDFTYQPW25OLVO6EGDGKE4TX55QBSSMU3NI"
+    },
+    {
+      "code": "RJPY",
+      "amount": "0.0000001",
+      "contract": "CBPTHVYDFQDDMUMMJU64NFNTKFGOJLDHS6KQ2RL4W2VVSWNKEMDJHTEV"
+    },
+    {
+      "code": "RMAX",
+      "amount": "922337203685.4775807",
+      "contract": "CAIGZZNMYYKKB6BT5ZWOSQAEUJEBWU2Q65FWLUE7IL2FYLDOMPDH37JZ"
+    }
+  ],
+  "sorobanToken": {
+    "symbol": "RSOR",
+    "contract": "CCQB57Q2XROV5K6WXUEQCIOAFDBGVLGGINB5W5LIGUEQUXV6OAR63QLU",
+    "amount": "7770000000",
+    "wasmHash": "9f792c15049642b758d4c6e43f8607735d5fb1fc5226a1efa3eb827650aaab6b"
+  },
+  "xlmToken": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "mover": "CCE26D34O7K7CUL3OUXMCFZRL2NSKEQGLUCZKYI42CNENOWON46EOEOH",
+  "safeWasmHash": "87e1331cda18755e2fed59a4d62290b72ab705f3bb1013adc1d70d20a7438a2c",
+  "transactions": {
+    "trustlines": "4b297f2ca66c3f68fb04dbd8fedf62157dea221f167c6296fbef5ffd1ae2ecd1",
+    "payments": "58fd3a1eea44ed902bdd398b1f3fe30decc1c887ff5af7052fbddb1edd065ccc",
+    "assetContracts": [
+      "9b451a871dd00dd7a76e6ea8cb1aa81bfe5685263353121cacd5cfea1d14e691",
+      "84ecf78d33ecf206e500189c21667f7910435508e44b76b3cf4e9e88f880fc9d",
+      "6a0ffd2061efa8d1dd34ef34d8e0f09cc7751bbe4d16ee2213b8f7a5bcfccc46",
+      "03ff6edd664c107b4186cc479690961d822b766101a64d22c560a5a07d4b830e",
+      "4098d362ca2243e79793b6584f26e502e4cb06479665c4dde6e031777be07b29",
+      "1b7d0eebdf240637a082630d5bd8ed92bc2b19bf70da55b05dbc468e2c12e58e"
+    ],
+    "uploadDemoToken": "7a3b4f7f469c3e53989d53ce96f102e8c056906da2d4775bb296b65b853239e1",
+    "deployDemoToken": "c06aad23667131757343b4640dd1a869d244b179fcba7645a9f9ded3a2edb3d2",
+    "mintDemoToken": "3e7b4ed7219af0094ada1def9a42dbdfd78d064bb0affb28dc27239aee5164a7"
+  }
+}

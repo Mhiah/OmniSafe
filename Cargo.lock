@@ -1291,6 +1291,7 @@ dependencies = [
  "omnisafe-demo-token",
  "omnisafe-safe",
  "proptest",
+ "serde_json",
  "soroban-sdk",
 ]
 

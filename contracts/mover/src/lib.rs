@@ -24,6 +24,8 @@ use soroban_sdk::{
 mod test;
 #[cfg(test)]
 mod invariant;
+#[cfg(test)]
+mod replay;
 
 pub const KEY_LEN: usize = 2592;
 pub const SIG_LEN: usize = 4627;

@@ -20,3 +20,5 @@ omnisafe-safe = { path = "../safe" }
 omnisafe-demo-token = { path = "../demo-token" }
 # Generates the accounts for the "nothing left behind" invariant test.
 proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
+# Reads test_fixtures/real-account/account.json for the snapshot replay test.
+serde_json = "1"
