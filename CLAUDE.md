@@ -82,5 +82,7 @@ README's quoted outputs current when the code or deployment changes.
 - Push each non-visual change once the baseline checks pass. For anything
   visual, show a preview of each screen (old and new) and push only when Mia
   says "push".
-- Take fonts, colours and layout from Mia's Fine-log catalog
-  (https://fine-log.vercel.app, the `fine-log-design` skill).
+- For the web app, follow Jackson's UI Skills Collection (the PDF Mia
+  shared), not Fine-log. Use its written guidance only: its scripts and data
+  files aren't included, and its scripts aren't run without review. The rules
+  that apply here are listed in `plans/web-app/plan.mdx` under "Design rules".

@@ -7,3 +7,4 @@ dist/
 !.env.example
 *.secret
 .DS_Store
+plans/*/.plan-url

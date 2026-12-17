@@ -527,8 +527,10 @@ Follow all of these. Most are standing preferences from earlier work.
 
 ### UI and design
 
-- **Fonts, colours and UI** come from her Fine-log catalog
-  (https://fine-log.vercel.app), via the `fine-log-design` skill if it's available.
+- **Fonts, colours and UI** for the web app follow Jackson's UI Skills
+  Collection (the PDF Mia shared on 2026-12-17), not Fine-log. Its written
+  guidance only: its scripts aren't run. The rules are listed in
+  `plans/web-app/plan.mdx`.
 - **Before any website or UI change,** show a preview image first and wait for
   her go-ahead. Send each screen as its own image, showing the old and new
   versions side by side.

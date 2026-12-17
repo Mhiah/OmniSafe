@@ -1,0 +1,288 @@
+---
+title: "OmniSafe web app: move a testnet account into a quantum-safe safe from the browser"
+brief: "A static, testnet-only page where someone connects a Stellar wallet, makes two ML-DSA-87 keys, moves everything into a new safe with one wallet signature, closes the old account and sees nothing left behind."
+kind: plan
+---
+
+## What this is
+
+Someone opens the page, connects a Stellar wallet and sees everything their `G...` account holds. The page makes a main key and a backup key in the browser, and the user saves both. The page then builds one move transaction for the deployed mover, `CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A` (release v0.1.0). The wallet signs it once. Then the wallet signs a close transaction, and the page shows a before/after table with the automatic "nothing left behind" result. After that the user can spend from the safe and manage its keys.
+
+There is no backend. The page reuses `scripts/lib/omnisafe.mjs`, which already runs in a browser: `scripts/browser/proof.mjs` moves a throwaway account from a web page, and `docs/evidence/browser-proof.json` records 18 of 18 checks passing. The new work is the screens, the wallet connection, the key backups and the tests around them.
+
+**Done means:**
+
+- All eight screens work on testnet against the v0.1.0 mover.
+- A Playwright run covers the whole journey with a clearly labelled testnet-only signer, and it passes.
+- Mia completes one run with a real wallet, and its transaction links are in the README.
+- Every screen passes the design checks below at 390 px and at desktop width, and Mia has said "push" on its preview.
+
+<Callout id="scope-callout" tone="warning">
+
+Testnet only, and nothing here is audited. The page says both on every screen. Out of scope: mainnet, a backend or relayer, analytics, contract changes (v0.1.0 stays as deployed), and storing keys anywhere except the backups the user saves.
+
+</Callout>
+
+## The screens
+
+The screens are drawn mobile-first. Desktop uses the same single column, centred and wider. Each screen below is a wireframe. The amounts, addresses and hashes in them are made-up examples. Fonts and colours are chosen later, from two or three directions shown on these real screens.
+
+<Columns id="screens-1-2">
+<Column id="screens-1-2-a" label="1. Connect">
+
+<WireframeBlock id="wf-connect">
+  <Screen surface="mobile" caption="Two ways in: a real wallet, or a labelled test account for anyone without one." html={`<div style="display:flex;flex-direction:column;gap:14px;padding:16px;height:100%;box-sizing:border-box"><div style="display:flex;align-items:center;width:100%"><strong>OmniSafe</strong><div style="flex:1"></div><span class="wf-pill">Testnet</span></div><h1>Move everything to a quantum-safe safe</h1><p class="wf-muted">One signature moves every balance from your Stellar account into a safe that only ML-DSA-87 keys can spend.</p><button class="primary">Connect wallet</button><button>Try it with a test account</button><div class="wf-card" style="display:flex;flex-direction:column;gap:6px"><strong>What happens</strong><small>1. See what your account holds</small><small>2. Make and save two keys</small><small>3. Sign the move, then close the old account</small></div><div style="flex:1"></div><small class="wf-muted">Testnet only. Not audited.</small></div>`} />
+</WireframeBlock>
+
+</Column>
+<Column id="screens-1-2-b" label="2. Assets">
+
+<WireframeBlock id="wf-assets">
+  <Screen surface="mobile" caption="Everything held, what must stay, and anything that blocks the move." html={`<div style="display:flex;flex-direction:column;gap:12px;padding:16px;height:100%;box-sizing:border-box"><div style="display:flex;align-items:center;width:100%"><span data-icon="arrowLeft" aria-label="Back"></span><div style="flex:1"></div><span class="wf-pill">GBX4…7QK2</span></div><h2>What your account holds</h2><div class="wf-card" style="display:flex;flex-direction:column;gap:0;padding:0"><div style="display:flex;padding:10px 12px;border-bottom:1.4px solid var(--wf-line)"><span style="flex:1">XLM</span><strong>10,000.0000000</strong></div><div style="display:flex;padding:10px 12px;border-bottom:1.4px solid var(--wf-line)"><span style="flex:1">USDC <small class="wf-muted">trustline</small></span><strong>250.0000000</strong></div><div style="display:flex;padding:10px 12px"><span style="flex:1">DEMO <small class="wf-muted">Soroban token</small></span><strong>1,000.0000000</strong></div></div><div class="wf-card" style="display:flex;gap:8px;align-items:center"><span style="flex:1">Reserve that stays until close</span><strong>1.5 XLM</strong></div><div class="wf-card" style="display:flex;flex-direction:column;gap:4px;border-color:var(--wf-warn)"><strong>1 thing to fix first</strong><small>An open offer locks 40 USDC. Cancel it in your wallet, then check again.</small></div><label>Add a Soroban token by contract ID<input placeholder="C…" /></label><div style="flex:1"></div><button class="primary">Next: make your keys</button></div>`} />
+</WireframeBlock>
+
+</Column>
+</Columns>
+
+<Columns id="screens-3-4">
+<Column id="screens-3-4-a" label="3. Keys">
+
+<WireframeBlock id="wf-keys">
+  <Screen surface="mobile" caption="Words stay hidden until asked for. The user can't go on until both backups are confirmed." html={`<div style="display:flex;flex-direction:column;gap:12px;padding:16px;height:100%;box-sizing:border-box"><div style="display:flex;align-items:center;width:100%"><span data-icon="arrowLeft" aria-label="Back"></span><div style="flex:1"></div><small class="wf-muted">Step 3 of 7</small></div><h2>Make and save your keys</h2><div class="wf-card" style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;align-items:center"><strong style="flex:1">Main key</strong><span class="wf-pill accent">Saved</span></div><small class="wf-muted">Fingerprint 3fa9 0c21 77be</small></div><div class="wf-card" style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;align-items:center"><strong style="flex:1">Backup key</strong><span class="wf-pill">Not saved</span></div><small class="wf-muted">Fingerprint 91d4 e602 a8f3</small><button>Show the 24 words</button><small>Write them on paper. Anyone with these words can take the safe.</small></div><div class="wf-card" style="display:flex;flex-direction:column;gap:8px"><strong>Check the backup</strong><label>Word 3<input /></label><label>Word 11<input /></label><label>Word 19<input /></label></div><div style="flex:1"></div><button class="primary">Next: review</button></div>`} />
+</WireframeBlock>
+
+</Column>
+<Column id="screens-3-4-b" label="4. Review">
+
+<WireframeBlock id="wf-review">
+  <Screen surface="mobile" caption="Every number before the wallet is asked to sign." html={`<div style="display:flex;flex-direction:column;gap:12px;padding:16px;height:100%;box-sizing:border-box"><div style="display:flex;align-items:center;width:100%"><span data-icon="arrowLeft" aria-label="Back"></span><div style="flex:1"></div><small class="wf-muted">Step 4 of 7</small></div><h2>Review the move</h2><div class="wf-card" style="display:flex;flex-direction:column;gap:4px"><small class="wf-muted">Your new safe</small><strong>CB7M…Q4XA</strong></div><div class="wf-card" style="display:flex;flex-direction:column;gap:0;padding:0"><div style="display:flex;padding:8px 12px;border-bottom:1.4px solid var(--wf-line)"><span style="flex:1">XLM moved</span><strong>9,998.4958</strong></div><div style="display:flex;padding:8px 12px;border-bottom:1.4px solid var(--wf-line)"><span style="flex:1">USDC moved</span><strong>250.0000</strong></div><div style="display:flex;padding:8px 12px;border-bottom:1.4px solid var(--wf-line)"><span style="flex:1">DEMO moved</span><strong>1,000.0000</strong></div><div style="display:flex;padding:8px 12px;border-bottom:1.4px solid var(--wf-line)"><span style="flex:1">Fee, declared</span><strong>0.0042 XLM</strong></div><div style="display:flex;padding:8px 12px"><span style="flex:1">Stays for the close</span><strong>1.5 XLM</strong></div></div><div class="wf-card" style="display:flex;align-items:center;gap:8px"><span style="flex:1">Recovery delay</span><strong>7 days</strong><span data-icon="edit" aria-label="Change"></span></div><small class="wf-muted">The safe can't be undone into a normal account. Testnet only.</small><div style="flex:1"></div><button class="primary">Sign the move</button></div>`} />
+</WireframeBlock>
+
+</Column>
+</Columns>
+
+<Columns id="screens-5-6">
+<Column id="screens-5-6-a" label="5. Sign the move">
+
+<WireframeBlock id="wf-sign">
+  <Screen surface="mobile" caption="Checkpoints, including the case where the network gives no answer yet." html={`<div style="display:flex;flex-direction:column;gap:12px;padding:16px;height:100%;box-sizing:border-box"><div style="display:flex;align-items:center;width:100%"><small class="wf-muted">Step 5 of 7</small><div style="flex:1"></div><span class="wf-pill">Testnet</span></div><h2>Moving everything</h2><div class="wf-card" style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;gap:8px;align-items:center"><span data-icon="check" aria-label="Done"></span><span style="flex:1">Transaction built</span><small>31.5 KB</small></div><div style="display:flex;gap:8px;align-items:center"><span data-icon="check" aria-label="Done"></span><span style="flex:1">Signed in your wallet</span></div><div style="display:flex;gap:8px;align-items:center"><span data-icon="check" aria-label="Done"></span><span style="flex:1">Sent to testnet</span></div><div style="display:flex;gap:8px;align-items:center"><span data-icon="dots" aria-label="Waiting"></span><span style="flex:1">Waiting for the result</span><small>12 s</small></div></div><div class="wf-card" style="display:flex;flex-direction:column;gap:6px;border-color:var(--wf-warn)"><strong>No answer yet</strong><small>The network hasn't said yes or no. Don't sign again: the page keeps asking about the same transaction.</small><a href="#">82caf0…a1d3 on Stellar Expert</a></div><div style="flex:1"></div><button>Check again</button></div>`} />
+</WireframeBlock>
+
+</Column>
+<Column id="screens-5-6-b" label="6. Close the old account">
+
+<WireframeBlock id="wf-close">
+  <Screen surface="mobile" caption="The leftover reserve goes to an address the user picks." html={`<div style="display:flex;flex-direction:column;gap:12px;padding:16px;height:100%;box-sizing:border-box"><div style="display:flex;align-items:center;width:100%"><small class="wf-muted">Step 6 of 7</small><div style="flex:1"></div><span class="wf-pill">Testnet</span></div><h2>Close the old account</h2><p class="wf-muted">Everything has moved. Closing removes the empty trustlines and sends the last 1.5 XLM to an address you choose.</p><label>Send the last XLM to<input placeholder="G… or M…" /></label><div class="wf-card" style="display:flex;flex-direction:column;gap:4px;border-color:var(--wf-warn)"><strong>Sending to an exchange?</strong><small>Use the M… address it gives you. A close can't carry a memo.</small></div><div class="wf-card" style="display:flex;flex-direction:column;gap:4px"><small class="wf-muted">Removed in the same transaction</small><span>USDC trustline</span></div><div style="flex:1"></div><button class="primary">Close the account</button></div>`} />
+</WireframeBlock>
+
+</Column>
+</Columns>
+
+<Columns id="screens-7-8">
+<Column id="screens-7-8-a" label="7. Verify">
+
+<WireframeBlock id="wf-verify">
+  <Screen surface="mobile" caption="The result, read back from the network rather than taken from what was sent." html={`<div style="display:flex;flex-direction:column;gap:12px;padding:16px;height:100%;box-sizing:border-box"><div style="display:flex;align-items:center;width:100%"><small class="wf-muted">Step 7 of 7</small><div style="flex:1"></div><span class="wf-pill">Testnet</span></div><div class="wf-card" style="display:flex;gap:8px;align-items:center;border-color:var(--wf-ok)"><span data-icon="check" aria-label="Passed"></span><strong style="flex:1">Nothing left behind</strong><span class="wf-pill accent">Pass</span></div><div class="wf-card" style="display:flex;flex-direction:column;gap:0;padding:0"><div style="display:flex;padding:8px 12px;border-bottom:1.4px solid var(--wf-line)"><small style="flex:1" class="wf-muted">Asset</small><small style="width:70px" class="wf-muted">Before</small><small style="width:70px" class="wf-muted">Old now</small></div><div style="display:flex;padding:8px 12px;border-bottom:1.4px solid var(--wf-line)"><span style="flex:1">XLM</span><span style="width:70px">10,000</span><span style="width:70px">closed</span></div><div style="display:flex;padding:8px 12px;border-bottom:1.4px solid var(--wf-line)"><span style="flex:1">USDC</span><span style="width:70px">250</span><span style="width:70px">closed</span></div><div style="display:flex;padding:8px 12px"><span style="flex:1">DEMO</span><span style="width:70px">1,000</span><span style="width:70px">0</span></div></div><div class="wf-card" style="display:flex;flex-direction:column;gap:6px"><a href="#">Move: 82caf0…a1d3</a><a href="#">Close: 5e19b7…09cf</a></div><button>Download the record</button><div style="flex:1"></div><button class="primary">Open your safe</button></div>`} />
+</WireframeBlock>
+
+</Column>
+<Column id="screens-7-8-b" label="8. Use the safe">
+
+<WireframeBlock id="wf-safe">
+  <Screen surface="mobile" caption="Spending and key changes load the key from its backup for that one action." html={`<div style="display:flex;flex-direction:column;gap:12px;padding:16px;height:100%;box-sizing:border-box"><div style="display:flex;align-items:center;width:100%"><strong>Your safe</strong><div style="flex:1"></div><span class="wf-pill">CB7M…Q4XA</span></div><div class="wf-card" style="display:flex;flex-direction:column;gap:0;padding:0"><div style="display:flex;padding:10px 12px;border-bottom:1.4px solid var(--wf-line)"><span style="flex:1">XLM</span><strong>9,998.4958</strong></div><div style="display:flex;padding:10px 12px;border-bottom:1.4px solid var(--wf-line)"><span style="flex:1">USDC</span><strong>250.0000</strong></div><div style="display:flex;padding:10px 12px"><span style="flex:1">DEMO</span><strong>1,000.0000</strong></div></div><button class="primary">Send</button><div class="wf-card" style="display:flex;flex-direction:column;gap:8px"><strong>Keys</strong><div style="display:flex"><span style="flex:1">Replace the main key</span><span data-icon="chevronRight" aria-label="Open"></span></div><div style="display:flex"><span style="flex:1">Change the backup key</span><span data-icon="chevronRight" aria-label="Open"></span></div><div style="display:flex"><span style="flex:1">Lost the main key? Recover</span><span data-icon="chevronRight" aria-label="Open"></span></div></div><div class="wf-card" style="display:flex;flex-direction:column;gap:4px"><small class="wf-muted">Fees are paid by</small><span>GDQ2…M7RT in your wallet</span></div><div style="flex:1"></div><small class="wf-muted">Testnet only. Not audited.</small></div>`} />
+</WireframeBlock>
+
+</Column>
+</Columns>
+
+### The confirmation before each irreversible step
+
+Signing the move and closing the account each open an alert dialog first. The page has no undo, so the dialog says that in plain words. The safe step is the default focus.
+
+<WireframeBlock id="wf-confirm">
+  <Screen surface="popover" caption="Alert dialog before the wallet is asked to sign. Cancel has the focus." html={`<div style="display:flex;flex-direction:column;gap:12px;padding:16px;box-sizing:border-box"><h3>Move everything to the safe?</h3><p>After this, only your two ML-DSA-87 keys can spend these funds. If you lose both backups, nobody can get them back.</p><div style="display:flex;gap:8px;width:100%"><div style="flex:1"></div><button>Cancel</button><button class="primary">Sign in wallet</button></div></div>`} />
+</WireframeBlock>
+
+## Design rules, from Jackson's UI Skills Collection
+
+The look follows Jackson's UI Skills Collection. Only the PDF's written guidance is used: it says its scripts and data files aren't included, and that its scripts shouldn't be run without review. Before the first screen preview, the affectUI patterns and the Inspora visual bar it names will be studied, and each preview will say which patterns it used.
+
+<Table
+  id="design-rules"
+  columns={["Rule", "How the web app meets it"]}
+  rows={[
+    ["Mobile-first", "Every screen is built at 390 px first, then checked at desktop width. The layout is one column. Full height uses h-dvh and safe-area insets."],
+    ["Accessible primitives", "Dialogs, alert dialogs and tabs come from Radix, not hand-built focus logic."],
+    ["Irreversible actions use an alert dialog", "Used for signing the move and for closing the account. Cancel has the focus."],
+    ["Icons", "Font Awesome SVG icons, never emoji. Each one sits next to text, so no status is carried by an icon alone."],
+    ["Colour", "One accent per view. No gradients, no purple or violet, no glow. Pass, warning and fail each carry a word as well as a colour."],
+    ["Numbers", "Amounts use tabular figures and are right-aligned with a fixed number of decimals."],
+    ["Text", "Headings use text-balance and paragraphs use text-pretty. Contrast is at least 4.5:1 and touch targets are at least 44 px."],
+    ["Motion", "Only transform and opacity animate, feedback takes 200 ms or less, and prefers-reduced-motion turns motion off."],
+    ["Empty states", "Each one offers one clear action, for example Add a Soroban token."],
+    ["Metadata", "Full Open Graph and Twitter card tags and an og image, all checked before hosting."],
+    ["Design references", "Proposed affectUI patterns: Approval Card for Review, Agent Trail or Checkpoints for Sign the move, Agent Ledger for Verify, Compact Breakdown for the fee and reserve. To be confirmed once the patterns have been studied."],
+  ]}
+/>
+
+## How it fits together
+
+<Diagram id="architecture" caption="Everything runs in one static page. Only signed transactions and public reads leave the browser." frame="show">
+
+```html
+<div class="arch"><div class="diagram-panel col"><div class="diagram-pill">The page (static, from Vercel)</div><div class="diagram-box">Screens: React and Radix</div><div class="diagram-box">Keys in memory only: seeds, ML-DSA-87 signing</div><div class="diagram-box">scripts/lib/omnisafe.mjs: inventory, plan, build, send</div></div><div class="col"><div class="diagram-panel col"><div class="diagram-pill">Wallet extension</div><div class="diagram-node">Signs the move, the close and fee-only transactions</div><div class="diagram-muted">Never sees the ML-DSA keys</div></div><div class="diagram-panel col"><div class="diagram-pill">Stellar testnet</div><div class="diagram-node">RPC and Horizon: reads and signed transactions</div><div class="diagram-node">Mover CD67M5Y4… and the new safe</div></div><div class="diagram-panel col"><div class="diagram-pill">The user's own copy</div><div class="diagram-node">24 words per key, written down</div></div></div></div>
+```
+
+```css
+.arch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.col { display: flex; flex-direction: column; gap: 10px; }
+```
+
+</Diagram>
+
+The wallet already fits the library: `walletSigner(publicKey, signXdr)` in `scripts/lib/omnisafe.mjs` wraps any wallet that returns signed XDR, and every function that takes a `signer` or `feePayer` accepts it. The web app adds a small adapter from the wallet's `signTransaction` to `signXdr`.
+
+<Table
+  id="reuse-map"
+  columns={["Screen", "Reuses from scripts/lib", "New in the web app"]}
+  rows={[
+    ["2. Assets", "inventory, sorobanToken, checkApprovals, fmtUnits", "Blocker messages, and the add-a-token field checked on-chain"],
+    ["3. Keys", "newKey, fingerprint", "The 24-word backup and its check, and wiping keys from memory"],
+    ["4. Review", "safeAddressFor, planXlm, migrateOp, checkMigrateAuth", "The recovery-delay picker and its warning"],
+    ["5. Sign the move", "sendAndWait, txUrl, TxError", "Checkpoints and the no-answer-yet state"],
+    ["6. Close", "closeOps, StrKey", "Destination check for G… and M… addresses, and the memo warning"],
+    ["7. Verify", "inventory, tokenBalance, buildRecord in record.mjs", "The before/after table and the record download"],
+    ["8. Use the safe", "spendFromSafe, rotateMain, startBackupChange, cancelBackupChange, finishBackupChange, startRecovery, cancelRecovery, finishRecovery, whenReady, safeState", "Loading a key from its words for one action"],
+  ]}
+/>
+
+<FileTree
+  id="file-tree"
+  title="Files the work adds or changes"
+  entries={[
+    { path: "web/index.html", change: "added", note: "The page shell, metadata and Open Graph tags." },
+    { path: "web/src/flow.js", change: "added", note: "The step machine: what each step needs before the next one opens. Pure and unit-tested." },
+    { path: "web/src/keys.js", change: "added", note: "Keys in memory, the 24-word backup, and wipe on reset and unload." },
+    { path: "web/src/wallet.js", change: "added", note: "Wallet connection and the adapter to walletSigner." },
+    { path: "web/src/test-signer.js", change: "added", note: "The labelled testnet-only signer for Try it and for end-to-end tests." },
+    { path: "web/src/screens/", change: "added", note: "One file per screen." },
+    { path: "web/test/", change: "added", note: "node --test unit tests for flow, keys and wallet." },
+    { path: "web/e2e/journey.spec.mjs", change: "added", note: "Playwright: the whole journey on testnet with the test signer." },
+    { path: "vercel.json", change: "added", note: "Static hosting and the security headers, including the CSP." },
+    { path: "package.json", change: "modified", note: "build:web, dev:web, test:web and e2e:web scripts, with pinned dependencies." },
+    { path: "README.md", change: "modified", note: "A web app section with the live link, a real-wallet run and its transaction links." },
+  ]}
+/>
+
+## Keys and privacy
+
+These rules hold on every screen, and each has a test.
+
+<Checklist
+  id="key-rules"
+  items={[
+    { id: "kr-random", label: "Seeds come from crypto.getRandomValues only", note: "A test fails if newKey is called with no randomness source." },
+    { id: "kr-memory", label: "Key material lives in one module in memory", note: "No localStorage, sessionStorage, IndexedDB, cookies or URL. A test spies on all of them through the whole journey." },
+    { id: "kr-logs", label: "Nothing secret reaches the console or an error message", note: "Errors carry transaction hashes and public fingerprints only. A test scans console output for seed and word patterns." },
+    { id: "kr-wipe", label: "Keys are wiped on reset, on leaving the page and after each safe action", note: "Uint8Array.fill(0) on every seed buffer." },
+    { id: "kr-csp", label: "A strict Content-Security-Policy, with no third-party scripts and no analytics", note: "Only the testnet RPC, Horizon and Friendbot hosts may be contacted. Fonts are served from the site itself." },
+    { id: "kr-label", label: "The test signer is labelled wherever it is used", note: "It exists for Try it and for CI only, and it refuses to run against any network but testnet." },
+  ]}
+/>
+
+## Build order
+
+1. **Wallet spike, before any screen.** One bare page where a real wallet signs the 31.5 KB move transaction for a throwaway testnet account. This is the biggest unknown. If the wallet refuses a transaction that size, the screens change, so it comes first and its transaction link goes into the plan.
+2. **Flow and keys, test-first.** `web/src/flow.js` and `web/src/keys.js` with their unit tests: no step opens before the one before it is done, backups must be checked before Review opens, and keys are wiped. No UI yet.
+3. **Design direction.** Two or three directions, following the rules above, shown on screens 1, 4 and 7 at 390 px and at desktop width. Mia picks one.
+4. **Screens one at a time, in order.** For each screen: build it, run the unit tests, then show old and new previews at both widths. Push only on "push".
+5. **End-to-end test.** Playwright drives the whole journey on testnet with the test signer: a move, a close, nothing left behind, one spend from the safe, and one refused spend with the wrong key. It runs in CI on demand and before each release.
+6. **Security pass.** Check the CSP headers, list every dependency in the bundle and why it is there, and scan the bundle for storage and console calls in app code.
+7. **Hosting.** Vercel at omnisafe.myacxt.site, which needs Mia's account and a DNS record. Check the metadata and the og image on the live link.
+8. **Real-wallet run and README.** Mia does one run with her own wallet on testnet. Its transaction links and its record go into the README, and `npm run verify` gains a check for that record.
+
+<Callout id="risk-wallet" tone="risk">
+
+**Wallet signing is unproven at this size.** The move call carries two ML-DSA-87 public keys of 2,592 bytes each and two signatures of 4,627 bytes each (`migrateOp`), and the whole transaction is about 31.5 KB. No test has yet shown whether a wallet accepts and displays a transaction that size. Step 1 settles this.
+
+</Callout>
+
+<Callout id="risk-deps" tone="risk">
+
+**Every dependency runs in the same page as the keys.** Stellar Wallets Kit 2.8.0 depends on preact, twind (which writes styles at runtime), Reown AppKit, WalletConnect and several wallet SDKs. Runtime styles mean the CSP has to allow inline styles. Fewer wallets means less code next to the keys. The wallet choice below is about this trade-off.
+
+</Callout>
+
+<Callout id="risk-recovery" tone="info">
+
+**No minimum recovery delay in the contract (M1: warn only).** The page defaults to 7 days, warns plainly below 1 day, and labels the 60-second option as for demos only.
+
+</Callout>
+
+## Checks before calling it done
+
+<Checklist
+  id="verification"
+  items={[
+    { id: "v-unit", label: "npm test, cargo test and the new web unit tests all pass" },
+    { id: "v-e2e", label: "Playwright journey passes on testnet: move, close, nothing left behind, one spend, one refused spend" },
+    { id: "v-wallet", label: "A real-wallet run by Mia, with transaction links in the README" },
+    { id: "v-a11y", label: "Each screen checked at 390 px and desktop: contrast, 44 px targets, keyboard only, reduced motion" },
+    { id: "v-csp", label: "Live site headers checked, and no requests to any host outside the allowed list during a full run" },
+    { id: "v-meta", label: "Open Graph and Twitter cards render from the live link" },
+    { id: "v-verify", label: "npm run verify passes with the new record check" },
+  ]}
+/>
+
+### Open Questions
+
+<QuestionForm
+  id="open-questions"
+  questions={[
+    {
+      id: "fee-payer",
+      title: "Who pays the fees for spends from the safe after the old account is closed?",
+      subtitle: "A safe is a contract account and can't pay its own network fees, so some G… account has to. The ML-DSA key still authorizes every spend. The fee payer only pays the fee.",
+      mode: "single",
+      options: [
+        { id: "wallet-account", label: "Another account in the user's wallet, with a throwaway payer for Try it", detail: "Works the same way on mainnet later. Only fee XLM sits in that account. The user needs a second funded account, for example the one they closed into.", recommended: true },
+        { id: "throwaway", label: "A throwaway fee payer from Friendbot, always", detail: "Simplest, and nobody needs a second account. It is testnet-only and doesn't show how it would work for real." },
+        { id: "relayer", label: "A relayer service", detail: "No second account needed, but it adds a backend and a service to trust, which is out of scope for now." },
+      ],
+      required: true,
+    },
+    {
+      id: "wallet-scope",
+      title: "Which wallets does the page support at first?",
+      mode: "single",
+      options: [
+        { id: "kit-selected", label: "Stellar Wallets Kit 2.8.0, with only a few modules imported", detail: "Stable release (2026-10-28) and several wallets, but the most code next to the keys. It depends on twind, which writes styles at runtime, so the CSP must allow inline styles.", recommended: true },
+        { id: "freighter-only", label: "Freighter only, through @stellar/freighter-api 6.0.1", detail: "Least code and the strictest CSP. Users of other wallets would use Try it." },
+        { id: "kit-v3", label: "Stellar Wallets Kit 3.0.0-beta.1", detail: "Imports each wallet separately, which helps the bundle, but it is a beta from 2026-12-11." },
+      ],
+      required: true,
+    },
+    {
+      id: "backup-format",
+      title: "How does the user save each key?",
+      mode: "single",
+      options: [
+        { id: "words", label: "24 words per key, checked by typing three of them back", detail: "The 32-byte seed maps exactly to 24 BIP39 words (@scure/bip39 2.5.0, same author as the ML-DSA library already used). Nothing to store on the device.", recommended: true },
+        { id: "words-and-file", label: "24 words, plus an optional password-encrypted file", detail: "More convenient, but adds password handling and a file that could be copied." },
+        { id: "file", label: "Encrypted file only", detail: "No writing words down, but losing the file or the password loses the key." },
+      ],
+      required: true,
+    },
+    {
+      id: "ui-stack",
+      title: "Which UI stack?",
+      mode: "single",
+      options: [
+        { id: "react-radix", label: "React 19.3, Radix primitives, Tailwind 4.3, built with the esbuild already in the repo", detail: "Matches the PDF's rules: accessible primitives and Tailwind defaults. Tailwind runs at build time only. Motion stays in CSS, with no animation library.", recommended: true },
+        { id: "vanilla", label: "Plain JavaScript and CSS, like the browser proof", detail: "Fewest dependencies, but dialogs and focus handling would be built by hand, which the PDF advises against." },
+      ],
+      required: true,
+    },
+  ]}
+  submitLabel="Send answers"
+/>
