@@ -121,10 +121,13 @@ whose README lists every record. One record per move, in JSON
   uncommitted changes when it ran.
 
 A record holds public data only: addresses, amounts and transaction hashes,
-never a key. The first one:
-[`CDG23MUM…` on 2026-12-17](https://github.com/Mhiah/omnisafe-records/blob/main/records/2026-12/2026-12-17T16-09-03Z-CDG23MUM.json)
-(nothing left behind: yes; 24 of 24 checks; it ran while the record code itself
-was not yet committed, so it says `dirty: true`).
+never a key. For example
+[`CBIM75RR…` on 2026-12-17](https://github.com/Mhiah/omnisafe-records/blob/main/records/2026-12/2026-12-17T17-11-48Z-CBIM75RR.json):
+nothing left behind, 24 of 24 checks, run from commit `71db86e` with
+`dirty: false`. The first record,
+[`CDG23MUM…`](https://github.com/Mhiah/omnisafe-records/blob/main/records/2026-12/2026-12-17T16-09-03Z-CDG23MUM.json),
+also passed, but ran while the record code itself was not yet committed, so it
+says `dirty: true`.
 
 ## The problem
 

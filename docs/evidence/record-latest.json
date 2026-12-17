@@ -1,13 +1,13 @@
 {
   "schema": "omnisafe-migration-record/1",
   "network": "testnet",
-  "startedAt": "2026-12-17T16:09:03.298Z",
-  "finishedAt": "2026-12-17T16:16:21.860Z",
+  "startedAt": "2026-12-17T17:11:48.090Z",
+  "finishedAt": "2026-12-17T17:29:36.221Z",
   "source": {
     "tool": "npm run demo",
     "repo": "github:Mhiah/OmniSafe",
-    "commit": "0593a09bf7da10fffd1c87b8c4aa81edb3659fea",
-    "dirty": true
+    "commit": "71db86ed5c8d852102dfbfd3d0032398c253cad3",
+    "dirty": false
   },
   "deployment": {
     "mover": "CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A",
@@ -15,13 +15,13 @@
     "moverWasmHash": "eec90f2141f54be7d00ccea4fe7cd5501620318f502efaa9ab371d310397a031",
     "release": "v0.1.0"
   },
-  "oldAccount": "GARFUFZ77BA4LJTPJGBLABMUGCGWIGWPJVSD2WBY6DGB4NXZOFABAQXH",
-  "safe": "CDG23MUM2M3HKQFTVHE6UMC7M4VU6ERY2NBIYLS6RWSTF7KPIC2OV3WK",
+  "oldAccount": "GAZMH7TMQPIQXQDDPQNJRSZIF4WVQBCZE6TRPQVZZT52Y3BPHA25OBQE",
+  "safe": "CBIM75RRPRLRTK2A3QTWA2NY3GZNYXR33PMRQDBE63OMFJQZ6EETVQGC",
   "assets": [
     {
       "code": "TEUR",
       "kind": "classic",
-      "contract": "CA2TDGTMQREEU2IJ6RQL5VWB6ZBSCFSIDTKSUO6DT6WEGFVZ2XTGJET4",
+      "contract": "CCDGYUJXYRWDXVSOB65QQ4KTVYWRE3HWGUS2F2CZ5U2AJWRJMXDHQC6K",
       "before": "900000000",
       "inSafe": "900000000",
       "leftInOldAccount": "0",
@@ -30,7 +30,7 @@
     {
       "code": "TUSD",
       "kind": "classic",
-      "contract": "CDGAD5ZFPKTHZNPUSZKWSVD536CEBW7GEB5U6QGKHOJ7RZUEKS7EU642",
+      "contract": "CBBOVLEYLT4O7XPDVNYYEG25EIIACTKXVOSJQZ3NJF3HYCTIY3DJHMUB",
       "before": "2500000000",
       "inSafe": "2500000000",
       "leftInOldAccount": "0",
@@ -39,7 +39,7 @@
     {
       "code": "DSOR",
       "kind": "soroban",
-      "contract": "CDRLNPV2E3IZTI4XJESVZQZV7ZGNSMUYA744VBRWO3OJYRXNLOF5K76J",
+      "contract": "CBSRUD7ZS7SO5YEFYZHUBPLL6QF7FMCGAM7UXWKTJVWCW5VBF245QJ7P",
       "before": "12345678901",
       "inSafe": "12345678901",
       "leftInOldAccount": "0",
@@ -48,22 +48,22 @@
   ],
   "xlm": {
     "before": "99999999800",
-    "movedToSafe": "99971063679",
-    "inSafeAfterMove": "99971063679",
-    "moveFee": "7685650",
-    "sentAtClose": "21250171",
-    "sentAtCloseTo": "GCKMMBXDJEDUOSMOZ7NIXPQQO55GAXACCVTXBDVQRCAKQWKDFQH4E33D",
+    "movedToSafe": "99970929171",
+    "inSafeAfterMove": "99970929171",
+    "moveFee": "7802614",
+    "sentAtClose": "21267715",
+    "sentAtCloseTo": "GDAQKSDLGELVZNKNWU7VAK37CGTLSZ6TCRMHLWPW5SF6XGQCM4HGLAHS",
     "closeFee": "300",
     "accountedFor": "99999999800"
   },
   "transactions": {
     "move": {
-      "hash": "61da5f48ce0ee57a8eab6b45c3be6b444e26ad2eb5f51c8dae072bcb06497331",
-      "url": "https://stellar.expert/explorer/testnet/tx/61da5f48ce0ee57a8eab6b45c3be6b444e26ad2eb5f51c8dae072bcb06497331"
+      "hash": "87606f4f1dd43d406aa592dd897040ed205097930fc66c05736235de2b76c635",
+      "url": "https://stellar.expert/explorer/testnet/tx/87606f4f1dd43d406aa592dd897040ed205097930fc66c05736235de2b76c635"
     },
     "close": {
-      "hash": "6f6a952b17cff22cabf3bcfe455d59d2387c61f9566507fdd5773d5c00129ff3",
-      "url": "https://stellar.expert/explorer/testnet/tx/6f6a952b17cff22cabf3bcfe455d59d2387c61f9566507fdd5773d5c00129ff3"
+      "hash": "17f02aecb69f346d55f21023306d293caa8c16a2acaf88fcdd8030ea8733870f",
+      "url": "https://stellar.expert/explorer/testnet/tx/17f02aecb69f346d55f21023306d293caa8c16a2acaf88fcdd8030ea8733870f"
     }
   },
   "nothingLeftBehind": {
@@ -77,7 +77,7 @@
     {
       "check": "the mover and the safe code have at least 60 days of lifetime left",
       "pass": true,
-      "detail": "180.0 d, 180.0 d, 180.0 d"
+      "detail": "179.9 d, 179.9 d, 179.9 d"
     },
     {
       "check": "nothing that blocks a full move (offers, pools, unclaimed balances, extra signers...)",
@@ -97,7 +97,7 @@
     {
       "check": "the one signature authorized only the move: migrate, plus one full transfer per asset into the safe",
       "pass": true,
-      "detail": "4 transfers, all from the old account to CDG23MUM..."
+      "detail": "4 transfers, all from the old account to CBIM75RR..."
     },
     {
       "check": "TEUR: all of it is in the safe, none in the old account",
@@ -117,7 +117,7 @@
     {
       "check": "XLM above the reserve is in the safe",
       "pass": true,
-      "detail": "9997.1063679 XLM"
+      "detail": "9997.0929171 XLM"
     },
     {
       "check": "the main key can spend",
@@ -137,7 +137,7 @@
     {
       "check": "the refused attempt moved nothing",
       "pass": true,
-      "detail": "9987.1063679 XLM in safe"
+      "detail": "9987.0929171 XLM in safe"
     },
     {
       "check": "the old account no longer exists, so it has no XLM and no trustlines",
@@ -152,7 +152,7 @@
     {
       "check": "every XLM is accounted for: moved + fees + last XLM at close",
       "pass": true,
-      "detail": "9997.1063679 + 0.7685650 + 2.1250171 + 0.0000300 = 9999.9999800 of 9999.9999800"
+      "detail": "9997.0929171 + 0.7802614 + 2.1267715 + 0.0000300 = 9999.9999800 of 9999.9999800"
     },
     {
       "check": "rotate replaced the main key at once",
