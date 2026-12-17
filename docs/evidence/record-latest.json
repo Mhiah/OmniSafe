@@ -1,0 +1,199 @@
+{
+  "schema": "omnisafe-migration-record/1",
+  "network": "testnet",
+  "startedAt": "2026-12-17T16:09:03.298Z",
+  "finishedAt": "2026-12-17T16:16:21.860Z",
+  "source": {
+    "tool": "npm run demo",
+    "repo": "github:Mhiah/OmniSafe",
+    "commit": "0593a09bf7da10fffd1c87b8c4aa81edb3659fea",
+    "dirty": true
+  },
+  "deployment": {
+    "mover": "CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A",
+    "safeWasmHash": "7a420eb16eb7b58d939503c18720013f3d39f71ac77a017bcfb7f1262b3da095",
+    "moverWasmHash": "eec90f2141f54be7d00ccea4fe7cd5501620318f502efaa9ab371d310397a031",
+    "release": "v0.1.0"
+  },
+  "oldAccount": "GARFUFZ77BA4LJTPJGBLABMUGCGWIGWPJVSD2WBY6DGB4NXZOFABAQXH",
+  "safe": "CDG23MUM2M3HKQFTVHE6UMC7M4VU6ERY2NBIYLS6RWSTF7KPIC2OV3WK",
+  "assets": [
+    {
+      "code": "TEUR",
+      "kind": "classic",
+      "contract": "CA2TDGTMQREEU2IJ6RQL5VWB6ZBSCFSIDTKSUO6DT6WEGFVZ2XTGJET4",
+      "before": "900000000",
+      "inSafe": "900000000",
+      "leftInOldAccount": "0",
+      "allMoved": true
+    },
+    {
+      "code": "TUSD",
+      "kind": "classic",
+      "contract": "CDGAD5ZFPKTHZNPUSZKWSVD536CEBW7GEB5U6QGKHOJ7RZUEKS7EU642",
+      "before": "2500000000",
+      "inSafe": "2500000000",
+      "leftInOldAccount": "0",
+      "allMoved": true
+    },
+    {
+      "code": "DSOR",
+      "kind": "soroban",
+      "contract": "CDRLNPV2E3IZTI4XJESVZQZV7ZGNSMUYA744VBRWO3OJYRXNLOF5K76J",
+      "before": "12345678901",
+      "inSafe": "12345678901",
+      "leftInOldAccount": "0",
+      "allMoved": true
+    }
+  ],
+  "xlm": {
+    "before": "99999999800",
+    "movedToSafe": "99971063679",
+    "inSafeAfterMove": "99971063679",
+    "moveFee": "7685650",
+    "sentAtClose": "21250171",
+    "sentAtCloseTo": "GCKMMBXDJEDUOSMOZ7NIXPQQO55GAXACCVTXBDVQRCAKQWKDFQH4E33D",
+    "closeFee": "300",
+    "accountedFor": "99999999800"
+  },
+  "transactions": {
+    "move": {
+      "hash": "61da5f48ce0ee57a8eab6b45c3be6b444e26ad2eb5f51c8dae072bcb06497331",
+      "url": "https://stellar.expert/explorer/testnet/tx/61da5f48ce0ee57a8eab6b45c3be6b444e26ad2eb5f51c8dae072bcb06497331"
+    },
+    "close": {
+      "hash": "6f6a952b17cff22cabf3bcfe455d59d2387c61f9566507fdd5773d5c00129ff3",
+      "url": "https://stellar.expert/explorer/testnet/tx/6f6a952b17cff22cabf3bcfe455d59d2387c61f9566507fdd5773d5c00129ff3"
+    }
+  },
+  "nothingLeftBehind": {
+    "pass": true,
+    "oldAccountClosed": true,
+    "everyAssetMoved": true,
+    "xlmInSafe": true,
+    "everyXlmAccountedFor": true
+  },
+  "checks": [
+    {
+      "check": "the mover and the safe code have at least 60 days of lifetime left",
+      "pass": true,
+      "detail": "180.0 d, 180.0 d, 180.0 d"
+    },
+    {
+      "check": "nothing that blocks a full move (offers, pools, unclaimed balances, extra signers...)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "DSOR is found even though Horizon's balance list does not show it",
+      "pass": true,
+      "detail": "Horizon lists TEUR, TUSD; the token contract says 1234.5678901 DSOR"
+    },
+    {
+      "check": "every token can be received by the safe (no issuer approval missing, nothing frozen)",
+      "pass": true,
+      "detail": "2 classic tokens checked"
+    },
+    {
+      "check": "the one signature authorized only the move: migrate, plus one full transfer per asset into the safe",
+      "pass": true,
+      "detail": "4 transfers, all from the old account to CDG23MUM..."
+    },
+    {
+      "check": "TEUR: all of it is in the safe, none in the old account",
+      "pass": true,
+      "detail": "90.0000000 in safe, 0.0000000 left"
+    },
+    {
+      "check": "TUSD: all of it is in the safe, none in the old account",
+      "pass": true,
+      "detail": "250.0000000 in safe, 0.0000000 left"
+    },
+    {
+      "check": "DSOR: all of it is in the safe, none in the old account",
+      "pass": true,
+      "detail": "1234.5678901 in safe, 0.0000000 left"
+    },
+    {
+      "check": "XLM above the reserve is in the safe",
+      "pass": true,
+      "detail": "9997.1063679 XLM"
+    },
+    {
+      "check": "the main key can spend",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "any other key is refused on-chain",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "refused for the right reason: the safe's WrongKey error (#1)",
+      "pass": true,
+      "detail": "contract error #1"
+    },
+    {
+      "check": "the refused attempt moved nothing",
+      "pass": true,
+      "detail": "9987.1063679 XLM in safe"
+    },
+    {
+      "check": "the old account no longer exists, so it has no XLM and no trustlines",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "DSOR: nothing left at the old address, read on-chain from the token contract",
+      "pass": true,
+      "detail": "0.0000000 DSOR"
+    },
+    {
+      "check": "every XLM is accounted for: moved + fees + last XLM at close",
+      "pass": true,
+      "detail": "9997.1063679 + 0.7685650 + 2.1250171 + 0.0000300 = 9999.9999800 of 9999.9999800"
+    },
+    {
+      "check": "rotate replaced the main key at once",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "a backup change does not take effect at once",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "the backup key can cancel a backup change it did not start",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "the main key can cancel a recovery",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "after the wait, the backup change takes effect",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "after the wait, recovery makes the new key the main key",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "the recovered main key can spend",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "a replaced main key is refused on-chain with WrongKey (#1)",
+      "pass": true,
+      "detail": "contract error #1"
+    }
+  ],
+  "allChecksPassed": true
+}

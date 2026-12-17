@@ -21,6 +21,7 @@ on Protocol 30 ("Bell"). Testnet only. Not audited. MIT licensed.
 ## Contents
 
 - [The result, on testnet](#the-result-on-testnet)
+  - [Migration records](#migration-records)
 - [The problem](#the-problem)
 - [Who it's for](#who-its-for)
 - [What OmniSafe does](#what-omnisafe-does)
@@ -96,6 +97,34 @@ fails, and saves every result and hash. This run's file is
 [`docs/evidence/demo-2026-12-17T15-16.json`](docs/evidence/demo-2026-12-17T15-16.json).
 Earlier runs, on the contracts deployed before v0.1.0, are kept beside it in
 `docs/evidence/`.
+
+### Migration records
+
+Every demo migration also writes a **migration record**, and
+`npm run demo:publish` pushes it to the data-only repo
+[**Mhiah/omnisafe-records**](https://github.com/Mhiah/omnisafe-records),
+whose README lists every record. One record per move, in JSON
+(`omnisafe-migration-record/1`, built by `scripts/lib/record.mjs`):
+
+- **What the old account held**, each asset by code, kind (classic or Soroban
+  only) and contract, in exact integer units.
+- **Where each asset is after the move:** the amount in the safe, read on-chain
+  right after the move, and the amount left at the old address, read on-chain
+  after the account was closed.
+- **The XLM, to the stroop:** moved, fees, and the last XLM sent at close.
+- **The move and close transactions**, with stellar.expert links.
+- **`nothingLeftBehind.pass`**, true only if the old account is closed, every
+  asset is in the safe in full with none left, and every XLM is accounted for;
+  and every check of the run.
+- **Where it came from:** the mover, the Wasm hashes, the release (v0.1.0),
+  and the OmniSafe commit, with `dirty: true` if `contracts/` or `scripts/` had
+  uncommitted changes when it ran.
+
+A record holds public data only: addresses, amounts and transaction hashes,
+never a key. The first one:
+[`CDG23MUM…` on 2026-12-17](https://github.com/Mhiah/omnisafe-records/blob/main/records/2026-12/2026-12-17T16-09-03Z-CDG23MUM.json)
+(nothing left behind: yes; 24 of 24 checks; it ran while the record code itself
+was not yet committed, so it says `dirty: true`).
 
 ## The problem
 
@@ -468,7 +497,7 @@ Demo token: mint and transfer, no overspending or negative amounts, transfers
 need the sender's authorization, an allowance is spent once, a balance can't
 pass the largest possible amount, and spending 0 needs no allowance.
 
-`npm test` runs 27 offline tests of the JavaScript client:
+`npm test` runs 36 offline tests of the JavaScript client:
 - ML-DSA-87 key and signature sizes, the `omnisafe/v1` context, a flipped bit failing, and the signed messages (setup, rotate, backup change and its cancel) matching the same vectors the Rust tests check.
 - Balances parse exactly, including the largest possible classic balance, which floating point would round.
 - Issuer approval: a token whose issuer hasn't approved the safe, and a frozen holding, each stop the move with a message naming what to do; clawback only warns; an ordinary token raises nothing.
@@ -477,6 +506,8 @@ pass the largest possible amount, and spending 0 needs no allowance.
 - Against a simulated network and clock: a transaction confirmed only after the wait is reported as it landed; one never included is called expired only after its time limit, and is never resent on its own; one refused at sending says nothing happened, without waiting; an already-accepted duplicate is waited for; a failure on-chain is reported at once.
 - A wallet-style signer (one that never hands over its secret key, as a browser wallet doesn't) is asked to sign once, and what it returns is what gets sent.
 - Read-only checks (balances, the "nothing left behind" check) fetch no account first, so an RPC answer that wrongly says an account doesn't exist can't break them. If the connection drops before any answer arrives, a read is asked again, up to 4 times; an answer from the network, even an error, is never retried. Nothing that moves money is retried this way.
+- Building a transaction reads its source account first. That read is asked again, up to 4 times, when RPC wrongly says "Account not found" (seen on testnet on 2026-12-17 for a funded account) or gives no answer; nothing is signed or sent meanwhile, an account that really doesn't exist still fails, and any other answer is not retried.
+- The [migration record](#migration-records): a complete move says nothing was left behind; one unit of a token left at the old address, a token short in the safe, an old account still open, or XLM off by one stroop each makes it say no; a failed check elsewhere in the run is kept; a secret key or a bad hash can't go into a record.
 
 `npm run demo` runs 24 checks on testnet, all listed in
 [the result](#the-result-on-testnet)'s evidence file, including that the
@@ -647,7 +678,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 42 tests, about 2 minutes
 npm install
-npm test                 # 27 offline tests
+npm test                 # 36 offline tests
 ```
 
 ### Run the whole move on testnet
@@ -669,7 +700,12 @@ after the 60-second wait.
 
 It prints a link for every transaction, saves them to
 `docs/evidence/demo-<start time>.json` (and a copy as `demo-latest.json`),
-and exits with an error if any check fails.
+and exits with an error if any check fails. It also writes the run's
+[migration record](#migration-records) to `docs/evidence/record-latest.json`.
+`npm run demo:publish` does the same and pushes the record to
+[`Mhiah/omnisafe-records`](https://github.com/Mhiah/omnisafe-records); that
+needs push rights to the repo, so for a run of your own use `npm run demo`, or
+set `OMNISAFE_RECORDS_REMOTE` to a repo of yours.
 It takes a few minutes, mostly the two 60-second waits.
 
 It uses the contracts already deployed on testnet (`deployments/testnet.json`).
@@ -856,6 +892,8 @@ Said plainly, so nothing here is mistaken for finished:
 | `contracts/demo-token` | Demo only: a token that lives purely on Soroban, used by the demo and the mover tests |
 | `scripts/lib/omnisafe.mjs` | Client library: ML-DSA-87 keys, signed messages, listing, the authorization check, move, spend, key changes, close |
 | `scripts/demo.mjs` | The one-command testnet demo |
+| `scripts/lib/record.mjs` | Builds the migration record of a move |
+| `scripts/publish-record.mjs` | Pushes migration records to [`Mhiah/omnisafe-records`](https://github.com/Mhiah/omnisafe-records) |
 | `scripts/keep-alive.mjs` | Extends the shared deployment's lifetime on testnet (`npm run keep-alive`) |
 | `scripts/deploy-release.mjs` | Deploys on testnet from a GitHub release, after checking its sums and attestation |
 | `scripts/prove-facts.mjs` | The testnet checks the design rests on |

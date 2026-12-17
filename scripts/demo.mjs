@@ -16,9 +16,16 @@
 //    a recovery each finished after the wait; then spends with the recovered
 //    key and shows the replaced key refused. Saves every hash to docs/evidence/.
 //
+// 9. Writes a migration record (scripts/lib/record.mjs) to
+//    docs/evidence/record-latest.json. With `--publish` (npm run demo:publish)
+//    it also pushes it to github.com/Mhiah/omnisafe-records, which needs push
+//    rights to that repo.
+//
 // Throwaway keys and test XLM only. Nothing is read from or written to your own wallet.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { buildRecord } from './lib/record.mjs';
 import { Address, Contract, nativeToScVal } from '@stellar/stellar-sdk';
 import {
   Asset, Keypair, Operation, TESTNET, cancelBackupChange, checkApprovals, cancelRecovery, checkMigrateAuth, classic, closeOps,
@@ -199,9 +206,11 @@ check('the one signature authorized only the move: migrate, plus one full transf
   authProblems.length === 0, authProblems.length ? authProblems.join('; ') : `${before.tokens.length + 1} transfers, all from the old account to ${safe.slice(0, 8)}...`);
 
 const mid = await inventory(owner.publicKey(), { sorobanTokens: listed });
+const inSafeTokens = {};
 for (const t of before.tokens) {
   const inOld = mid.tokens.find((x) => x.contract === t.contract)?.balance ?? 0n;
   const inSafe = await tokenBalance(t.contract, safe, relayer.publicKey());
+  inSafeTokens[t.contract] = inSafe;
   check(`${t.code}: all of it is in the safe, none in the old account`, inOld === 0n && inSafe === t.balance,
     `${fmtUnits(inSafe, t.decimals)} in safe, ${fmtUnits(inOld, t.decimals)} left`);
 }
@@ -249,6 +258,15 @@ table(rows);
 const accounted = plan.amount + moved.fee + lastXlm + closed.fee;
 check('every XLM is accounted for: moved + fees + last XLM at close', accounted === before.xlm,
   `${fmt(plan.amount)} + ${fmt(moved.fee)} + ${fmt(lastXlm)} + ${fmt(closed.fee)} = ${fmt(accounted)} of ${fmt(before.xlm)}`);
+const migration = {
+  oldAccount: owner.publicKey(),
+  safe,
+  before: { xlm: before.xlm, tokens: before.tokens.map((t) => ({ code: t.code, kind: t.kind, contract: t.contract, balance: t.balance })) },
+  inSafe: { xlm: safeXlm, tokens: inSafeTokens },
+  leftInOld: { exists: after.exists, tokens: Object.fromEntries(after.tokens.map((t) => [t.contract, t.balance])) },
+  xlm: { moved: plan.amount, moveFee: moved.fee, lastXlm, closeFee: closed.fee, closedTo: relayer.publicKey() },
+  tx: { move: moved.hash, close: closed.hash },
+};
 
 head(7, `Changing keys on the safe (recovery delay ${RECOVERY_DELAY} s for the demo)`);
 const hex16 = (b) => `${toHex(b).slice(0, 16)}...`;
@@ -322,4 +340,24 @@ mkdirSync(`${ROOT}docs/evidence`, { recursive: true });
 const runFile = `docs/evidence/demo-${evidence.started.slice(0, 16).replaceAll(':', '-')}.json`;
 for (const f of [runFile, 'docs/evidence/demo-latest.json']) writeFileSync(`${ROOT}${f}`, JSON.stringify(evidence, null, 2) + '\n');
 line(`\n${failed === 0 ? 'All checks passed.' : `${failed} check(s) FAILED.`} Every transaction is in ${runFile} (and demo-latest.json).`);
+
+head(8, 'Migration record');
+const git = (...a) => { try { return execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
+const record = buildRecord({
+  network: 'testnet',
+  startedAt: evidence.started,
+  finishedAt: evidence.finished,
+  source: { tool: 'npm run demo', repo: 'github:Mhiah/OmniSafe', commit: git('rev-parse', 'HEAD'), dirty: (() => { const s = git('status', '--porcelain', '--', 'contracts', 'scripts'); return s === null ? null : s !== ''; })() },
+  deployment: { mover: dep.mover, safeWasmHash: dep.safeWasmHash, moverWasmHash: dep.moverWasmHash, release: dep.release ?? null },
+  ...migration,
+  checks: evidence.checks,
+});
+const recordFile = `${ROOT}docs/evidence/record-latest.json`;
+writeFileSync(recordFile, JSON.stringify(record, null, 2) + '\n');
+line(`   nothing left behind: ${record.nothingLeftBehind.pass ? 'yes' : 'NO'}; saved docs/evidence/record-latest.json`);
+if (process.argv.includes('--publish')) {
+  execFileSync('node', [`${ROOT}scripts/publish-record.mjs`, recordFile], { stdio: 'inherit' });
+} else {
+  line('   not published (run `npm run demo:publish` to push it to github.com/Mhiah/omnisafe-records)');
+}
 process.exit(failed === 0 ? 0 : 1);

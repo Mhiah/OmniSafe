@@ -115,8 +115,29 @@ async function signWith(signer, tx) {
   return tx;
 }
 
+/**
+ * The account a transaction is built from, for its sequence number. This is a
+ * read made before anything is signed or sent, so it is asked again (up to
+ * `tries` times) when testnet RPC momentarily says "Account not found" for an
+ * account that exists, or gives no answer at all. Any other answer is not
+ * retried, and an account that really doesn't exist still fails, after the
+ * last try.
+ */
+export async function sourceAccount(publicKey, tries = 4) {
+  for (let i = 1; ; i++) {
+    try {
+      return await rpcServer.getAccount(publicKey);
+    } catch (e) {
+      const notFound = /Account not found/.test(e?.message ?? '');
+      const noAnswer = e?.isAxiosError === true && !e.response;
+      if (!(notFound || noAnswer) || i >= tries) throw e;
+      await clock.sleep(1_500 * i);
+    }
+  }
+}
+
 async function build(source, op, timeout = 120) {
-  const acct = await rpcServer.getAccount(source);
+  const acct = await sourceAccount(source);
   return new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
     .addOperation(op).setTimeout(timeout).build();
 }
@@ -246,7 +267,7 @@ export async function simulateReady(signer, makeRaw) {
 
 /** Sends the restore a simulation asked for (its `restorePreamble`). Anyone can pay for it. */
 export async function restoreEntries(signer, preamble) {
-  const acct = await rpcServer.getAccount(signer.publicKey());
+  const acct = await sourceAccount(signer.publicKey());
   const data = preamble.transactionData instanceof SorobanDataBuilder ? preamble.transactionData.build() : preamble.transactionData;
   const tx = await signWith(signer, new TransactionBuilder(acct, {
     fee: (BigInt(BASE_FEE) + BigInt(preamble.minResourceFee)).toString(),
@@ -261,7 +282,7 @@ export async function restoreEntries(signer, preamble) {
 export async function classic(signer, ops) {
   // Sent through RPC like every other transaction, so a slow confirmation
   // gets the same definite answer (see sendAndWait) instead of a timeout.
-  const acct = await rpcServer.getAccount(signer.publicKey());
+  const acct = await sourceAccount(signer.publicKey());
   let b = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase }).setTimeout(120);
   ops.forEach((o) => (b = b.addOperation(o)));
   const tx = await signWith(signer, b.build());
@@ -363,7 +384,7 @@ export async function ledgersLeft(keys) {
  */
 export async function extendEntries(signer, keys, ledgers) {
   const extendTo = ledgers ?? (await maxEntryTtl()) - 1;
-  const acct = await rpcServer.getAccount(signer.publicKey());
+  const acct = await sourceAccount(signer.publicKey());
   const raw = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
     .setSorobanData(new SorobanDataBuilder().setReadOnly(keys).build())
     .addOperation(Operation.extendFootprintTtl({ extendTo }))

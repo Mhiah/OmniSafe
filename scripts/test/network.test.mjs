@@ -4,8 +4,8 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { Account, Contract, Keypair, Networks, SorobanDataBuilder, TransactionBuilder, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import {
-  NULL_ACCOUNT, codeKey, instanceKey, ledgersLeft, read, rpcServer, sendAndWait, simulateReady, tokenBalance, useClock, useRpcServer,
-  walletSigner, xlmToken,
+  NULL_ACCOUNT, codeKey, instanceKey, ledgersLeft, read, rpcServer, sendAndWait, simulateReady, sourceAccount, tokenBalance, useClock,
+  useRpcServer, walletSigner, xlmToken,
 } from '../lib/omnisafe.mjs';
 
 const real = rpcServer;
@@ -156,6 +156,33 @@ test('read-only checks fetch no account, so a momentary "Account not found" cann
   assert.equal(fake.simulated[0].source, reader, 'the reader is shown as the source');
   assert.equal(fake.simulated[1].source, NULL_ACCOUNT, 'with no reader, the SDK\'s placeholder account');
   assert.equal(fake.sent.length, 0, 'nothing is sent');
+});
+
+test('building a transaction asks again after a momentary "Account not found", and nothing is sent meanwhile', async () => {
+  const pk = Keypair.random().publicKey();
+  const clock = fakeClock();
+  useClock(clock);
+  const fake = fakeServer();
+  let asked = 0;
+  // What testnet RPC answered once for a funded account (2026-12-17).
+  fake.getAccount = async (p) => { asked++; if (asked < 3) throw new Error(`Account not found: ${p}`); return new Account(p, '100'); };
+  useRpcServer(fake);
+  const acct = await sourceAccount(pk);
+  assert.equal(acct.accountId(), pk);
+  assert.equal(asked, 3);
+  assert.equal(fake.sent.length, 0, 'nothing is signed or sent while asking');
+
+  // An account that really doesn't exist still fails, after 4 tries.
+  asked = 0;
+  fake.getAccount = async (p) => { asked++; throw new Error(`Account not found: ${p}`); };
+  await assert.rejects(sourceAccount(pk), /Account not found/);
+  assert.equal(asked, 4);
+
+  // Any other answer from the network is not retried.
+  asked = 0;
+  fake.getAccount = async () => { asked++; throw Object.assign(new Error('Request failed with status code 500'), { isAxiosError: true, response: { status: 500 } }); };
+  await assert.rejects(sourceAccount(pk), /500/);
+  assert.equal(asked, 1);
 });
 
 test('a read whose connection drops is asked again; an answer from the network is not', async () => {

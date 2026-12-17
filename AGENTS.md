@@ -42,7 +42,7 @@ JavaScript client tests (offline, no network):
 
 ```bash
 npm install
-npm test     # 27 tests
+npm test     # 36 tests
 ```
 
 They check the same message vectors as the Rust tests
@@ -71,7 +71,10 @@ npm run demo
 ```
 
 Exit code 0 means every check passed. Results and transaction hashes go to
-`docs/evidence/demo-<start time>.json` (copied to `demo-latest.json`).
+`docs/evidence/demo-<start time>.json` (copied to `demo-latest.json`), and the
+migration record to `docs/evidence/record-latest.json`. `npm run demo:publish`
+also pushes the record to github.com/Mhiah/omnisafe-records (needs push
+rights; `scripts/publish-record.mjs`). A record holds public data only.
 `npm run keep-alive` extends the shared deployment's lifetime. Deployed contract IDs are in
 `deployments/testnet.json`; the demo redeploys if your safe build differs or
 testnet was reset (that needs a built `target/`, so run `stellar contract build` first).
