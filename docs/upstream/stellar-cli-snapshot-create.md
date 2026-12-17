@@ -9,7 +9,7 @@ can be reported as is.
 - Stellar CLI `stellar 30.0.1 (f2a7b74175c34585f3b30a1abf42a2d41cbcc390)`
 - Network: testnet (`stellar-core 30.1.0`), history archive
   `https://history.stellar.org/prd/core-testnet/core_testnet_001`
-- Ubuntu 24.04 on WSL 2
+- Ubuntu 26.04.1 LTS on WSL 2
 
 ## What the help says
 
