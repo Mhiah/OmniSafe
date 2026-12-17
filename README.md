@@ -9,7 +9,9 @@
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail)
 on Protocol 30 ("Bell"). Testnet only. Not audited. MIT licensed.
 
-> **Status:** both contracts are deployed on testnet. The full move, and every
+> **Status:** both contracts are deployed on testnet from
+> [release v0.1.0](https://github.com/Mhiah/OmniSafe/releases/tag/v0.1.0),
+> which GitHub built from this repo and attested. The full move, and every
 > key change on the new account, runs end to end with one command
 > (`npm run demo`), and every step is checked automatically. The same client
 > library also runs in a web page, where it has made a real move on testnet
@@ -32,6 +34,7 @@ on Protocol 30 ("Bell"). Testnet only. Not audited. MIT licensed.
 - [Measured cost](#measured-cost)
 - [What the tests prove](#what-the-tests-prove)
 - [Security scan (Scout)](#security-scan-scout)
+- [Verified build](#verified-build)
 - [How to run](#how-to-run)
 - [Verify it yourself](#verify-it-yourself)
 - [Deployed on testnet](#deployed-on-testnet)
@@ -43,7 +46,10 @@ on Protocol 30 ("Bell"). Testnet only. Not audited. MIT licensed.
 
 ## The result, on testnet
 
-One run of `npm run demo` on 2026-12-16. Every row is a real testnet transaction.
+One run of `npm run demo` on 2026-12-17, on the contracts from release
+[v0.1.0](https://github.com/Mhiah/OmniSafe/releases/tag/v0.1.0), which GitHub
+built from this repo and attested ([Verified build](#verified-build)). Every
+row is a real testnet transaction.
 
 The old account held XLM, two classic tokens (TUSD, TEUR) and **DSOR, a token
 that lives only on Soroban**. Horizon's balance list for the account shows
@@ -51,43 +57,45 @@ TUSD and TEUR only; DSOR is found by reading its contract.
 
 | Step | What happened | Transaction |
 | --- | --- | --- |
-| Move | The account holding 9,999.99998 XLM, 250 TUSD, 90 TEUR and 1,234.5678901 DSOR signed **once**. Before signing, OmniSafe checked that the signature authorizes only `migrate` and four full transfers into the safe. The mover created the safe and moved all of the TUSD, TEUR and DSOR and 9,997.35 XLM into it. Fee 0.55 XLM. | [80c1a3…](https://stellar.expert/explorer/testnet/tx/80c1a3b3e80573fd723b896b7119e8597612762843b2745feb8dc838d5b810be) |
-| Spend with the main key | The safe sent 10 XLM, authorized by an ML-DSA-87 signature. Fee 0.0027 XLM. | [35c5f1…](https://stellar.expert/explorer/testnet/tx/35c5f1fd33c10094edbe615dbce8daf06e8dc3125bd684dcfc897ab194a9196c) |
-| Spend with any other key | Refused on-chain by the safe's own `WrongKey` error (#1). Nothing moved. | [8ff8f3…](https://stellar.expert/explorer/testnet/tx/8ff8f31afd504f2ec3d102c0d5942c024b5aa805ec7b466f2d7d533c754dbd75) |
-| Close the old account | Its 2 empty trustlines were removed and the account was deleted. Its last 2.09 XLM went to a `G...` address. | [d8c02f…](https://stellar.expert/explorer/testnet/tx/d8c02f326e149eecc401c3411c6e5bedfc8f771a3c5fa97d760e630968298fc3) |
+| Move | The account holding 9,999.99998 XLM, 250 TUSD, 90 TEUR and 1,234.5678901 DSOR signed **once**. Before signing, OmniSafe checked that the signature authorizes only `migrate` and four full transfers into the safe. The mover created the safe and moved all of the TUSD, TEUR and DSOR and 9,997.12 XLM into it. Fee 0.76 XLM. | [82caf0…](https://stellar.expert/explorer/testnet/tx/82caf0ec8cb4bbc19c0794ba0d85ca457c5c704f3f9933c3005a53805be6dcd1) |
+| Spend with the main key | The safe sent 10 XLM, authorized by an ML-DSA-87 signature. Fee 0.0027 XLM. | [a7c089…](https://stellar.expert/explorer/testnet/tx/a7c089dca230ef4d838e7f65e1f0574e5a08b9e4a5f319e1ff0ed0618b9f87bd) |
+| Spend with any other key | Refused on-chain by the safe's own `WrongKey` error (#1). Nothing moved. | [4755dc…](https://stellar.expert/explorer/testnet/tx/4755dc8b8fef88b789849a34185fe2c749a009ca56708dcd95dabc8df2c40f9b) |
+| Close the old account | Its 2 empty trustlines were removed and the account was deleted. Its last 2.12 XLM went to a `G...` address. | [6ea775…](https://stellar.expert/explorer/testnet/tx/6ea775a4c197b7b8b7732cc3f8de32de048bd5bdbf2760b6cb280486bf7e6a86) |
 
 **Nothing left behind:**
 
 - The old account no longer exists, so it holds no XLM and no classic tokens.
 - DSOR, read from its contract after the close, is 0.0000000 at the old address.
   Closing an account doesn't remove Soroban balances, so this is checked, not assumed.
-- Every XLM is accounted for: 9,997.3523852 moved + 0.5546369 move fee +
-  2.0929279 sent at close + 0.0000300 close fee = 9,999.9999800, exactly what
+- Every XLM is accounted for: 9,997.1204438 moved + 0.7563251 move fee +
+  2.1231811 sent at close + 0.0000300 close fee = 9,999.9999800, exactly what
   the account held.
 
 The DSOR token used in this run is
-[`CDGCIZH6…TEICWY`](https://stellar.expert/explorer/testnet/contract/CDGCIZH6FS44JHQ5GDQSAICAXKEIGFT6HCPLBZDVJDG77DDBKHTEICWY)
-(deployed in [1c6663…](https://stellar.expert/explorer/testnet/tx/1c66631e5de3bcc10639b708845ce4542416c3bc68cc7604abe1d5c95e30bbae),
-minted to the old account in [fefe45…](https://stellar.expert/explorer/testnet/tx/fefe45571edb105b5685edb4e4a554e13a5f62ad1d389e5d74c972657b866f10)).
+[`CBRPU2SC…C47Y67`](https://stellar.expert/explorer/testnet/contract/CBRPU2SC564CINCNFBNG7VYFCUFRYOKDGA5I52IXYYQ6D3NSYNC47Y67)
+(deployed in [f439b4…](https://stellar.expert/explorer/testnet/tx/f439b4e93f5513e6c88d751cf02522d8d92c11e4b0132eb40e77412d251da3bb),
+minted to the old account in [0ffd11…](https://stellar.expert/explorer/testnet/tx/0ffd1197938393553fed492300a5d463e28290cf5e92eccb99521ee98bffffc2)).
 
 **Key changes on the same safe**, in the same run. The demo uses a 60-second
 waiting period so it can finish in one run; a real owner would choose days.
 
 | Step | What happened | Transaction |
 | --- | --- | --- |
-| Rotate the main key | Took effect at once. Approved by the old main key, signed by the new one. | [036b2a…](https://stellar.expert/explorer/testnet/tx/036b2a50eb95d6f1881e2a57f6b7fd70fa68b1e5b7f52480b5d28ecfc9ebf4ef) |
-| Main key starts a backup change | Nothing changed yet: the backup key stays until the wait is over. | [65411c…](https://stellar.expert/explorer/testnet/tx/65411c0c5398b39ccfd2fca7dbc0cc708f3cc8aa30b3222cccdb8c5a026e3d87) |
-| Backup key cancels it | The change it didn't start is gone; the backup key is unchanged. | [4c2935…](https://stellar.expert/explorer/testnet/tx/4c29358c882a1cb5ea77dd4ea67893fbbd50f9b20afe32667cce5130855b0d3b) |
-| Backup key starts a recovery | Waits before it can take effect. | [cb7479…](https://stellar.expert/explorer/testnet/tx/cb7479ce575be81a563ae6f1925e0da547dc63a8b94226ea8e027e9d3a5a0cc1) |
-| Main key cancels it | The main key is unchanged. | [26c911…](https://stellar.expert/explorer/testnet/tx/26c9112cd1a31476dcd067c392417d9fccb720e6b237d752b6c5e2834171409d) |
-| A wanted backup change | Started by the main key, then finished by anyone after the wait. | [a826b4…](https://stellar.expert/explorer/testnet/tx/a826b4f11a96bce9147ed93b9d24d5df19d4b291a98f708d1e1230fe6c8aab15), [f7e296…](https://stellar.expert/explorer/testnet/tx/f7e296c75677e17cc847c20fb077e14bfe5d2563f05d47e0ecabf30fe66bdf52) |
-| Recovery of a lost main key | Started by the new backup key and a new main key, finished after the wait. | [71c981…](https://stellar.expert/explorer/testnet/tx/71c98112ff26951175308f620a4a9ef900de776b619248a8818627617f7a46a3), [a6552e…](https://stellar.expert/explorer/testnet/tx/a6552e23ac552a1ba5a3274fc070b7c72a9d6257f3aadfe75a3c301aff67a119) |
-| Spend with the recovered key | Accepted: 1 XLM sent. | [31b918…](https://stellar.expert/explorer/testnet/tx/31b918ac9f0831030bff4225fc1e90111ec08b448280a3586de4e17ed369c6b2) |
-| Spend with the replaced main key | Refused on-chain with `WrongKey` (#1). | [09ef92…](https://stellar.expert/explorer/testnet/tx/09ef921f07e07f61b8a4049c77dd0c75e0e1bcb1bc7487ac369fc2bbc1e648b8) |
+| Rotate the main key | Took effect at once. Approved by the old main key, signed by the new one. | [a736f0…](https://stellar.expert/explorer/testnet/tx/a736f0d062ae28525024792b672d362047f0909685e556390f7bc29d79b25b6c) |
+| Main key starts a backup change | Nothing changed yet: the backup key stays until the wait is over. | [9b7d40…](https://stellar.expert/explorer/testnet/tx/9b7d40409b800f29a075f14ae80153d3ddf19b917620604b461d912733e58d09) |
+| Backup key cancels it | The change it didn't start is gone; the backup key is unchanged. | [b96d89…](https://stellar.expert/explorer/testnet/tx/b96d89a0c0bad04882ba35e50438c82201c2269a0da5edd380bb09bbc760e420) |
+| Backup key starts a recovery | Waits before it can take effect. | [c3a174…](https://stellar.expert/explorer/testnet/tx/c3a174abb30a5096c9824e6d6691e26403615c9770c4dae75377f1eb34f703de) |
+| Main key cancels it | The main key is unchanged. | [9fc4a1…](https://stellar.expert/explorer/testnet/tx/9fc4a1280212a70b4195e50f6de97ade6d69939e3def041be95371d727f8b03e) |
+| A wanted backup change | Started by the main key, then finished by anyone after the wait. | [b0acc1…](https://stellar.expert/explorer/testnet/tx/b0acc1a810f4175d59118d340045f901803fcdb94270da3fa7dfdb9bf74d463d), [84507d…](https://stellar.expert/explorer/testnet/tx/84507db63148f06fc23d9415999bbebafcccf8c03b9c0e7d425e448d664e2c89) |
+| Recovery of a lost main key | Started by the new backup key and a new main key, finished after the wait. | [1cc204…](https://stellar.expert/explorer/testnet/tx/1cc2041e045c8028cdd9ce89a715889e282790682a955c5aa1d4e13db05f9555), [44727d…](https://stellar.expert/explorer/testnet/tx/44727dbe90a1a2729403c8737d5821e7562dc4d492a90d828ae92b6a065d9237) |
+| Spend with the recovered key | Accepted: 1 XLM sent. | [2dffc1…](https://stellar.expert/explorer/testnet/tx/2dffc17bb11ab62035de9f51b7a051e46c33a299095bdbe362e1d12a205b2bf3) |
+| Spend with the replaced main key | Refused on-chain with `WrongKey` (#1). | [564311…](https://stellar.expert/explorer/testnet/tx/564311b7e3992ee6971ca597e2f7ba49b82424c7c67211bf7a35f356c18a0370) |
 
-The demo runs its checks itself (22 in this run), exits with an error if any
+The demo runs its checks itself (24 in this run), exits with an error if any
 fails, and saves every result and hash. This run's file is
-[`docs/evidence/demo-2026-12-16T03-06.json`](docs/evidence/demo-2026-12-16T03-06.json).
+[`docs/evidence/demo-2026-12-17T15-16.json`](docs/evidence/demo-2026-12-17T15-16.json).
+Earlier runs, on the contracts deployed before v0.1.0, are kept beside it in
+`docs/evidence/`.
 
 ## The problem
 
@@ -245,7 +253,8 @@ Some classic tokens, often regulated ones such as stablecoins, can only be
 held by addresses their issuer has approved (the issuer's "authorization
 required" setting). The new safe is a new address, so the issuer has to
 approve it too. We tested what happens on testnet
-(`scripts/prove-issuer-approval.mjs`, results in
+(`scripts/prove-issuer-approval.mjs`, run on 2026-12-17 against the v0.1.0
+mover, results in
 [`docs/evidence/issuer-approval.json`](docs/evidence/issuer-approval.json)),
 with a token RUSD that needs approval:
 
@@ -253,9 +262,9 @@ with a token RUSD that needs approval:
 | --- | --- | --- |
 | The client checks before signing, with the safe not yet approved | It stops and says: "RUSD needs its issuer (G…) to approve your safe address C… before the move. Nothing is sent until then." | none needed |
 | The move sent anyway | Refused in simulation by the token itself (error #11, `BalanceDeauthorizedError` in Stellar's token contract), so nothing was sent. The owner still had all of the RUSD and XLM. | none, nothing sent |
-| The issuer approves the safe's address, **before the safe exists** | Works, because the address is known in advance. The client then finds nothing in the way. | [c62462…](https://stellar.expert/explorer/testnet/tx/c62462072af01ad443516c9de674a37ef62866eae0f5b2b5533184618bc3cbec) |
-| The same move after approval | All 100 RUSD moved into the safe, 0 left. | [7bf60a…](https://stellar.expert/explorer/testnet/tx/7bf60ad1b458f12089ad48b49bb97566b49903d3adc29c3184a00ad965be8616) |
-| The safe spends it | 1 RUSD sent to another approved holder. | [820f77…](https://stellar.expert/explorer/testnet/tx/820f7765b81eb36e826f90d6b9bba6ea0f18589f1fdad7c3bc0174012281f7be) |
+| The issuer approves the safe's address, **before the safe exists** | Works, because the address is known in advance. The client then finds nothing in the way. | [3ca7bd…](https://stellar.expert/explorer/testnet/tx/3ca7bd27d493afdebf466300ffcfa38a167971811e3e71c0b10255aefbce9285) |
+| The same move after approval | All 100 RUSD moved into the safe, 0 left. | [0cfd69…](https://stellar.expert/explorer/testnet/tx/0cfd69dbd306c3a02bd9ad3d24e5b1d09c9abcff6926b679ed1b2903a16f1760) |
+| The safe spends it | 1 RUSD sent to another approved holder. | [43fd4c…](https://stellar.expert/explorer/testnet/tx/43fd4cee7b1b58f4ff34747cf2e2684bee017b18f063620a9f245c2501aeb275) |
 
 So before signing, OmniSafe asks every classic token whether it accepts the
 safe as a holder, and it stops if the answer is no. It also stops if the
@@ -354,8 +363,11 @@ On testnet, from the run above:
 
 | Transaction | Fee | Size |
 | --- | --- | --- |
-| Full move: create the safe, check both ML-DSA-87 key proofs, move 2 classic tokens, 1 Soroban token and XLM | 0.55 XLM | 31,548 bytes |
+| Full move: create the safe, check both ML-DSA-87 key proofs, move 2 classic tokens, 1 Soroban token and XLM | 0.76 XLM | 31,548 bytes |
 | Spend from the safe with one ML-DSA-87 signature | 0.0027 XLM | 8,208 bytes |
+
+The same move, the same size, cost 0.55 XLM in a run on 2026-12-16 on the
+earlier deployment; the fee is what the network charged at the time.
 
 The per-transaction size limit is 132.1 KB. Most of the move's size is the two
 2,592-byte keys and two 4,627-byte proofs, which appear once in the call and
@@ -366,14 +378,14 @@ CPU, from the contract tests (`cargo test cost -- --nocapture`):
 | Call | CPU instructions | Share of the 400M per-transaction limit |
 | --- | --- | --- |
 | One ML-DSA-87 authorization by the safe | 4,332,531 | 1.1% |
-| Full move: create the safe, check both key proofs, move 3 tokens | 10,544,540 | 2.6% |
+| Full move: create the safe, check both key proofs, move 3 tokens | 10,545,001 | 2.6% |
 
 **A cost we found and fixed:** the first testnet move cost 44.6 XLM. Almost
 all of it was storage rent: each new safe was extending the lifetime of the
 shared safe code, and Stellar charges rent on code by its size in memory. Each
 safe now extends only its own small record, and the shared code is extended
-once at deployment. The move dropped to 0.41 XLM (with 2 tokens; 0.55 XLM
-with 3 tokens in the latest run).
+once at deployment. The move dropped to 0.41 XLM (with 2 tokens; 0.55 to
+0.76 XLM with 3 tokens in later runs).
 
 ## What the tests prove
 
@@ -414,7 +426,7 @@ holds 6 classic tokens (one trustline empty, one holding 1 stroop, one holding
 922,337,203,685.4775807, the largest balance a classic asset allows), a token
 that lives only on Soroban, and 9,999.99994 XLM. The snapshot holds the
 account, its trustlines, the issuer, the token contracts, the deployed mover
-and the safe code, exactly as they were at ledger 6298485, and the test first
+and the safe code (release v0.1.0), exactly as they were at ledger 6299480, and the test first
 checks every balance in it is what was sent on testnet
 ([trustlines](https://stellar.expert/explorer/testnet/tx/4b297f2ca66c3f68fb04dbd8fedf62157dea221f167c6296fbef5ffd1ae2ecd1),
 [payments](https://stellar.expert/explorer/testnet/tx/58fd3a1eea44ed902bdd398b1f3fe30decc1c887ff5af7052fbddb1edd065ccc),
@@ -466,9 +478,10 @@ pass the largest possible amount, and spending 0 needs no allowance.
 - A wallet-style signer (one that never hands over its secret key, as a browser wallet doesn't) is asked to sign once, and what it returns is what gets sent.
 - Read-only checks (balances, the "nothing left behind" check) fetch no account first, so an RPC answer that wrongly says an account doesn't exist can't break them. If the connection drops before any answer arrives, a read is asked again, up to 4 times; an answer from the network, even an error, is never retried. Nothing that moves money is retried this way.
 
-`npm run demo` runs 24 checks on testnet: the 22 in [the result](#the-result-on-testnet),
-plus a check that the shared deployment has at least 60 days of lifetime left
-and a check that every token can reach the safe.
+`npm run demo` runs 24 checks on testnet, all listed in
+[the result](#the-result-on-testnet)'s evidence file, including that the
+shared deployment has at least 60 days of lifetime left and that every token
+can reach the safe.
 `node scripts/prove-issuer-approval.mjs` runs 5 more for
 [tokens that need the issuer's approval](#tokens-that-need-the-issuers-approval).
 `npm run browser-proof` runs 18 in a web page, testnet move included
@@ -476,7 +489,8 @@ and a check that every token can reach the safe.
 
 GitHub runs the builds and all the offline tests on every push (the Build and
 Tests badges at the top). The Build workflow also checks the contracts it
-builds are byte for byte the Wasm deployed on testnet.
+builds are byte for byte the Wasm deployed on testnet. A tag starting with `v`
+runs the Release workflow instead ([Verified build](#verified-build)).
 
 ## Security scan (Scout)
 
@@ -488,18 +502,119 @@ and the full report is in each run's summary.
 
 The first scan, on 2026-12-17 with Scout 0.3.19, reported 39 findings. Every
 one was read against the code, and each decision and its reason is in
-[`docs/scout/reviewed.json`](docs/scout/reviewed.json):
+[`docs/scout/reviewed.json`](docs/scout/reviewed.json). After the fixes, Scout
+reports 26, all reviewed:
 
 | Decision | Findings | What it means |
 | --- | --- | --- |
-| Fixed | 3 | All in the demo token. Adding to a balance now fails with `Overflow` past the largest amount instead of stopping with a generic error. A real bug: `transfer_from` of 0 with no allowance failed, and now does nothing. Each has a test. |
-| Fix at the next deployment | 10 | In the safe and the mover: the nonce counter and 9 reads of values the constructor always writes. None can fail in practice (the nonce would need 2^64 key changes, and the release build stops on overflow rather than wrap). They change when the contracts are redeployed, so the code and what is deployed never differ. |
+| Fixed in the demo token | 3 | Adding to a balance now fails with `Overflow` past the largest amount instead of stopping with a generic error. A real bug: `transfer_from` of 0 with no allowance failed, and now does nothing. Each has a test. |
+| Fixed in the safe and the mover, deployed in v0.1.0 | 10 | The nonce counter now uses a checked addition and fails with its own `NonceOverflow` error (safe #10). 9 reads of values the constructor always writes now fail with a named `NotSetUp` error (safe #9, mover #4) instead of a generic one. None could fail in practice (the nonce would need 2^64 key changes, and the release build already stopped on overflow rather than wrap). They were held for the redeploy so the code and what is deployed never differ. |
 | False positive | 18 | 13 "should emit an event": each function already does, through Soroban's `#[contractevent]`, which Scout doesn't see. 2 "storage without access control" that are a local list, not storage. 3 subtractions in the demo token that come right after a check making them safe. |
 | Accepted or intended | 8 | The mover's token list (the owner chooses it and signs every transfer; the invariant test covers any list); demo token details that match Stellar's own token. |
 
 CI fails on any finding not in that list (`scripts/scout-check.mjs`), so a new
 one can't go by unread. Scout is a scanner, not an audit: OmniSafe is still
 not audited.
+
+## Verified build
+
+The contracts on testnet were not built on a laptop. GitHub built them from a
+tagged commit, signed a record of that build, and the deployment was made from
+exactly those files:
+
+1. **Build.** Pushing the tag `v0.1.0` ran
+   [`.github/workflows/release.yml`](.github/workflows/release.yml)
+   ([run](https://github.com/Mhiah/OmniSafe/actions/runs/50085307044)) on
+   commit `cec39f2`. It builds both contracts with Rust 1.97.0 and Stellar CLI
+   30.0.1, the same versions as every other workflow.
+2. **Source in the Wasm.** Each contract carries
+   `source_repo=github:Mhiah/OmniSafe` in its own metadata
+   ([SEP-55](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0055.md),
+   draft), so tools can find the build from the contract on-chain alone.
+3. **Attestation.** [`actions/attest-build-provenance`](https://github.com/actions/attest-build-provenance)
+   signs a [SLSA provenance](https://slsa.dev/provenance/v1) record for both
+   files through GitHub's Sigstore service: which repo, commit, workflow and
+   run made them.
+4. **Release.** The two Wasm files and their SHA-256 sums are published as
+   [release v0.1.0](https://github.com/Mhiah/OmniSafe/releases/tag/v0.1.0).
+5. **Deploy from the release.** [`scripts/deploy-release.mjs`](scripts/deploy-release.mjs)
+   downloads the release, checks each file against its SHA-256 sum and with
+   `gh attestation verify`, uploads exactly those bytes to testnet, checks the
+   network reports the same hashes, then deploys the mover.
+
+| Contract | Wasm SHA-256 |
+| --- | --- |
+| Safe | `7a420eb16eb7b58d939503c18720013f3d39f71ac77a017bcfb7f1262b3da095` |
+| Mover | `eec90f2141f54be7d00ccea4fe7cd5501620318f502efaa9ab371d310397a031` |
+
+**Check it from the contract on-chain**, with no keys and no download
+(output from 2026-12-17, colours removed):
+
+```console
+$ stellar contract info build --contract-id CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A --network testnet
+⚠️  This command displays information about the GitHub Actions run that attested to have built the wasm, and does not verify the source code. Please review the run, its workflow, and source code.
+ℹ️  Network: Test SDF Network ; September 2015
+🌎 Downloading contract spec: CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A
+ℹ️  Wasm Hash: eec90f2141f54be7d00ccea4fe7cd5501620318f502efaa9ab371d310397a031
+ℹ️  Source Repo: github:Mhiah/OmniSafe
+ℹ️  Collecting GitHub attestation from https://api.github.com/repos/Mhiah/OmniSafe/attestations/sha256:eec90f2141f54be7d00ccea4fe7cd5501620318f502efaa9ab371d310397a031
+✅ Attestation found linked to GitHub Actions Workflow Run:
+     Repository: https://github.com/Mhiah/OmniSafe
+     Ref:        refs/tags/v0.1.0
+     Path:       .github/workflows/release.yml
+     Git Commit: cec39f28ec3963fcd6109fd62709e82b1a826fd4
+     Runner:     github-hosted
+     Run:        https://github.com/Mhiah/OmniSafe/actions/runs/50085307044/attempts/1
+```
+
+The same command with `--wasm-hash 7a420eb16eb7b58d939503c18720013f3d39f71ac77a017bcfb7f1262b3da095`
+gives the same run for the safe code. `stellar contract info meta --contract-id …`
+also shows the Rust (1.97.0), SDK (30.0.0) and CLI (30.0.1) versions the
+build recorded.
+
+**Check the release files** with the [GitHub CLI](https://cli.github.com):
+
+```console
+$ gh release download v0.1.0 --repo Mhiah/OmniSafe
+$ gh attestation verify omnisafe_mover.wasm --repo Mhiah/OmniSafe
+Loaded digest sha256:eec90f2141f54be7d00ccea4fe7cd5501620318f502efaa9ab371d310397a031 for file://omnisafe_mover.wasm
+Loaded 1 attestation from GitHub API
+
+The following policy criteria will be enforced:
+- Predicate type must match:................ https://slsa.dev/provenance/v1
+- Source Repository Owner URI must match:... https://github.com/Mhiah
+- Source Repository URI must match:......... https://github.com/Mhiah/OmniSafe
+- Subject Alternative Name must match regex: (?i)^https://github\.com/Mhiah/OmniSafe/
+- OIDC Issuer must match:................... https://token.actions.githubusercontent.com
+
+✓ Verification succeeded!
+
+The following 1 attestation matched the policy criteria
+
+- Attestation #1
+  - Build repo:..... Mhiah/OmniSafe
+  - Build workflow:. .github/workflows/release.yml@refs/tags/v0.1.0
+  - Signer repo:.... Mhiah/OmniSafe
+  - Signer workflow: .github/workflows/release.yml@refs/tags/v0.1.0
+```
+
+`omnisafe_safe.wasm` verifies the same way.
+
+What this does and doesn't prove:
+
+- It proves the deployed bytes are what GitHub's runner built from commit
+  `cec39f2` with that workflow. It doesn't prove that code is safe; read the
+  code, the tests and the Scout results for that.
+- As the CLI's own warning says, it doesn't recheck the source. For that,
+  build it yourself: with Rust 1.97.0 and CLI 30.0.1, `stellar contract build`
+  gives the same two hashes ([Verify it yourself](#verify-it-yourself)).
+- There is no `stellar contract verify` command in Stellar CLI 30.0.1;
+  `stellar contract info build` is the CLI's check.
+- Stellar's shared [soroban-build-workflow](https://github.com/stellar-expert/soroban-build-workflow)
+  can't be used yet: it installs Stellar CLI 28.1.0, which can't build
+  `soroban-sdk` 30 contracts. So stellar.expert doesn't show a "verified"
+  badge for these contracts. The attestation above is the same kind of record
+  that workflow makes, from OmniSafe's own workflow.
 
 ## How to run
 
@@ -517,7 +632,7 @@ not audited.
 
 With these exact versions the build reproduces the deployed contracts byte for
 byte: `stellar contract build` prints the same Wasm hashes as
-`deployments/testnet.json` (safe `87e1331c…`, mover `a136ba26…`). See
+`deployments/testnet.json` (safe `7a420eb1…`, mover `eec90f21…`). See
 [Verify it yourself](#verify-it-yourself).
 
 **Environment variables: none.** No secrets, API keys or `.env` file are
@@ -585,10 +700,10 @@ Then it:
 3. Spends from the safe with the main key, and shows a wrong key refused
    on-chain with the safe's `WrongKey` error.
 
-On 2026-12-16 all 18 checks passed in Chromium 156: move
-[1db261…](https://stellar.expert/explorer/testnet/tx/1db261344fd8a7c98d18534e1a0c930db3ccb8c07eff2e29fed7eb1cd57e3cff),
-spend [108172…](https://stellar.expert/explorer/testnet/tx/1081724fee1b167688e476e08f6bb5d5c4ce81d9a34a6fb8bd1c984fd40f4ff1),
-wrong key refused [6ab864…](https://stellar.expert/explorer/testnet/tx/6ab8644851c0cc113a7f590a7acb1d785dc9338254bfce4a5f13091c79e4915b)
+On 2026-12-17 all 18 checks passed in Chromium 156, on the v0.1.0 mover: move
+[6a3551…](https://stellar.expert/explorer/testnet/tx/6a355197132bd4754eea1a75f497364608e686d2f5e345058227501438dd291a),
+spend [d95a8c…](https://stellar.expert/explorer/testnet/tx/d95a8cf8ef95c6ade6ab52709e430645bff884d2b4d8c9580286f4d42d6965ca),
+wrong key refused [c86863…](https://stellar.expert/explorer/testnet/tx/c868639a57e6855e3209b2a57abc3e98f601a33b08fe348fdab4f21f5d53f841)
 (results in `docs/evidence/browser-proof.json`). The page shows public key
 fingerprints only.
 
@@ -599,9 +714,10 @@ When it runs out the entry is archived: nothing is lost, but it can't be used
 until it is restored. The mover's code and record and the safe code are
 shared by every user, so OmniSafe keeps them alive:
 
-- **Extended to 180 days**, the most testnet allows, on 2026-12-16
-  ([177a0e…](https://stellar.expert/explorer/testnet/tx/177a0eb541d19364c2a28a63f1be547a46e6c338c6943f2e348aebce8c5b637c)),
-  so they last until about 2027-06-14. Each safe extends its own record when it
+- **Extended to 180 days**, the most testnet allows, right after the v0.1.0
+  deployment on 2026-12-17
+  ([7c70f6…](https://stellar.expert/explorer/testnet/tx/7c70f683193ef15548d06c4b751d6ee2b104071b51d31f7c652f2d16a604e193)),
+  so they last until about 2027-06-15. Each safe extends its own record when it
   is used.
 - **Anyone can extend them again** with `npm run keep-alive`, which pays from a
   throwaway Friendbot account. Each demo run also checks them and extends them
@@ -629,7 +745,12 @@ shared by every user, so OmniSafe keeps them alive:
 
 Everything above can be checked without trusting this README.
 
-1. **The deployed code is this code.** Build, then compare the hashes with the
+1. **GitHub built the deployed code from this repo.**
+   `stellar contract info build --contract-id CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A --network testnet`
+   names the attested GitHub run, and `gh attestation verify` checks the
+   release files ([Verified build](#verified-build) shows both outputs).
+
+2. **The deployed code is this code.** Build, then compare the hashes with the
    deployment file:
 
    ```bash
@@ -637,21 +758,21 @@ Everything above can be checked without trusting this README.
    cat deployments/testnet.json    # safeWasmHash, moverWasmHash
    ```
 
-2. **The code running on testnet has those hashes.** Download it and hash it:
+3. **The code running on testnet has those hashes.** Download it and hash it:
 
    ```bash
    stellar contract fetch --network testnet \
-     --id CCE26D34O7K7CUL3OUXMCFZRL2NSKEQGLUCZKYI42CNENOWON46EOEOH -o mover.wasm
+     --id CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A -o mover.wasm
    stellar contract fetch --network testnet \
-     --id CCTKTCBJS232DMF4VUBPQMTTFDMPYVUPEFWCORMTCHSY74U6RSVLPIWU -o safe.wasm
-   sha256sum mover.wasm safe.wasm  # a136ba26…, 87e1331c…
+     --id CCUTFZGM6H5NEEJRFJIQX22BVGNQ27ZDLTX5KLQ4F4W5CCEBRSARWLKY -o safe.wasm
+   sha256sum mover.wasm safe.wasm  # eec90f21…, 7a420eb1…
    ```
 
-3. **Every transaction happened.** Each hash in this README and in the
+4. **Every transaction happened.** Each hash in this README and in the
    files in `docs/evidence/` opens on
    [stellar.expert](https://stellar.expert/explorer/testnet).
 
-4. **Run it again yourself** with `npm run demo`, and
+5. **Run it again yourself** with `npm run demo`, and
    `node scripts/prove-issuer-approval.mjs` for tokens that need the issuer's
    approval, and `npm run browser-proof` for the browser. Each makes new
    accounts and a new safe, so you get your own transactions to check.
@@ -660,11 +781,13 @@ Everything above can be checked without trusting this README.
 
 | Item | Value |
 | --- | --- |
-| Mover contract | [`CCE26D34O7K7CUL3OUXMCFZRL2NSKEQGLUCZKYI42CNENOWON46EOEOH`](https://stellar.expert/explorer/testnet/contract/CCE26D34O7K7CUL3OUXMCFZRL2NSKEQGLUCZKYI42CNENOWON46EOEOH) (deployed in [95809e…](https://stellar.expert/explorer/testnet/tx/95809e3f125efe1147a7c532bfe0c59d02793660f25e56933ac267c595f60922)) |
-| Safe Wasm hash | `87e1331cda18755e2fed59a4d62290b72ab705f3bb1013adc1d70d20a7438a2c` (uploaded in [9b18f4…](https://stellar.expert/explorer/testnet/tx/9b18f46251779999bc718a76ea5b6c48359ea09cfccf1fdbe26eb56a79a3192c)) |
-| Mover Wasm hash | `a136ba2630b23b6040e375b85e36cd6d29399630553ffdacf6018d46c72d1df2` |
-| Lifetime | Mover code, mover record and safe code extended to 180 days on 2026-12-16 ([177a0e…](https://stellar.expert/explorer/testnet/tx/177a0eb541d19364c2a28a63f1be547a46e6c338c6943f2e348aebce8c5b637c)) |
-| Safe made in the run above | [`CCTKTCBJS232DMF4VUBPQMTTFDMPYVUPEFWCORMTCHSY74U6RSVLPIWU`](https://stellar.expert/explorer/testnet/contract/CCTKTCBJS232DMF4VUBPQMTTFDMPYVUPEFWCORMTCHSY74U6RSVLPIWU) |
+| Release | [v0.1.0](https://github.com/Mhiah/OmniSafe/releases/tag/v0.1.0), built and attested by GitHub ([Verified build](#verified-build)) |
+| Mover contract | [`CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A`](https://stellar.expert/explorer/testnet/contract/CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A) (deployed in [307116…](https://stellar.expert/explorer/testnet/tx/3071165ad6d4dc87a294d3c6bf1052cb292a35d3177a1d3726e71571141c498d)) |
+| Safe Wasm hash | `7a420eb16eb7b58d939503c18720013f3d39f71ac77a017bcfb7f1262b3da095` (uploaded in [415ca4…](https://stellar.expert/explorer/testnet/tx/415ca4f3ed9777c38e6e8ec21c435a67e08b32e4f4fa116c30210a8423f2c6ab)) |
+| Mover Wasm hash | `eec90f2141f54be7d00ccea4fe7cd5501620318f502efaa9ab371d310397a031` (uploaded in [4a8435…](https://stellar.expert/explorer/testnet/tx/4a843534f923c93af0fb7a8716e9ca3ce3d71760f008f98366673501a998dbe4)) |
+| Lifetime | Mover code, mover record and safe code extended to 180 days on 2026-12-17 ([7c70f6…](https://stellar.expert/explorer/testnet/tx/7c70f683193ef15548d06c4b751d6ee2b104071b51d31f7c652f2d16a604e193)) |
+| Safe made in the run above | [`CCUTFZGM6H5NEEJRFJIQX22BVGNQ27ZDLTX5KLQ4F4W5CCEBRSARWLKY`](https://stellar.expert/explorer/testnet/contract/CCUTFZGM6H5NEEJRFJIQX22BVGNQ27ZDLTX5KLQ4F4W5CCEBRSARWLKY) |
+| Earlier deployment | Mover `CCE26D34O7K7CUL3OUXMCFZRL2NSKEQGLUCZKYI42CNENOWON46EOEOH` (safe `87e1331c…`, mover `a136ba26…`), built locally before v0.1.0. Still on testnet; the evidence files dated 2026-12-16 used it. Use v0.1.0. |
 | XLM token (testnet) | `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` |
 
 ## What's not done yet
@@ -734,6 +857,7 @@ Said plainly, so nothing here is mistaken for finished:
 | `scripts/lib/omnisafe.mjs` | Client library: ML-DSA-87 keys, signed messages, listing, the authorization check, move, spend, key changes, close |
 | `scripts/demo.mjs` | The one-command testnet demo |
 | `scripts/keep-alive.mjs` | Extends the shared deployment's lifetime on testnet (`npm run keep-alive`) |
+| `scripts/deploy-release.mjs` | Deploys on testnet from a GitHub release, after checking its sums and attestation |
 | `scripts/prove-facts.mjs` | The testnet checks the design rests on |
 | `scripts/prove-issuer-approval.mjs` | The testnet proof for tokens that need the issuer's approval |
 | `scripts/test/` | Offline JavaScript tests and the message vectors shared with the Rust tests |
@@ -743,7 +867,7 @@ Said plainly, so nothing here is mistaken for finished:
 | `contracts/mover/test_fixtures/real-account/` | That account's ledger snapshot, replayed by `cargo test` |
 | `tools/rpc-snapshot/` | Built for this repo: saves a ledger snapshot from RPC, because `stellar snapshot create` 30.0.1 leaves out accounts, trustlines and code |
 | `docs/upstream/` | Bugs found in Stellar tools, with reproductions (not reported upstream) |
-| `.github/workflows/` | Build, Tests and Scout, run on every push |
+| `.github/workflows/` | Build, Tests and Scout on every branch push; Release (build, attest, publish) on a `v` tag |
 | `docs/scout/reviewed.json` | Every Scout finding, with the decision and the reason |
 | `deployments/testnet.json` | Deployed contract IDs, Wasm hashes and their transactions |
 | `docs/evidence/` | Saved results of the testnet runs |
@@ -762,6 +886,7 @@ Said plainly, so nothing here is mistaken for finished:
 - [`proptest`](https://crates.io/crates/proptest) 1.12.0 (Rust tests only: generates the accounts for the invariant test)
 - `tools/rpc-snapshot` (built here; uses [`soroban-ledger-snapshot`](https://crates.io/crates/soroban-ledger-snapshot) 30.0.0, [`stellar-xdr`](https://crates.io/crates/stellar-xdr) 30.0.0, [`ureq`](https://crates.io/crates/ureq))
 - [Scout](https://github.com/CoinFabrik/scout-audit) 0.3.19 and [`scout-actions`](https://github.com/CoinFabrik/scout-actions) v3.2 (security scan in CI)
+- [`actions/attest-build-provenance`](https://github.com/actions/attest-build-provenance) v4.2.2 and the [GitHub CLI](https://cli.github.com) (build attestation and its check)
 - [`@noble/post-quantum`](https://www.npmjs.com/package/@noble/post-quantum) 0.8.0 (ML-DSA-87 keys and signatures in JavaScript)
 - [`@noble/hashes`](https://www.npmjs.com/package/@noble/hashes) 2.5.0 (SHA-256 in JavaScript, in Node.js and the browser)
 - [`@stellar/stellar-sdk`](https://www.npmjs.com/package/@stellar/stellar-sdk) 17.5.0, Node.js 22

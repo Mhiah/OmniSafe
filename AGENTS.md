@@ -78,9 +78,26 @@ testnet was reset (that needs a built `target/`, so run `stellar contract build`
 
 No environment variables or secrets are needed.
 
+## Verified build
+
+The testnet contracts are the files of GitHub release v0.1.0, built and
+attested by `.github/workflows/release.yml` on a `v*` tag, and deployed with
+`node scripts/deploy-release.mjs v0.1.0` (which checks the sums and the
+attestation first). Check them with no keys:
+
+```bash
+stellar contract info build --contract-id CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A --network testnet
+gh release download v0.1.0 --repo Mhiah/OmniSafe
+gh attestation verify omnisafe_mover.wasm --repo Mhiah/OmniSafe
+```
+
+A change to either contract needs a new tag, release and deployment, so the
+code and what is deployed never differ.
+
 ## Status
 
-Done: contracts, tests, testnet deployment, the one-command demo (24 checks,
+Done: contracts, tests, Scout in CI, the attested release v0.1.0 and its
+testnet deployment, the one-command demo (24 checks,
 including every key change, the deployment's lifetime and issuer approval),
 `node scripts/prove-issuer-approval.mjs` for tokens that need the issuer's
 approval (5 checks), and the browser proof (18 checks). The web app is not

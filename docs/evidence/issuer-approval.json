@@ -1,24 +1,24 @@
 {
   "network": "testnet",
-  "started": "2026-12-16T03:57:03.686Z",
-  "mover": "CCE26D34O7K7CUL3OUXMCFZRL2NSKEQGLUCZKYI42CNENOWON46EOEOH",
+  "started": "2026-12-17T15:23:43.963Z",
+  "mover": "CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A",
   "results": [
     {
       "name": "issuer requires approval",
-      "hash": "f00c1ba13b8f6349f81afcea4fc09f8f737cbad50f1f16015666d8bb24ca5cb9"
+      "hash": "2f52cf3623922f8529953c3ab4847ffd1452bc7cd0b8383b8352aa01cafd2a59"
     },
     {
       "name": "setup",
-      "owner": "GARFRYV4QHKQ2W4C3VWS6QKRWIC2MCZGSKVGIKX6SDWIUWRJPKRYFTWI",
-      "safe": "CCHN225X2DB3H6KAKJBX77RNV2ZWWWVYOJS76HX7WOIWP3YX7X7UOHL2",
-      "sac": "CBYLODAHHA3KPWJF6ZG744SLVBJO6YHAW56Q2QL6D2FCNDA6OYLNBU35",
+      "owner": "GCIDO2QUUH3NX6YBOMB3MMYLJWEAF2JV4FBCABY55H3JGVKBJVKC3C2J",
+      "safe": "CBRRFZGGKQAEM2NSGONHURUAV6P5RB32KLARW4IU2XKHBKWHMWM7LPX4",
+      "sac": "CDTCVKDPBHM6FSESTMREBFLDQ2ABBAJEVOR575Z36KVAZSF3Q3R5UONQ",
       "ownerHolds": "100.0000000",
       "safeAuthorized": false
     },
     {
       "name": "A1: client check before signing",
       "blockers": [
-        "RUSD needs its issuer (GAFSI7NQ5AM3XSBUKXX4PBVGCOZ65CW45M2IRSRSHNPRE6R7DEFTTBAD) to approve your safe address CCHN225X2DB3H6KAKJBX77RNV2ZWWWVYOJS76HX7WOIWP3YX7X7UOHL2 before the move. Nothing is sent until then."
+        "RUSD needs its issuer (GC53SMIQUS6G4O5TV2DPI7YVDRW67MITYHX7CTDSGZL74LVSEO2VXILE) to approve your safe address CBRRFZGGKQAEM2NSGONHURUAV6P5RB32KLARW4IU2XKHBKWHMWM7LPX4 before the move. Nothing is sent until then."
       ],
       "warnings": []
     },
@@ -41,7 +41,7 @@
     {
       "name": "B1: issuer approves the safe before it exists",
       "outcome": "succeeded",
-      "hash": "c62462072af01ad443516c9de674a37ef62866eae0f5b2b5533184618bc3cbec",
+      "hash": "3ca7bd27d493afdebf466300ffcfa38a167971811e3e71c0b10255aefbce9285",
       "safeAuthorized": true
     },
     {
@@ -56,7 +56,7 @@
     {
       "name": "B2: move after approval",
       "outcome": "succeeded",
-      "hash": "7bf60ad1b458f12089ad48b49bb97566b49903d3adc29c3184a00ad965be8616",
+      "hash": "0cfd69dbd306c3a02bd9ad3d24e5b1d09c9abcff6926b679ed1b2903a16f1760",
       "inSafe": "100.0000000",
       "leftInOld": "0.0000000"
     },
@@ -67,7 +67,7 @@
     {
       "name": "C: safe spends 1 RUSD to an approved holder",
       "outcome": "SUCCESS",
-      "hash": "820f7765b81eb36e826f90d6b9bba6ea0f18589f1fdad7c3bc0174012281f7be",
+      "hash": "43fd4cee7b1b58f4ff34747cf2e2684bee017b18f063620a9f245c2501aeb275",
       "relayerHolds": "1.0000000"
     },
     {
@@ -75,6 +75,6 @@
       "pass": true
     }
   ],
-  "finished": "2026-12-16T03:58:12.467Z",
+  "finished": "2026-12-17T15:24:47.268Z",
   "result": "all checks passed"
 }

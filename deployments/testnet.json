@@ -1,15 +1,16 @@
 {
   "network": "testnet",
-  "deployed": "2026-12-16T03:07:00.174Z",
-  "mover": "CCE26D34O7K7CUL3OUXMCFZRL2NSKEQGLUCZKYI42CNENOWON46EOEOH",
-  "safeWasmHash": "87e1331cda18755e2fed59a4d62290b72ab705f3bb1013adc1d70d20a7438a2c",
-  "moverWasmHash": "a136ba2630b23b6040e375b85e36cd6d29399630553ffdacf6018d46c72d1df2",
+  "deployed": "2026-12-17T15:14:20.415Z",
+  "release": "v0.1.0",
+  "releaseUrl": "https://github.com/Mhiah/OmniSafe/releases/tag/v0.1.0",
+  "mover": "CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A",
+  "safeWasmHash": "7a420eb16eb7b58d939503c18720013f3d39f71ac77a017bcfb7f1262b3da095",
+  "moverWasmHash": "eec90f2141f54be7d00ccea4fe7cd5501620318f502efaa9ab371d310397a031",
   "xlmToken": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
   "transactions": {
-    "uploadSafe": "9b18f46251779999bc718a76ea5b6c48359ea09cfccf1fdbe26eb56a79a3192c",
-    "uploadMover": "9e941bdd3bf2c6a02a34fb8446a1c2ce01b40359c423ef0c68a2b9c2f3da0903",
-    "deployMover": "95809e3f125efe1147a7c532bfe0c59d02793660f25e56933ac267c595f60922",
-    "extendSafeCode": "59d70d6470f31dd6de7d2d3fa9aa64100362047c17c48a4b7f43b3ca86e1d481",
-    "keepAlive": "177a0eb541d19364c2a28a63f1be547a46e6c338c6943f2e348aebce8c5b637c"
+    "uploadSafe": "415ca4f3ed9777c38e6e8ec21c435a67e08b32e4f4fa116c30210a8423f2c6ab",
+    "uploadMover": "4a843534f923c93af0fb7a8716e9ca3ce3d71760f008f98366673501a998dbe4",
+    "deployMover": "3071165ad6d4dc87a294d3c6bf1052cb292a35d3177a1d3726e71571141c498d",
+    "keepAlive": "7c70f683193ef15548d06c4b751d6ee2b104071b51d31f7c652f2d16a604e193"
   }
 }

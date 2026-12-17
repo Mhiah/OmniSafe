@@ -5,10 +5,12 @@ file adds the rules for Claude Code sessions on top of it.
 
 ## What must keep working
 
-- `contracts/safe` and `contracts/mover` are deployed on testnet
-  (`deployments/testnet.json`) and proven by `npm run demo`. Changing either
-  contract changes its Wasm hash, which makes the next demo run redeploy. Change
-  them only for a reviewed reason, and say so in the commit.
+- `contracts/safe` and `contracts/mover` are deployed on testnet from the
+  attested GitHub release v0.1.0 (`deployments/testnet.json`) and proven by
+  `npm run demo`. Changing either contract changes its Wasm hash. Change them
+  only for a reviewed reason, say so in the commit, and ship it as a new
+  release: tag `vX.Y.Z`, let the Release workflow build and attest it, then
+  `node scripts/deploy-release.mjs vX.Y.Z`. Never deploy contracts built locally.
 - The signed message formats are fixed by `docs/MESSAGES.md` and by the shared
   vectors in `scripts/test/vectors.json`, which both the Rust and JavaScript
   tests check. If a format changes, update all three together.

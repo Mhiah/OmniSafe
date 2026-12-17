@@ -81,6 +81,10 @@ mkdirSync(OUT, { recursive: true });
 const account = !process.argv.includes('--new') && existsSync(INFO)
   ? JSON.parse(readFileSync(INFO, 'utf8'))
   : await makeAccount();
+// The account stays the same; the mover and safe code are always the ones
+// deployed now, so a redeploy only needs a fresh snapshot.
+account.mover = deployment.mover;
+account.safeWasmHash = deployment.safeWasmHash;
 log(`Account ${account.owner}`);
 
 const args = ['run', '--quiet', '--release', '--manifest-path', `${TOOL}/Cargo.toml`, '--',
