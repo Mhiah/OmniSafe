@@ -180,6 +180,12 @@ The wallet already fits the library: `walletSigner(publicKey, signXdr)` in `scri
 
 </Callout>
 
+<Callout id="decision-wallets" tone="decision">
+
+**Wallets come through Stellar Wallets Kit 2.8.0, with only a few wallet modules imported.** Freighter goes first, because it is the wallet the step 1 spike uses. Another wallet joins the list only after it has signed the real move transaction on testnet, with its transaction link recorded. WalletConnect, Ledger and Trezor stay out at first. The spike also lists what ends up in the bundle, so code for unused wallets can be caught. The CSP allows inline styles because the kit's twind dependency writes styles at runtime; scripts stay locked to the site itself. Decided by Mia on 2026-12-17.
+
+</Callout>
+
 ## Keys and privacy
 
 These rules hold on every screen, and each has a test.
@@ -191,14 +197,14 @@ These rules hold on every screen, and each has a test.
     { id: "kr-memory", label: "Key material lives in one module in memory", note: "No localStorage, sessionStorage, IndexedDB, cookies or URL. A test spies on all of them through the whole journey." },
     { id: "kr-logs", label: "Nothing secret reaches the console or an error message", note: "Errors carry transaction hashes and public fingerprints only. A test scans console output for seed and word patterns." },
     { id: "kr-wipe", label: "Keys are wiped on reset, on leaving the page and after each safe action", note: "Uint8Array.fill(0) on every seed buffer." },
-    { id: "kr-csp", label: "A strict Content-Security-Policy, with no third-party scripts and no analytics", note: "Only the testnet RPC, Horizon and Friendbot hosts may be contacted. Fonts are served from the site itself." },
+    { id: "kr-csp", label: "A strict Content-Security-Policy, with no third-party scripts and no analytics", note: "Scripts come from the site only. Only the testnet RPC, Horizon and Friendbot hosts, plus any host a chosen wallet needs, may be contacted. Inline styles are allowed for the wallet kit. Fonts are served from the site itself." },
     { id: "kr-label", label: "The test signer is labelled wherever it is used", note: "It exists for Try it and for CI only, and it refuses to run against any network but testnet." },
   ]}
 />
 
 ## Build order
 
-1. **Wallet spike, before any screen.** One bare page where a real wallet signs the 31.5 KB move transaction for a throwaway testnet account. This is the biggest unknown. If the wallet refuses a transaction that size, the screens change, so it comes first and its transaction link goes into the plan.
+1. **Wallet spike, before any screen.** One bare page where Freighter, connected through Stellar Wallets Kit 2.8.0, signs the 31.5 KB move transaction for a throwaway testnet account. The spike also lists every package that ends up in the bundle. This is the biggest unknown. If the wallet refuses a transaction that size, the screens change, so it comes first and its transaction link goes into the plan.
 2. **Flow and keys, test-first.** `web/src/flow.js` and `web/src/keys.js` with their unit tests: no step opens before the one before it is done, backups must be checked before Review opens, and keys are wiped. No UI yet.
 3. **Design direction.** Two or three directions, following the rules above, shown on screens 1, 4 and 7 at 390 px and at desktop width. Mia picks one.
 4. **Screens one at a time, in order.** For each screen: build it, run the unit tests, then show old and new previews at both widths. Push only on "push".
@@ -215,7 +221,7 @@ These rules hold on every screen, and each has a test.
 
 <Callout id="risk-deps" tone="risk">
 
-**Every dependency runs in the same page as the keys.** Stellar Wallets Kit 2.8.0 depends on preact, twind (which writes styles at runtime), Reown AppKit, WalletConnect and several wallet SDKs. Runtime styles mean the CSP has to allow inline styles. Fewer wallets means less code next to the keys. The wallet choice below is about this trade-off.
+**Every dependency runs in the same page as the keys.** Stellar Wallets Kit 2.8.0 depends on preact, twind (which writes styles at runtime), Reown AppKit, WalletConnect and several wallet SDKs. Runtime styles mean the CSP has to allow inline styles. Importing only a few wallet modules, and checking the bundle in step 1 and step 6, keeps that code as small as it can be.
 
 </Callout>
 
@@ -245,17 +251,6 @@ These rules hold on every screen, and each has a test.
 <QuestionForm
   id="open-questions"
   questions={[
-    {
-      id: "wallet-scope",
-      title: "Which wallets does the page support at first?",
-      mode: "single",
-      options: [
-        { id: "kit-selected", label: "Stellar Wallets Kit 2.8.0, with only a few modules imported", detail: "Stable release (2026-10-28) and several wallets, but the most code next to the keys. It depends on twind, which writes styles at runtime, so the CSP must allow inline styles.", recommended: true },
-        { id: "freighter-only", label: "Freighter only, through @stellar/freighter-api 6.0.1", detail: "Least code and the strictest CSP. Users of other wallets would use Try it." },
-        { id: "kit-v3", label: "Stellar Wallets Kit 3.0.0-beta.1", detail: "Imports each wallet separately, which helps the bundle, but it is a beta from 2026-12-11." },
-      ],
-      required: true,
-    },
     {
       id: "backup-format",
       title: "How does the user save each key?",
