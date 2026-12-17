@@ -55,3 +55,24 @@ fn allowance_is_spent_once() {
     assert_eq!(t.try_transfer_from(&s, &a, &b, &1), Err(Ok(Error::InsufficientAllowance.into())));
     assert_eq!((t.balance(&a), t.balance(&b), t.allowance(&a, &s)), (5, 5, 0));
 }
+
+#[test]
+fn balances_cannot_overflow() {
+    let (env, t, _) = setup();
+    let (a, b) = (Address::generate(&env), Address::generate(&env));
+    t.mint(&a, &i128::MAX);
+    assert_eq!(t.try_mint(&a, &1), Err(Ok(Error::Overflow.into())));
+    t.mint(&b, &1);
+    assert_eq!(t.try_transfer(&b, &a, &1), Err(Ok(Error::Overflow.into())));
+    assert_eq!((t.balance(&a), t.balance(&b)), (i128::MAX, 1));
+}
+
+#[test]
+fn spending_zero_needs_no_allowance() {
+    let (env, t, _) = setup();
+    let (a, s, b) = (Address::generate(&env), Address::generate(&env), Address::generate(&env));
+    t.mint(&a, &10);
+    t.transfer_from(&s, &a, &b, &0);
+    assert_eq!(t.try_transfer_from(&s, &a, &b, &1), Err(Ok(Error::InsufficientAllowance.into())));
+    assert_eq!((t.balance(&a), t.balance(&b)), (10, 0));
+}

@@ -1,0 +1,44 @@
+# CoinFabrik Scout security scan on every push. Fails on any finding that is
+# not in docs/scout/reviewed.json (each listed finding has been read, with
+# the decision and the reason).
+name: Scout
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scout:
+    name: Scout security scan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      # CoinFabrik's Scout action (v3.2, pinned by commit): the full report.
+      # It fails on any finding, including ones we have reviewed, so the step
+      # below decides pass or fail instead.
+      - uses: coinfabrik/scout-actions@6f5e53f890c1fe20c9b08369aec4f183a5b710b2
+        with:
+          working_directory: "."
+          fail_on_error: false
+      - name: Scout report in the job summary
+        run: cat report.md >> "$GITHUB_STEP_SUMMARY"
+      # The same scan as JSON, from the Scout 0.3.19 image pinned by digest,
+      # checked against docs/scout/reviewed.json: fails on anything new.
+      - name: Fail on findings nobody has reviewed
+        run: |
+          mkdir -p scout-json
+          docker run --rm -v "$PWD:/scoutme" -v "$PWD/scout-json:/output" -w /scoutme \
+            -e INPUT_TARGET=. -e INPUT_SCOUT_ARGS="--output-format json --output-path /output/scout.json" \
+            coinfabrik/scout@sha256:cd0cf6ae9687a340b8a511449c6594a7618475a94addacfb42ed233dd566647a
+          node scripts/scout-check.mjs scout-json/scout.json
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: scout-report
+          path: |
+            report.md
+            scout-json/scout.json

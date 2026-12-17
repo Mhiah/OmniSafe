@@ -48,6 +48,7 @@ pub enum Error {
     InsufficientBalance = 2,
     InsufficientAllowance = 3,
     BadExpiry = 4,
+    Overflow = 5,
 }
 
 #[contractevent]
@@ -102,7 +103,7 @@ impl DemoToken {
         let admin: Address = env.storage().instance().get(&DataKey::Admin).unwrap();
         admin.require_auth();
         positive(&env, amount);
-        set_balance(&env, &to, balance(&env, &to) + amount);
+        set_balance(&env, &to, add(&env, balance(&env, &to), amount));
         Mint { to, amount }.publish(&env);
     }
 }
@@ -176,6 +177,12 @@ fn positive(env: &Env, amount: i128) {
     }
 }
 
+/// Adds to a balance; a total past i128::MAX fails with `Overflow` (found by Scout).
+fn add(env: &Env, have: i128, amount: i128) -> i128 {
+    have.checked_add(amount)
+        .unwrap_or_else(|| panic_with_error!(env, Error::Overflow))
+}
+
 fn balance(env: &Env, id: &Address) -> i128 {
     env.storage()
         .persistent()
@@ -201,7 +208,7 @@ fn take(env: &Env, from: &Address, amount: i128) {
 
 fn move_tokens(env: &Env, from: &Address, to: &Address, amount: i128) {
     take(env, from, amount);
-    set_balance(env, to, balance(env, to) + amount);
+    set_balance(env, to, add(env, balance(env, to), amount));
     Transfer { from: from.clone(), to: to.clone(), amount }.publish(env);
 }
 
@@ -222,8 +229,11 @@ fn spend_allowance(env: &Env, from: &Address, spender: &Address, amount: i128) {
     if have < amount {
         panic_with_error!(env, Error::InsufficientAllowance);
     }
+    // Spending 0 needs no allowance entry (found by Scout: this used to
+    // unwrap a missing entry and fail).
     let key = DataKey::Allowance(from.clone(), spender.clone());
-    let mut a: Allowance = env.storage().temporary().get(&key).unwrap();
-    a.amount = have - amount;
-    env.storage().temporary().set(&key, &a);
+    if let Some(mut a) = env.storage().temporary().get::<_, Allowance>(&key) {
+        a.amount = have - amount;
+        env.storage().temporary().set(&key, &a);
+    }
 }

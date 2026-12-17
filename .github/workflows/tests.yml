@@ -1,0 +1,39 @@
+# Every offline test: the contracts (including the "nothing left behind"
+# invariant and the forged-signature fuzz test) and the JavaScript client.
+# No keys, no secrets, nothing sent to the network.
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    name: cargo test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: rustup toolchain install && rustc --version
+      - uses: stellar/stellar-cli@v30.0.1
+      # The mover's tests deploy the built safe, so build first.
+      - run: stellar contract build
+      - name: cargo test
+        run: cargo test -- --nocapture 2>&1 | tee test.log; test ${PIPESTATUS[0]} -eq 0
+      - name: Test summary
+        if: always()
+        run: grep -E '^test result|forged signatures|generated accounts|malformed|edge case' test.log | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY" || true
+
+  client:
+    name: npm test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test

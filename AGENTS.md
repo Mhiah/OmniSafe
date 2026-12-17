@@ -35,7 +35,7 @@ docs/MESSAGES.md for the exact signed bytes.
 ```bash
 rustup target add wasm32v1-none
 stellar contract build   # must come first: the mover's tests deploy the built safe
-cargo test               # 37 tests, incl. the "nothing left behind" invariant and the forged-signature fuzz test
+cargo test               # 39 tests, incl. the "nothing left behind" invariant and the forged-signature fuzz test
 ```
 
 JavaScript client tests (offline, no network):

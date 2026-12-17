@@ -1,5 +1,9 @@
 # OmniSafe
 
+[![Build](https://github.com/Mhiah/OmniSafe/actions/workflows/build.yml/badge.svg)](https://github.com/Mhiah/OmniSafe/actions/workflows/build.yml)
+[![Tests](https://github.com/Mhiah/OmniSafe/actions/workflows/tests.yml/badge.svg)](https://github.com/Mhiah/OmniSafe/actions/workflows/tests.yml)
+[![Scout](https://github.com/Mhiah/OmniSafe/actions/workflows/scout.yml/badge.svg)](https://github.com/Mhiah/OmniSafe/actions/workflows/scout.yml)
+
 **Move everything in an existing Stellar account into a quantum-safe account, in one signature.**
 
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail)
@@ -27,6 +31,7 @@ on Protocol 30 ("Bell"). Testnet only. Not audited. MIT licensed.
 - [Proven on testnet before building](#proven-on-testnet-before-building)
 - [Measured cost](#measured-cost)
 - [What the tests prove](#what-the-tests-prove)
+- [Security scan (Scout)](#security-scan-scout)
 - [How to run](#how-to-run)
 - [Verify it yourself](#verify-it-yourself)
 - [Deployed on testnet](#deployed-on-testnet)
@@ -372,7 +377,7 @@ with 3 tokens in the latest run).
 
 ## What the tests prove
 
-`cargo test` runs 37 tests (safe 22, mover 11, demo token 4), with real
+`cargo test` runs 39 tests (safe 22, mover 11, demo token 6), with real
 ML-DSA-87 keys and signatures.
 
 **The invariant: nothing is left behind.** After any migration the old
@@ -423,7 +428,8 @@ Mover:
 - One safe per owner.
 
 Demo token: mint and transfer, no overspending or negative amounts, transfers
-need the sender's authorization, an allowance is spent once.
+need the sender's authorization, an allowance is spent once, a balance can't
+pass the largest possible amount, and spending 0 needs no allowance.
 
 `npm test` runs 27 offline tests of the JavaScript client:
 - ML-DSA-87 key and signature sizes, the `omnisafe/v1` context, a flipped bit failing, and the signed messages (setup, rotate, backup change and its cancel) matching the same vectors the Rust tests check.
@@ -442,6 +448,33 @@ and a check that every token can reach the safe.
 [tokens that need the issuer's approval](#tokens-that-need-the-issuers-approval).
 `npm run browser-proof` runs 18 in a web page, testnet move included
 ([Run it in a browser](#run-it-in-a-browser)).
+
+GitHub runs the builds and all the offline tests on every push (the Build and
+Tests badges at the top). The Build workflow also checks the contracts it
+builds are byte for byte the Wasm deployed on testnet.
+
+## Security scan (Scout)
+
+[Scout](https://github.com/CoinFabrik/scout-audit) by CoinFabrik scans Soroban
+contracts for known kinds of bugs. It runs on every push
+(`.github/workflows/scout.yml`, through
+[`coinfabrik/scout-actions`](https://github.com/CoinFabrik/scout-actions)),
+and the full report is in each run's summary.
+
+The first scan, on 2026-12-17 with Scout 0.3.19, reported 39 findings. Every
+one was read against the code, and each decision and its reason is in
+[`docs/scout/reviewed.json`](docs/scout/reviewed.json):
+
+| Decision | Findings | What it means |
+| --- | --- | --- |
+| Fixed | 3 | All in the demo token. Adding to a balance now fails with `Overflow` past the largest amount instead of stopping with a generic error. A real bug: `transfer_from` of 0 with no allowance failed, and now does nothing. Each has a test. |
+| Fix at the next deployment | 10 | In the safe and the mover: the nonce counter and 9 reads of values the constructor always writes. None can fail in practice (the nonce would need 2^64 key changes, and the release build stops on overflow rather than wrap). They change when the contracts are redeployed, so the code and what is deployed never differ. |
+| False positive | 18 | 13 "should emit an event": each function already does, through Soroban's `#[contractevent]`, which Scout doesn't see. 2 "storage without access control" that are a local list, not storage. 3 subtractions in the demo token that come right after a check making them safe. |
+| Accepted or intended | 8 | The mover's token list (the owner chooses it and signs every transfer; the invariant test covers any list); demo token details that match Stellar's own token. |
+
+CI fails on any finding not in that list (`scripts/scout-check.mjs`), so a new
+one can't go by unread. Scout is a scanner, not an audit: OmniSafe is still
+not audited.
 
 ## How to run
 
@@ -472,7 +505,7 @@ Friendbot.
 git clone https://github.com/Mhiah/OmniSafe
 cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
-cargo test               # 37 tests, about 2 minutes
+cargo test               # 39 tests, about 2 minutes
 npm install
 npm test                 # 27 offline tests
 ```
@@ -680,6 +713,9 @@ Said plainly, so nothing here is mistaken for finished:
 | `scripts/prove-issuer-approval.mjs` | The testnet proof for tokens that need the issuer's approval |
 | `scripts/test/` | Offline JavaScript tests and the message vectors shared with the Rust tests |
 | `scripts/browser/` | The browser proof page (`npm run browser-proof`) |
+| `scripts/scout-check.mjs` | Fails CI on any Scout finding not yet reviewed |
+| `.github/workflows/` | Build, Tests and Scout, run on every push |
+| `docs/scout/reviewed.json` | Every Scout finding, with the decision and the reason |
 | `deployments/testnet.json` | Deployed contract IDs, Wasm hashes and their transactions |
 | `docs/evidence/` | Saved results of the testnet runs |
 | `docs/MESSAGES.md` | Exact bytes each key signs |
@@ -693,6 +729,9 @@ Said plainly, so nothing here is mistaken for finished:
 - [Soroban Rust SDK 30.0.0](https://crates.io/crates/soroban-sdk), Rust 1.97.0, [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30.0.1
 - [CAP-87: ML-DSA Signature Verification](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0087.md)
 - [`ml-dsa`](https://crates.io/crates/ml-dsa) 0.1.3 (Rust tests only, to make real keys and signatures)
+- [`fips204`](https://crates.io/crates/fips204) 0.5.1 (Rust tests only: an independent ML-DSA library the fuzz test checks against)
+- [`proptest`](https://crates.io/crates/proptest) 1.12.0 (Rust tests only: generates the accounts for the invariant test)
+- [Scout](https://github.com/CoinFabrik/scout-audit) 0.3.19 and [`scout-actions`](https://github.com/CoinFabrik/scout-actions) v3.2 (security scan in CI)
 - [`@noble/post-quantum`](https://www.npmjs.com/package/@noble/post-quantum) 0.8.0 (ML-DSA-87 keys and signatures in JavaScript)
 - [`@noble/hashes`](https://www.npmjs.com/package/@noble/hashes) 2.5.0 (SHA-256 in JavaScript, in Node.js and the browser)
 - [`@stellar/stellar-sdk`](https://www.npmjs.com/package/@stellar/stellar-sdk) 17.5.0, Node.js 22
