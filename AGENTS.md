@@ -43,7 +43,7 @@ JavaScript client tests (offline, no network):
 
 ```bash
 npm install
-npm test     # 99 tests (38 client, 61 web app)
+npm test     # 104 tests (38 client, 66 web app)
 ```
 
 To recheck every claim in README.md with no keys (build hashes, tests,

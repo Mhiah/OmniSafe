@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Account, Contract, Keypair, Networks, TransactionBuilder } from '@stellar/stellar-sdk';
 import { TxError, toHex, xlmToken } from '../../scripts/lib/omnisafe.mjs';
-import { EXPIRY_MARGIN_MS, followUp, sendMove } from '../src/sign.js';
+import { EXPIRY_MARGIN_MS, followUp, signAndSend } from '../src/sign.js';
 import { blockedBy, initialState, next } from '../src/flow.js';
 
 const kp = Keypair.random();
@@ -24,7 +24,7 @@ function run(over = {}) {
     onSigned: (info) => log.push({ signed: info }),
     ...over,
   };
-  return { log, tx, result: sendMove(deps) };
+  return { log, tx, result: signAndSend(deps) };
 }
 
 test('checks, then signs, then notes the hash, then sends: in that order', async () => {

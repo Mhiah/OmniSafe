@@ -1,8 +1,8 @@
-// Screen 5's steps: check what the one signature would allow, have the
-// wallet sign, note the transaction's hash before it is sent (so a second
-// one is never signed while the first may still land), send it, and say
-// plainly what happened. The network calls are passed in, so every outcome
-// is tested offline.
+// One transaction, start to finish, for screens 5 (the move) and 6 (the
+// close): check it, have the wallet sign, note its hash before it is sent
+// (so a second one is never signed while the first may still land), send
+// it, and say plainly what happened. The network calls are passed in, so
+// every outcome is tested offline.
 import { TxError, toHex } from '../../scripts/lib/omnisafe.mjs';
 
 /**
@@ -17,7 +17,7 @@ import { TxError, toHex } from '../../scripts/lib/omnisafe.mjs';
  * RESTORE or NOT_BUILT (nothing was signed); or DECLINED (the wallet said no
  * or failed; nothing was sent).
  */
-export async function sendMove({ prepare, sign, send, onStage = () => {}, onSigned = () => {} }) {
+export async function signAndSend({ prepare, sign, send, onStage = () => {}, onSigned = () => {} }) {
   onStage('check');
   let tx;
   try {

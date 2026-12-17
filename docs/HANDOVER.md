@@ -41,8 +41,8 @@
 > Coverage workflow); `npm run verify` rechecks the README's claims with no
 > keys (15 of 15 on 2026-12-17).
 >
-> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 99/99 (38 client,
-> 61 web app), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
+> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 104/104 (38 client,
+> 66 web app), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
 > replay 3/3, wallet spike 7/7 with Freighter and 7/7 with the test signer,
 > Scout 26 findings all reviewed, `npm run verify` 15/15, CI green.
 >
@@ -84,9 +84,22 @@
 > moved in `130e9a56…`, and a run with testnet's reply thrown away in the
 > page (`8256c6bc…`) showed "No answer yet", then found the move by itself.
 > Signing with Freighter on this screen is still to do (plan step 8).
+> Screen 6, Close the old account, is pushed too (`web/src/close.js`,
+> `web/src/screens/Close.jsx`, and `prepareClassic`, `accountExists` and
+> `funderOf` in the client): the account read again, its last XLM to an
+> address checked first (G or M, on testnet, not the old account; Friendbot
+> offered for a test account), a confirm dialog, and anything that arrived
+> since the move stopping it. Screens 5 and 6 share one hold on a
+> transaction (`web/src/useOneTransaction.js`, `web/src/screens/tx.jsx`).
+> On testnet a test account moved (`ff5f85d4…`) and closed into Friendbot
+> with testnet's reply thrown away in the page (`bb5ab699…`): "No answer
+> yet", then found closed, one transaction sent. A close that removes a
+> trustline is tested offline only in the web app (the same `closeOps` ran
+> on testnet in `npm run demo`).
 >
-> **Next:** screen 6, Close the old account (its reserve to an address the
-> user chooses); old and new previews, pushed only on Mia's "push". `npm audit` lists 29 findings, all from the
+> **Next:** screen 7, Nothing left behind (the old address read back from
+> testnet, every asset before and after, and the migration record); old and
+> new previews, pushed only on Mia's "push". `npm audit` lists 29 findings, all from the
 > wallets kit's other wallet modules (NEAR, Solana, Reown), the same before
 > and after Radix; to look at in step 6.
 >

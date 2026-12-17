@@ -603,7 +603,7 @@ every push and fails if the number in
 [`docs/coverage.json`](docs/coverage.json), which the badge shows, no longer
 matches.
 
-`npm test` runs 99 offline tests: 38 of the JavaScript client and 61 of the web app's step flow, key handling, wallet connection, holdings view, review and signing (`npm run test:web` runs only those 61). The client tests cover:
+`npm test` runs 104 offline tests: 38 of the JavaScript client and 66 of the web app's step flow, key handling, wallet connection, holdings view, review, signing and close (`npm run test:web` runs only those 66). The client tests cover:
 - ML-DSA-87 key and signature sizes, the `omnisafe/v1` context, a flipped bit failing, and the signed messages (setup, rotate, backup change and its cancel) matching the same vectors the Rust tests check.
 - Balances parse exactly, including the largest possible classic balance, which floating point would round.
 - Issuer approval: a token whose issuer hasn't approved the safe, and a frozen holding, each stop the move with a message naming what to do; clawback only warns; an ordinary token raises nothing.
@@ -618,11 +618,12 @@ matches.
 
 The web app tests (`web/test/`) cover:
 - The step flow (`web/src/flow.js`): no screen opens before the one before it is done; a blocker in the holdings keeps the keys screen closed; Review opens only once both backups are checked; making a key again, or changing the recovery delay, undoes the review; the recovery delay defaults to 7 days, gets a warning under 1 day, and refuses anything under 60 seconds; once the move is sent, the keys, the delay and the earlier screens are locked; an unknown result keeps the same transaction, so a second one is never signed; an expired or failed move unlocks signing again; the close destination must be a G or M address other than the old account; the state holds only fingerprints, never a seed.
-- Key handling (`web/src/keys.js`): a 32-byte seed is exactly 24 BIP39 words and back (standard vectors and random seeds); typed words ignore spaces and capitals but refuse a wrong count, an unknown word or a bad checksum, without repeating the words in the error; keys come from `crypto.getRandomValues`, and a missing, short or all-zero source is refused; the check asks for three different random positions spread over all 24 words, and passes only with all three right; keys are wiped after use (also on an error), when replaced, and when the page is left; working out the move borrows both keys without wiping them, and only once both backups are checked; nothing writes to the console; and the web app's key, flow, wallet and holdings code, the page itself (`App.jsx`) and the keys, review and signing screens never use storage, cookies, the console or the network.
+- Key handling (`web/src/keys.js`): a 32-byte seed is exactly 24 BIP39 words and back (standard vectors and random seeds); typed words ignore spaces and capitals but refuse a wrong count, an unknown word or a bad checksum, without repeating the words in the error; keys come from `crypto.getRandomValues`, and a missing, short or all-zero source is refused; the check asks for three different random positions spread over all 24 words, and passes only with all three right; keys are wiped after use (also on an error), when replaced, and when the page is left; working out the move borrows both keys without wiping them, and only once both backups are checked; nothing writes to the console; and the web app's key, flow, wallet and holdings code, the page itself (`App.jsx`) and the keys, review, signing and close screens never use storage, cookies, the console or the network.
 - Wallet connection (`web/src/wallet.js`, `web/src/test-signer.js`, against a stand-in wallet): a wallet on testnet signs exactly the transaction it is given, once, for testnet; a wallet on another network is refused with the network named; a wallet that hands back a different transaction is refused, so nothing is sent; a refusal, a missing wallet and a bad address each give a plain sentence; the test account is funded once by Friendbot and signs without its secret ever being reachable; and a failed funding leaves no test account.
 - The holdings view (`web/src/holdings.js`, screen 2): amounts are exact and grouped, with every decimal place, up to the largest classic balance; each holding is listed with its kind, XLM first; blockers from the account and from token issuers are both shown and stop the move, while clawback only warns; an account not yet on testnet says so and can't continue; holding only XLM is an empty state, not an error; what goes to the step flow is plain data; and a token contract ID to add must be a `C...` address that isn't XLM or already listed.
 - The review (`web/src/review.js`, screen 4): every token moves in full and the XLM above the reserve, the most the fee can be and a little for the close; what the one signature must authorize is exactly the amounts shown; an account that changed since it was last read says so; too little XLM to pay the fee and keep the reserve blocks signing and says how much more is needed, and so does having nothing to move; new account or issuer blockers stop signing while clawback only warns; and every recovery delay offered reads plainly and is one the step flow accepts.
 - Signing (`web/src/sign.js`, screen 5, against a stand-in network and wallet): the move is checked, then signed, then its hash noted, then sent, in that order; a check that finds anything beyond the move, a needed restore or a failure while building stops before the wallet is asked; a wallet that says no sends nothing; every answer from the network becomes one plain outcome, and with no answer the hash is kept to ask about that same transaction; the step flow then refuses a second signature, while a failed, expired or refused move allows one; and a later look calls a transaction expired only well past its time limit.
+- The close (`web/src/close.js`, screen 6): it sends all the old account's XLM less the fee (the base fee for each trustline removed and for the merge), and removes every trustline while Soroban tokens, which have none, are left out; a token that arrived since the move, an account blocker or too little XLM for the fee stops it; an account already gone can't be closed again; the last XLM goes only to a G or M address that exists on testnet and isn't the old account (an M address is checked by the account behind it, and a refused address is never looked up); and the close transaction sets each trustline to zero, then merges into the address given, an exchange's M address kept whole.
 
 `npm run demo` runs 24 checks on testnet, all listed in
 [the result](#the-result-on-testnet)'s evidence file, including that the
@@ -820,7 +821,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 42 tests, about 2 minutes
 npm install
-npm test                 # 99 offline tests
+npm test                 # 104 offline tests
 ```
 
 The web app is being built screen by screen (plan in
@@ -834,7 +835,11 @@ dialog before the wallet is asked to sign); and screen 5, Sign the move
 (what the signature allows checked first, one signature, and with no answer
 yet the page keeps asking about that same transaction and never asks for a
 second; on testnet a test account moved 9,998.3140888 XLM this way in
-[130e9a…](https://stellar.expert/explorer/testnet/tx/130e9a56a0d1669417c03ec2c90dc30234dc1ceb2e5aaed054797d329c143ecf)).
+[130e9a…](https://stellar.expert/explorer/testnet/tx/130e9a56a0d1669417c03ec2c90dc30234dc1ceb2e5aaed054797d329c143ecf));
+and screen 6, Close the old account (its empty trustlines removed and its
+last XLM sent to an address that is checked first, in one transaction; on
+testnet a test account gave its last 1.0981637 XLM back to Friendbot in
+[bb5ab6…](https://stellar.expert/explorer/testnet/tx/bb5ab6992eb68897952a770117f5a027f003997b215fdc035e796addb9857e2a)).
 To run it locally on testnet:
 
 ```bash
@@ -961,7 +966,7 @@ times); a check that still can't run counts as a failure. Its output on
 
 2. The tests pass
    PASS  cargo test: every contract test passes (42 passed)
-   PASS  npm test: every client test passes (99 passed)
+   PASS  npm test: every client test passes (104 passed)
 
 3. Testnet runs exactly that code, built and attested by GitHub
    PASS  the deployed mover has the mover hash (CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A)

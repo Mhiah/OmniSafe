@@ -299,13 +299,37 @@ export async function restoreEntries(signer, preamble) {
 }
 
 /** Classic (non-contract) operations in one transaction, signed by `signer`. */
+/** An unsigned classic transaction from `source` carrying `ops`, for a wallet to sign: { tx }. Nothing is signed or sent. */
+export async function prepareClassic(source, ops) {
+  const acct = await sourceAccount(source);
+  let b = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase }).setTimeout(120);
+  ops.forEach((o) => (b = b.addOperation(o)));
+  return { tx: b.build() };
+}
+
+/** Whether `publicKey` is an account on testnet now. One read from Horizon. */
+export async function accountExists(publicKey) {
+  try {
+    await horizon.loadAccount(publicKey);
+    return true;
+  } catch (e) {
+    if (e?.response?.status === 404) return false;
+    throw e;
+  }
+}
+
+/** The account that created `publicKey` (for a test account, Friendbot's), or null. One read from Horizon. */
+export async function funderOf(publicKey) {
+  const page = await horizon.operations().forAccount(publicKey).order('asc').limit(1).call();
+  const op = page.records[0];
+  return op?.type === 'create_account' && op.account === publicKey ? op.funder : null;
+}
+
 export async function classic(signer, ops) {
   // Sent through RPC like every other transaction, so a slow confirmation
   // gets the same definite answer (see sendAndWait) instead of a timeout.
-  const acct = await sourceAccount(signer.publicKey());
-  let b = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase }).setTimeout(120);
-  ops.forEach((o) => (b = b.addOperation(o)));
-  const tx = await signWith(signer, b.build());
+  const { tx: unsigned } = await prepareClassic(signer.publicKey(), ops);
+  const tx = await signWith(signer, unsigned);
   const out = await sendAndWait(tx);
   requireSuccess('transaction', out);
   return { hash: out.hash, fee: await chargedFee(out.hash) };

@@ -7,7 +7,8 @@ import { VarialModule, VARIAL_ID } from '@creit.tech/stellar-wallets-kit/modules
 import { Networks } from '@stellar/stellar-sdk';
 import { faArrowLeft } from '@fortawesome/free-solid-svg-icons';
 import {
-  chargedFee, checkApprovals, checkMigrateAuth, fund, inventory, lookUpTransaction, migrateOp, planXlm, prepareCall, safeAddressFor, sendAndWait,
+  TxError, accountExists, chargedFee, checkApprovals, checkMigrateAuth, closeOps, fund, funderOf, inventory, lookUpTransaction, migrateOp, planXlm,
+  prepareCall, prepareClassic, safeAddressFor, sendAndWait,
 } from '../../scripts/lib/omnisafe.mjs';
 import dep from '../../deployments/testnet.json' with { type: 'json' };
 import { blockedBy, initialState, next } from './flow.js';
@@ -20,7 +21,9 @@ import { Keys } from './screens/Keys.jsx';
 import { Review } from './screens/Review.jsx';
 import { reviewView } from './review.js';
 import { Sign } from './screens/Sign.jsx';
-import { followUp, sendMove } from './sign.js';
+import { Close } from './screens/Close.jsx';
+import { closeView, destinationCheck } from './close.js';
+import { useOneTransaction } from './useOneTransaction.js';
 import { Button, Card, Pill, Screen, TestnetPill, short } from './ui.jsx';
 
 let kitReady = false;
@@ -62,9 +65,7 @@ async function workOutMove(address, sorobanTokens, keyStore, recoveryDelay, seen
 }
 
 const NO_REVIEW = { view: null, loading: false, error: null, delay: null };
-const NO_SIGN = { stage: null, result: null, info: null, startedAt: null, fee: null, checking: false };
-// Outcomes after which nothing happened on testnet, so signing again is safe.
-const NOTHING_HAPPENED = ['FAILED', 'EXPIRED', 'NOT_ACCEPTED'];
+const NO_CLOSE = { view: null, loading: false, error: null, funder: null, sent: null };
 
 export function App({ keyStore }) {
   const [state, dispatch] = useReducer(next, undefined, initialState);
@@ -75,14 +76,14 @@ export function App({ keyStore }) {
   const [sorobanTokens, setSorobanTokens] = useState([]);
   const [review, setReview] = useState(NO_REVIEW);
   const reviewRun = useRef(0); // only the latest work-out may land
-  const [sign, setSign] = useState(NO_SIGN);
-  const [seconds, setSeconds] = useState(0);
-  // The move transaction that is out ({ hash, maxTime }), or null. Checked
-  // before anything is signed, so a second move is never signed while the
-  // first may still land; cleared only by an outcome where nothing happened.
-  const moveOut = useRef(null);
-  const signing = useRef(false);
-  const checkingNow = useRef(false);
+  // The move, then the close: each one transaction, never a second signed
+  // while the first may still land (useOneTransaction).
+  const moveTx = useOneTransaction(lookUpTransaction);
+  const [moveFee, setMoveFee] = useState(null);
+  const closeTx = useOneTransaction(lookUpTransaction);
+  const [closing, setClosing] = useState(NO_CLOSE);
+  const closeRead = useRef(0); // only the latest read of the old account may land
+  const closeSent = useRef(null); // { xlm, to }: the balance the close was built from, and where it goes
 
   async function connectWith(kind, make) {
     setBusy(kind);
@@ -135,86 +136,90 @@ export function App({ keyStore }) {
     if (state.step === 'review' && review.delay !== state.recoveryDelay) workOut(state.recoveryDelay);
   }, [state.step, state.recoveryDelay, review.delay, workOut]);
 
-  async function finished(hash) {
+  async function moveLanded(hash) {
     keyStore.wipeAll(); // the move is done: the paper is the only copy now
-    const fee = await chargedFee(hash).then((f) => amountText(f, 7)).catch(() => null);
-    setSign((s) => ({ ...s, fee }));
+    setMoveFee(await chargedFee(hash).then((f) => amountText(f, 7)).catch(() => null));
   }
 
-  async function signTheMove() {
-    if (signing.current || moveOut.current || !review.view?.move) return;
-    signing.current = true;
+  function signTheMove() {
+    if (!review.view?.move) return;
     const { move, safe } = review.view;
     const owner = state.address;
     const expect = { mover: dep.mover, owner, safe, amounts: move.amounts, xlmAmount: move.xlmAmount };
-    setSign({ ...NO_SIGN, stage: 'check' });
-    try {
-      const result = await sendMove({
-        prepare: () => keyStore.use(({ main, backup }) => prepareCall(owner, migrateOp({
-          mover: dep.mover, owner, main, backup, recoveryDelay: state.recoveryDelay, tokens: move.tokens, xlmAmount: move.xlmAmount,
-        }), { checkSimulation: checkMigrateAuth(expect) })),
-        sign: (tx) => account.current.signer.signTransaction(tx),
-        send: (signed) => sendAndWait(signed),
-        onStage: (stage) => {
-          setSign((s) => ({ ...s, stage, startedAt: stage === 'send' ? Date.now() : s.startedAt }));
-          if (stage === 'send') setSeconds(0);
-        },
-        onSigned: ({ hash, maxTime, bytes }) => {
-          moveOut.current = { hash, maxTime };
-          dispatch({ type: 'moveSent', hash });
-          setSign((s) => ({ ...s, info: { hash, bytes } }));
-        },
-      });
-      if (result.hash) dispatch({ type: 'moveResult', status: result.status });
-      if (NOTHING_HAPPENED.includes(result.status)) moveOut.current = null;
-      setSign((s) => ({ ...s, stage: null, result }));
-      if (result.status === 'SUCCESS') finished(result.hash);
-    } finally {
-      signing.current = false;
-    }
-  }
-
-  async function checkAgain() {
-    const out = moveOut.current;
-    if (!out || checkingNow.current) return;
-    checkingNow.current = true;
-    setSign((s) => ({ ...s, checking: true }));
-    const status = await followUp({ hash: out.hash, maxTime: out.maxTime, lookUp: lookUpTransaction });
-    checkingNow.current = false;
-    if (moveOut.current !== out) return; // started again meanwhile
-    if (status !== 'UNKNOWN') dispatch({ type: 'moveResult', status });
-    if (NOTHING_HAPPENED.includes(status)) moveOut.current = null;
-    setSign((s) => ({ ...s, checking: false, result: { ...s.result, status } }));
-    if (status === 'SUCCESS') finished(out.hash);
+    moveTx.run({
+      prepare: () => keyStore.use(({ main, backup }) => prepareCall(owner, migrateOp({
+        mover: dep.mover, owner, main, backup, recoveryDelay: state.recoveryDelay, tokens: move.tokens, xlmAmount: move.xlmAmount,
+      }), { checkSimulation: checkMigrateAuth(expect) })),
+      sign: (tx) => account.current.signer.signTransaction(tx),
+      send: (signed) => sendAndWait(signed),
+      onSigned: ({ hash }) => dispatch({ type: 'moveSent', hash }),
+      onOutcome: (status, hash) => {
+        dispatch({ type: 'moveResult', status });
+        if (status === 'SUCCESS') moveLanded(hash);
+      },
+    });
   }
 
   // The confirm dialog on Review is the go-ahead: signing starts on arrival.
   useEffect(() => {
-    if (state.step === 'sign' && !sign.stage && !sign.result && !moveOut.current) signTheMove();
+    if (state.step === 'sign' && !moveTx.stage && !moveTx.result && !moveTx.outstanding() && !moveTx.busy()) signTheMove();
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // With no answer yet, ask about that same transaction every 10 seconds
-  // until there is one. Only reads: nothing is signed or sent.
-  const status = sign.result?.status;
-  useEffect(() => {
-    if (state.step !== 'sign' || status !== 'UNKNOWN') return undefined;
-    const t = setInterval(() => { if (!checkingNow.current) checkAgain(); }, 10_000);
-    return () => clearInterval(t);
-  }, [state.step, status]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** The old account as it is now, for screen 6, and (for a test account) who funded it. Reads only. */
+  const readClose = useCallback(async () => {
+    const run = ++closeRead.current;
+    setClosing((c) => ({ ...c, loading: true, error: null }));
+    try {
+      const inv = await inventory(state.address, { sorobanTokens });
+      const funder = account.current?.kind === 'test' ? await funderOf(state.address).catch(() => null) : null;
+      if (run !== closeRead.current) return;
+      setClosing((c) => ({ ...c, view: closeView(inv), funder, loading: false }));
+    } catch {
+      if (run !== closeRead.current) return;
+      setClosing((c) => ({ ...c, loading: false, error: READ_FAILED }));
+    }
+  }, [state.address, sorobanTokens]);
 
-  // Seconds the network has been asked, shown beside "Waiting for the result".
   useEffect(() => {
-    if (sign.stage !== 'send' && status !== 'UNKNOWN') return undefined;
-    const t = setInterval(() => setSeconds(Math.round((Date.now() - (sign.startedAt ?? Date.now())) / 1000)), 1000);
-    return () => clearInterval(t);
-  }, [sign.stage, sign.startedAt, status]);
+    if (state.step === 'close' && !closing.view && !closing.loading && !closing.error && !closeTx.result && !closeTx.stage) readClose();
+  }, [state.step, closing, closeTx.result, closeTx.stage, readClose]);
+
+  async function closeLanded(hash) {
+    const c = closeSent.current;
+    const fee = await chargedFee(hash).catch(() => null);
+    setClosing((s) => ({ ...s, sent: fee === null ? null : { amount: amountText(c.xlm - fee, 7), to: c.to } }));
+  }
+
+  function closeIt(destination) {
+    const owner = state.address;
+    closeTx.run({
+      // Read again just before signing: anything that arrived since stops it.
+      prepare: async () => {
+        const inv = await inventory(owner, { sorobanTokens });
+        const v = closeView(inv);
+        if (!v.canClose) throw new TxError('refused to sign', { problems: v.blockers });
+        closeSent.current = { xlm: inv.xlm, to: destination };
+        return prepareClassic(owner, closeOps(inv, destination));
+      },
+      sign: (tx) => account.current.signer.signTransaction(tx),
+      send: (signed) => sendAndWait(signed),
+      onOutcome: (status, hash) => {
+        dispatch({ type: 'closeResult', destination, hash, status });
+        if (status === 'SUCCESS') closeLanded(hash);
+      },
+    });
+  }
 
   function startAgain() {
     keyStore.wipeAll();
     reviewRun.current++;
     setReview(NO_REVIEW);
-    setSign(NO_SIGN);
-    moveOut.current = null; // only reachable before a move is out: Assets is closed once one is
+    // Only reachable before a move is out: Assets is closed once one is.
+    moveTx.reset({ startAgain: true });
+    closeTx.reset({ startAgain: true });
+    setMoveFee(null);
+    closeRead.current++;
+    setClosing(NO_CLOSE);
     account.current = null;
     setHoldings({ view: null, loading: false, error: null, funding: false });
     setSorobanTokens([]);
@@ -310,7 +315,7 @@ export function App({ keyStore }) {
 
   if (state.step === 'sign') {
     const backToReview = () => {
-      setSign(NO_SIGN);
+      if (!moveTx.reset()) return; // a move that may still land keeps this screen
       reviewRun.current++;
       setReview(NO_REVIEW); // worked out again on arrival
       dispatch({ type: 'open', step: 'review' });
@@ -319,22 +324,48 @@ export function App({ keyStore }) {
       <Sign
         address={state.address}
         accountKind={account.current?.kind}
-        stage={sign.stage}
-        result={sign.result}
-        info={sign.info}
-        seconds={seconds}
-        fee={sign.fee}
-        checking={sign.checking}
-        canGoBack={!sign.stage && !moveOut.current && blockedBy(state, 'review') === null}
+        stage={moveTx.stage}
+        result={moveTx.result}
+        info={moveTx.info}
+        seconds={moveTx.seconds}
+        fee={moveFee}
+        checking={moveTx.checking}
+        canGoBack={!moveTx.stage && !moveTx.outstanding() && blockedBy(state, 'review') === null}
         onBack={backToReview}
         onRetry={backToReview}
-        onCheckAgain={checkAgain}
+        onCheckAgain={moveTx.checkAgain}
         onNext={() => dispatch({ type: 'open', step: 'close' })}
       />
     );
   }
 
-  // Screens 6 to 8 are built next, one at a time (plan, step 4).
+  if (state.step === 'close') {
+    const readAgain = () => {
+      if (!closeTx.reset()) return; // a close that may still land keeps its outcome
+      closeRead.current++;
+      setClosing(NO_CLOSE); // read again on arrival
+    };
+    return (
+      <Close
+        address={state.address}
+        accountKind={account.current?.kind}
+        view={closing.view}
+        loading={closing.loading}
+        error={closing.error}
+        funder={closing.funder}
+        tx={closeTx}
+        sent={closing.sent}
+        onCheck={(destination) => destinationCheck(destination, state.address, accountExists)}
+        onConfirm={closeIt}
+        onRefresh={readAgain}
+        onRetry={readAgain}
+        onCheckAgain={closeTx.checkAgain}
+        onNext={() => dispatch({ type: 'open', step: 'verify' })}
+      />
+    );
+  }
+
+  // Screens 7 and 8 are built next, one at a time (plan, step 4).
   return (
     <Screen label="Coming next">
       <header className="flex min-h-11 items-center gap-3">
@@ -343,11 +374,11 @@ export function App({ keyStore }) {
         <TestnetPill />
       </header>
       <Card>
-        <h2 className="text-h2 font-semibold">Close the old account</h2>
+        <h2 className="text-h2 font-semibold">Nothing left behind?</h2>
         <p className="num">{short(state.address, 6, 6)}</p>
-        <p className="text-sm text-muted">This screen is built next. The move is done.</p>
+        <p className="text-sm text-muted">This screen is built next. The old account is closed.</p>
       </Card>
-      <Button icon={faArrowLeft} onClick={() => dispatch({ type: 'open', step: 'sign' })}>Back to the move</Button>
+      <Button icon={faArrowLeft} onClick={() => dispatch({ type: 'open', step: 'close' })}>Back to the close</Button>
     </Screen>
   );
 }
