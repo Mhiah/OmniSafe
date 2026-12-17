@@ -3,11 +3,37 @@
 [![Build](https://github.com/Mhiah/OmniSafe/actions/workflows/build.yml/badge.svg)](https://github.com/Mhiah/OmniSafe/actions/workflows/build.yml)
 [![Tests](https://github.com/Mhiah/OmniSafe/actions/workflows/tests.yml/badge.svg)](https://github.com/Mhiah/OmniSafe/actions/workflows/tests.yml)
 [![Scout](https://github.com/Mhiah/OmniSafe/actions/workflows/scout.yml/badge.svg)](https://github.com/Mhiah/OmniSafe/actions/workflows/scout.yml)
+[![Coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FMhiah%2FOmniSafe%2Fmain%2Fdocs%2Fcoverage.json&query=%24.lines&suffix=%25&label=contract%20coverage)](https://github.com/Mhiah/OmniSafe/actions/workflows/coverage.yml)
 
 **Move everything in an existing Stellar account into a quantum-safe account, in one signature.**
 
+**The result:** on testnet, an existing account holding XLM, two classic
+tokens and a token that lives only on Soroban signed **once**. Everything it
+held moved into a new safe controlled only by ML-DSA-87 keys
+([move](https://stellar.expert/explorer/testnet/tx/82caf0ec8cb4bbc19c0794ba0d85ca457c5c704f3f9933c3005a53805be6dcd1)),
+the old account was closed, and a check on-chain found **nothing left
+behind**, down to the last stroop of XLM. Every move writes a public
+[migration record](https://github.com/Mhiah/omnisafe-records) of it, and
+`npm run verify` rechecks what this README says about the code and testnet,
+with no keys and no account.
+
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail)
 on Protocol 30 ("Bell"). Testnet only. Not audited. MIT licensed.
+
+## For judges, start here
+
+None of these needs a Stellar account, a wallet or a key.
+
+| What you'll see | Time | Where |
+| --- | --- | --- |
+| The move: one signature, and four assets land in the safe | 1 min | [Move transaction](https://stellar.expert/explorer/testnet/tx/82caf0ec8cb4bbc19c0794ba0d85ca457c5c704f3f9933c3005a53805be6dcd1) on stellar.expert, then [the result](#the-result-on-testnet) |
+| Proof nothing was left behind, asset by asset | 1 min | A [migration record](https://github.com/Mhiah/omnisafe-records/blob/main/records/2026-12/2026-12-17T17-11-48Z-CBIM75RR.json) in [Mhiah/omnisafe-records](https://github.com/Mhiah/omnisafe-records) |
+| The code on testnet is this repo's code, built and signed by GitHub | 2 min | [Verified build](#verified-build) and [release v0.1.0](https://github.com/Mhiah/OmniSafe/releases/tag/v0.1.0) |
+| What this README says about the code and testnet, rechecked on your machine | about 2 min, plus a first build | `npm run verify` ([Recheck the claims in one command](#recheck-the-claims-in-one-command)) |
+| Tests, security scan and coverage, run by GitHub on every push | 1 min | The badges above |
+| A wrong key refused on-chain | 1 min | [Refused spend](https://stellar.expert/explorer/testnet/tx/4755dc8b8fef88b789849a34185fe2c749a009ca56708dcd95dabc8df2c40f9b) (`WrongKey`, #1) |
+| Why this isn't built on OpenZeppelin, and why there is no formal proof | 3 min | [Why our own safe](#why-our-own-safe-not-openzeppelins-smart-account), [Formal verification](#formal-verification-not-done-and-why) |
+| The whole run again, with your own fresh transactions | about 20 min | `npm run demo` ([How to run](#how-to-run)); it makes its own throwaway testnet accounts |
 
 > **Status:** both contracts are deployed on testnet from
 > [release v0.1.0](https://github.com/Mhiah/OmniSafe/releases/tag/v0.1.0),
@@ -20,6 +46,7 @@ on Protocol 30 ("Bell"). Testnet only. Not audited. MIT licensed.
 
 ## Contents
 
+- [For judges, start here](#for-judges-start-here)
 - [The result, on testnet](#the-result-on-testnet)
   - [Migration records](#migration-records)
 - [The problem](#the-problem)
@@ -31,12 +58,15 @@ on Protocol 30 ("Bell"). Testnet only. Not audited. MIT licensed.
 - [Tokens that need the issuer's approval](#tokens-that-need-the-issuers-approval)
 - [The contracts](#the-contracts)
 - [What's new compared with existing work](#whats-new-compared-with-existing-work)
+- [Why our own safe, not OpenZeppelin's smart account](#why-our-own-safe-not-openzeppelins-smart-account)
 - [Proven on testnet before building](#proven-on-testnet-before-building)
 - [Measured cost](#measured-cost)
 - [What the tests prove](#what-the-tests-prove)
 - [Security scan (Scout)](#security-scan-scout)
+- [Formal verification: not done, and why](#formal-verification-not-done-and-why)
 - [Verified build](#verified-build)
 - [How to run](#how-to-run)
+- [Recheck the claims in one command](#recheck-the-claims-in-one-command)
 - [Verify it yourself](#verify-it-yourself)
 - [Deployed on testnet](#deployed-on-testnet)
 - [What's not done yet](#whats-not-done-yet)
@@ -376,6 +406,46 @@ shows what we found, not proof that nothing else exists. Crossmint has a
 [guide on post-quantum wallet migration](https://www.crossmint.com/learn/post-quantum-wallet-migration)
 (an article, dated 8 Dec 2026), not a tool.
 
+## Why our own safe, not OpenZeppelin's smart account
+
+OpenZeppelin's [Stellar contracts library](https://github.com/OpenZeppelin/stellar-contracts)
+has an audited smart account (`packages/accounts`). We checked whether the safe
+should be built on it instead, against
+[v0.8.0](https://github.com/OpenZeppelin/stellar-contracts/releases/tag/v0.8.0)
+(released 2026-10-20, on soroban-sdk 30.0.0, the same as ours), on 2026-12-17.
+We kept our own safe, for these reasons:
+
+- **It has no ML-DSA verifier.** Its signers are a `Delegated` address or an
+  `External` verifier contract plus key bytes
+  ([`storage.rs`](https://github.com/OpenZeppelin/stellar-contracts/blob/main/packages/accounts/src/smart_account/storage.rs)),
+  and the verifiers it ships are Ed25519 and WebAuthn
+  ([`verifiers/`](https://github.com/OpenZeppelin/stellar-contracts/tree/main/packages/accounts/src/verifiers));
+  the repository has no file or folder named for ML-DSA, Dilithium or
+  post-quantum. We would still have to write the ML-DSA-87 check ourselves, as
+  a verifier contract, and that check is the part that matters here. The audits
+  ([`audits/`](https://github.com/OpenZeppelin/stellar-contracts/tree/main/audits),
+  smart accounts reviewed in v0.5.0 to v0.8.0) would not cover it.
+- **The safe must never accept a quantum-vulnerable key.** A `G...` address is
+  an Ed25519 key. OpenZeppelin's account can add a `Delegated` address as a
+  signer by design; ours has no way to add any signer that isn't ML-DSA-87, so
+  "only quantum-safe keys can move these funds" holds because of the code, not
+  because of how an account was configured.
+- **Recovery has to be quantum-safe too.** OpenZeppelin's package has an
+  audited social-recovery policy with a waiting period
+  ([`social_recovery.rs`](https://github.com/OpenZeppelin/stellar-contracts/blob/main/packages/accounts/src/policies/social_recovery.rs)),
+  but its guardians are addresses, and a `G...` guardian is again an Ed25519
+  key. Each guardian would have to be an ML-DSA account of its own. The
+  safe's backup key is an ML-DSA-87 key held by the owner, so recovery, like
+  every other step, needs a quantum-safe signature
+  ([Security model](#security-model)).
+- **Small enough to read.** The safe is one file of about 400 lines of code
+  (`contracts/safe/src/lib.rs`), checked by its tests, the forged-signature
+  fuzz test and Scout.
+
+What this costs, said plainly: OpenZeppelin's account is audited and ours is
+not. If OpenZeppelin ships an ML-DSA verifier, building the safe on it is worth
+looking at again.
+
 ## Proven on testnet before building
 
 Run with throwaway accounts on 2026-12-15, before the contracts were written
@@ -500,6 +570,33 @@ Demo token: mint and transfer, no overspending or negative amounts, transfers
 need the sender's authorization, an allowance is spent once, a balance can't
 pass the largest possible amount, and spending 0 needs no allowance.
 
+**Coverage.** `cargo test` runs 92.7% of the lines of contract code, measured
+with [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) 0.9.4 on
+2026-12-17, test files left out:
+
+| File | Lines covered | Line coverage |
+| --- | --- | --- |
+| `contracts/safe/src/lib.rs` | 274 of 289 | 94.8% |
+| `contracts/mover/src/lib.rs` | 63 of 66 | 95.5% |
+| `contracts/demo-token/src/lib.rs` | 106 of 123 | 86.2% |
+| **All contract code** | 443 of 478 | **92.7%** |
+
+What no test reaches, so you know exactly where the gaps are:
+- **Four refusals without a test of their own:** in the safe, `KeyInUse` when
+  a backup change is finished but its new key has become the main key in the
+  meantime, `KeyInUse` when a recovery names a new main key that is already
+  in use, and `NoRecovery` when cancelling a recovery that was never started;
+  in the mover, `BadAmount` for a negative XLM amount.
+- **Two safe functions the Rust tests don't call:** `fingerprint` (a read
+  helper) and `extend` (keeps the safe alive; the client calls it on testnet).
+- **The rest:** code generated by `#[contracttype]`, and demo-token functions
+  nothing in OmniSafe uses (`burn`, `burn_from`, `name`, an expiry check).
+
+The Coverage workflow (`.github/workflows/coverage.yml`) measures it again on
+every push and fails if the number in
+[`docs/coverage.json`](docs/coverage.json), which the badge shows, no longer
+matches.
+
 `npm test` runs 36 offline tests of the JavaScript client:
 - ML-DSA-87 key and signature sizes, the `omnisafe/v1` context, a flipped bit failing, and the signed messages (setup, rotate, backup change and its cancel) matching the same vectors the Rust tests check.
 - Balances parse exactly, including the largest possible classic balance, which floating point would round.
@@ -521,8 +618,8 @@ can reach the safe.
 `npm run browser-proof` runs 18 in a web page, testnet move included
 ([Run it in a browser](#run-it-in-a-browser)).
 
-GitHub runs the builds and all the offline tests on every push (the Build and
-Tests badges at the top). The Build workflow also checks the contracts it
+GitHub runs the builds, all the offline tests and the coverage measurement on
+every push (the Build, Tests and Coverage badges at the top). The Build workflow also checks the contracts it
 builds are byte for byte the Wasm deployed on testnet. A tag starting with `v`
 runs the Release workflow instead ([Verified build](#verified-build)).
 
@@ -549,6 +646,33 @@ reports 26, all reviewed:
 CI fails on any finding not in that list (`scripts/scout-check.mjs`), so a new
 one can't go by unread. Scout is a scanner, not an audit: OmniSafe is still
 not audited.
+
+## Formal verification: not done, and why
+
+We looked at formal verification for the safe and skipped it. As of
+2026-12-17, neither tool we found for Soroban can reason about the one check
+the safe depends on, `ml_dsa_87_verify` (CAP-87, Protocol 30):
+
+- **Certora's Sunbeam prover** ([CertoraProver](https://github.com/Certora/CertoraProver),
+  with [`cvlr-soroban`](https://github.com/Certora/cvlr-soroban) 0.5.0, which is
+  on soroban-sdk 30.0.0) models the Soroban host functions in
+  [`src/main/resources/soroban/env.json`](https://github.com/Certora/CertoraProver/blob/master/src/main/resources/soroban/env.json).
+  Its crypto functions there are SHA-256, Keccak-256, Ed25519, secp256k1 and
+  secp256r1. `ml_dsa_87_verify` isn't one of them, and a GitHub code search of
+  the repository for `ml_dsa` found nothing.
+- **Komet** by Runtime Verification ([runtimeverification/komet](https://github.com/runtimeverification/komet),
+  latest release v0.1.89 on 2026-08-20) defines the host functions it supports
+  in `src/komet/kdist/soroban-semantics/host/`; none are crypto functions, and
+  a code search for `ml_dsa` found nothing.
+
+Without a model of the signature check, a proof could only cover the
+bookkeeping around it (nonces, waiting periods, who may cancel what), and a
+partial proof is easy to mistake for a full one. What we did instead: the
+"nothing left behind" invariant on generated accounts, 600 forged signatures
+cross-checked against two independent ML-DSA libraries, a replay on a real
+account's ledger state, and Scout on every push
+([What the tests prove](#what-the-tests-prove)). These tests check many cases
+but do not prove every case.
 
 ## Verified build
 
@@ -780,6 +904,60 @@ shared by every user, so OmniSafe keeps them alive:
   to pass before deciding. If it then says "expired without being included",
   nothing happened and you can run the demo again.
 
+## Recheck the claims in one command
+
+One command rechecks what this README says about the code and testnet, with
+no keys, no account and nothing sent: it only builds, runs the tests and reads
+testnet, GitHub's attestations and the records repo.
+
+```bash
+npm ci
+npm run verify              # or: npm run verify -- --quick, to skip the test suites
+```
+
+It needs the [requirements](#requirements) above, and exits with an error if
+any claim fails. Its output on 2026-12-17, in 104 seconds with the contracts
+already built:
+
+```text
+1. The code in this repo is the deployed code
+   PASS  the contracts build
+   PASS  the safe builds to the Wasm hash in deployments/testnet.json (7a420eb16eb7b58d…)
+   PASS  the mover builds to the Wasm hash in deployments/testnet.json (eec90f2141f54be7…)
+
+2. The tests pass
+   PASS  cargo test: every contract test passes (42 passed)
+   PASS  npm test: every client test passes (36 passed)
+
+3. Testnet runs exactly that code, built and attested by GitHub
+   PASS  the deployed mover has the mover hash (CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A)
+   PASS  a safe it created runs the safe hash (CBIM75RRPRLRTK2A3QTWA2NY3GZNYXR33PMRQDBE63OMFJQZ6EETVQGC)
+   PASS  GitHub's attestation for the mover names release v0.1.0, built by release.yml from Mhiah/OmniSafe (cec39f2)
+   PASS  GitHub's attestation for the safe code names release v0.1.0, built by release.yml from Mhiah/OmniSafe (cec39f2)
+   PASS  the mover and the safe code are live on testnet (not archived) (180 days left, 180 days left, 180 days left)
+
+4. Every transaction linked in the README and the evidence happened, as described
+   PASS  all 49 transactions exist on testnet (33 linked in the README, the rest in docs/evidence and deployments) (49 found on Horizon)
+   PASS  each succeeded or was refused exactly as the evidence says (refused spends failed on-chain, everything else succeeded)
+
+5. Every migration record in Mhiah/omnisafe-records still holds on-chain
+   PASS  the records repo lists records (2 records)
+   PASS  2026-12-17T17-11-48Z-CBIM75RR.json: old account closed, nothing at the old address, move on-chain
+   PASS  2026-12-17T16-09-03Z-CDG23MUM.json: old account closed, nothing at the old address, move on-chain
+
+15 of 15 claims rechecked and true.
+```
+
+What it doesn't recheck, said plainly:
+- the Scout scan (it needs Docker or Scout's own install) and coverage (it
+  needs `cargo-llvm-cov`): GitHub runs both on every push; see their badges;
+- the measured costs, which `cargo test cost` and each transaction's fee on
+  stellar.expert show;
+- statements about other projects (the comparison, OpenZeppelin, the formal
+  tools), which link their sources and say when they were checked.
+
+The steps below do the same checks by hand.
+
 ## Verify it yourself
 
 Everything above can be checked without trusting this README.
@@ -903,12 +1081,15 @@ Said plainly, so nothing here is mistaken for finished:
 | `scripts/prove-issuer-approval.mjs` | The testnet proof for tokens that need the issuer's approval |
 | `scripts/test/` | Offline JavaScript tests and the message vectors shared with the Rust tests |
 | `scripts/browser/` | The browser proof page (`npm run browser-proof`) |
+| `scripts/verify-claims.mjs` | Rechecks the README's claims with no keys (`npm run verify`) |
 | `scripts/scout-check.mjs` | Fails CI on any Scout finding not yet reviewed |
+| `scripts/coverage-check.mjs` | Fails CI if `docs/coverage.json` (the coverage badge) no longer matches the tests |
 | `scripts/snapshot-account.mjs` | Makes the real testnet account and saves its snapshot (`npm run snapshot-account`) |
 | `contracts/mover/test_fixtures/real-account/` | That account's ledger snapshot, replayed by `cargo test` |
 | `tools/rpc-snapshot/` | Built for this repo: saves a ledger snapshot from RPC, because `stellar snapshot create` 30.0.1 leaves out accounts, trustlines and code |
 | `docs/upstream/` | Bugs found in Stellar tools, with reproductions (not reported upstream) |
-| `.github/workflows/` | Build, Tests and Scout on every branch push; Release (build, attest, publish) on a `v` tag |
+| `.github/workflows/` | Build, Tests, Scout and Coverage on every branch push; Release (build, attest, publish) on a `v` tag |
+| `docs/coverage.json` | Contract coverage, read by the badge and checked by CI |
 | `docs/scout/reviewed.json` | Every Scout finding, with the decision and the reason |
 | `deployments/testnet.json` | Deployed contract IDs, Wasm hashes and their transactions |
 | `docs/evidence/` | Saved results of the testnet runs |
@@ -928,6 +1109,7 @@ Said plainly, so nothing here is mistaken for finished:
 - `tools/rpc-snapshot` (built here; uses [`soroban-ledger-snapshot`](https://crates.io/crates/soroban-ledger-snapshot) 30.0.0, [`stellar-xdr`](https://crates.io/crates/stellar-xdr) 30.0.0, [`ureq`](https://crates.io/crates/ureq))
 - [Scout](https://github.com/CoinFabrik/scout-audit) 0.3.19 and [`scout-actions`](https://github.com/CoinFabrik/scout-actions) v3.2 (security scan in CI)
 - [`actions/attest-build-provenance`](https://github.com/actions/attest-build-provenance) v4.2.2 and the [GitHub CLI](https://cli.github.com) (build attestation and its check)
+- [`cargo-llvm-cov`](https://github.com/taiki-e/cargo-llvm-cov) 0.9.4, installed in CI by [`taiki-e/install-action`](https://github.com/taiki-e/install-action) v2.91.3 (coverage)
 - [`@noble/post-quantum`](https://www.npmjs.com/package/@noble/post-quantum) 0.8.0 (ML-DSA-87 keys and signatures in JavaScript)
 - [`@noble/hashes`](https://www.npmjs.com/package/@noble/hashes) 2.5.0 (SHA-256 in JavaScript, in Node.js and the browser)
 - [`@stellar/stellar-sdk`](https://www.npmjs.com/package/@stellar/stellar-sdk) 17.5.0, Node.js 22

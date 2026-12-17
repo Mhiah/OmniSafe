@@ -1,0 +1,142 @@
+// Rechecks every claim in the README, with no keys and no account:
+//   npm run verify            # everything (about 2 minutes once the contracts have built)
+//   npm run verify -- --quick # skip the offline test suites (about 1.5 minutes)
+//
+// It only reads: it builds the contracts, runs the tests, and asks testnet
+// (RPC, Horizon), GitHub's attestation store and the public records repo.
+// Nothing is signed, sent or written anywhere. Needs Rust (rust-toolchain.toml),
+// Stellar CLI 30.0.1 and Node.js, as in the README's requirements.
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { LEDGERS_PER_DAY, TESTNET, deploymentEntries, ledgersLeft, tokenBalance } from './lib/omnisafe.mjs';
+import { RECORDS_REPO, RECORD_SCHEMA } from './lib/record.mjs';
+
+const ROOT = new URL('..', import.meta.url).pathname;
+const quick = process.argv.includes('--quick');
+const dep = JSON.parse(readFileSync(`${ROOT}deployments/testnet.json`, 'utf8'));
+const results = [];
+let section = '';
+const head = (s) => { section = s; console.log(`\n${s}`); };
+const check = (claim, ok, detail = '') => {
+  results.push({ section, claim, ok, detail });
+  console.log(`   ${ok ? 'PASS' : 'FAIL'}  ${claim}${detail ? ` (${detail})` : ''}`);
+  return ok;
+};
+// The Stellar CLI prints its results (Wasm hashes, attestations) to stderr, so
+// both streams are kept.
+const runAll = (cmd, args) => {
+  const r = spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 });
+  return { ok: r.status === 0, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.replace(/\x1b\[[0-9;]*m/g, '') };
+};
+const getJson = async (url, { allow404 = false } = {}) => {
+  for (let i = 1; ; i++) {
+    try {
+      const r = await fetch(url);
+      if (r.status === 404 && allow404) return null;
+      if (r.status === 429 || r.status >= 500) throw new Error(`HTTP ${r.status}`);
+      if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status} for ${url}`), { final: true });
+      return url.endsWith('.md') ? r.text() : r.json();
+    } catch (e) {
+      if (e.final || i >= 4) throw e;
+      await new Promise((res) => setTimeout(res, 1500 * i));
+    }
+  }
+};
+
+// ---------------------------------------------------------------- 1. build
+head('1. The code in this repo is the deployed code');
+const build = runAll('stellar', ['contract', 'build']);
+check('the contracts build', build.ok);
+for (const [name, key] of [['safe', 'safeWasmHash'], ['mover', 'moverWasmHash']]) {
+  check(`the ${name} builds to the Wasm hash in deployments/testnet.json`, build.out.includes(`Wasm Hash: ${dep[key]}`), dep[key].slice(0, 16) + '…');
+}
+
+// ---------------------------------------------------------------- 2. tests
+head('2. The tests pass');
+if (quick) {
+  console.log('   skipped (--quick)');
+} else {
+  const cargo = runAll('cargo', ['test']);
+  const counts = [...cargo.out.matchAll(/test result: ok\. (\d+) passed; (\d+) failed/g)].map((m) => Number(m[1]));
+  check('cargo test: every contract test passes', cargo.ok && !/test result: FAILED/.test(cargo.out), `${counts.reduce((a, b) => a + b, 0)} passed`);
+  const npm = runAll('npm', ['test']);
+  const pass = Number(npm.out.match(/^# pass (\d+)/m)?.[1] ?? 0);
+  const fail = Number(npm.out.match(/^# fail (\d+)/m)?.[1] ?? 1);
+  check('npm test: every client test passes', npm.ok && fail === 0, `${pass} passed`);
+}
+
+// ------------------------------------------------------- 3. on testnet now
+head('3. Testnet runs exactly that code, built and attested by GitHub');
+const hashOf = (id) => (runAll('stellar', ['contract', 'info', 'hash', '--contract-id', id, '--network', 'testnet']).out.match(/\b[0-9a-f]{64}\b/) ?? [])[0];
+check('the deployed mover has the mover hash', hashOf(dep.mover) === dep.moverWasmHash, dep.mover);
+const demo = JSON.parse(readFileSync(`${ROOT}docs/evidence/demo-latest.json`, 'utf8'));
+const demoSafe = demo.steps.find((s) => s.step === 'move')?.safe;
+check('a safe it created runs the safe hash', !!demoSafe && hashOf(demoSafe) === dep.safeWasmHash, demoSafe);
+for (const [what, args] of [['mover', ['--contract-id', dep.mover]], ['safe code', ['--wasm-hash', dep.safeWasmHash]]]) {
+  const info = runAll('stellar', ['contract', 'info', 'build', ...args, '--network', 'testnet']).out;
+  check(`GitHub's attestation for the ${what} names release ${dep.release}, built by release.yml from Mhiah/OmniSafe`,
+    /Attestation found/.test(info) && info.includes(`refs/tags/${dep.release}`) && info.includes('.github/workflows/release.yml') && info.includes('github.com/Mhiah/OmniSafe'),
+    (info.match(/Git Commit:\s*(\w{7})/) ?? [])[1] ?? 'no attestation');
+}
+const left = await ledgersLeft(deploymentEntries(dep).map((e) => e.key));
+check('the mover and the safe code are live on testnet (not archived)', left.every((l) => l !== null),
+  left.map((l) => (l === null ? 'archived' : `${(l / LEDGERS_PER_DAY).toFixed(0)} days left`)).join(', '));
+
+// ------------------------------------------------------- 4. transactions
+head('4. Every transaction linked in the README and the evidence happened, as described');
+const expected = new Map(); // hash -> expected success, where the evidence says
+// The current runs: the README's tables and the deployment point at these.
+const evidenceFiles = ['demo-latest.json', 'demo-2026-12-17T15-16.json', 'browser-proof.json', 'issuer-approval.json'];
+const refused = (s) => s.status === 'FAILED' || /(wrong|replaced)[ _]key/.test(s.step ?? '');
+for (const f of evidenceFiles) {
+  const e = JSON.parse(readFileSync(`${ROOT}docs/evidence/${f}`, 'utf8'));
+  for (const s of [...(e.steps ?? []), ...(e.results ?? [])]) {
+    if (s.hash) expected.set(s.hash, !refused(s));
+  }
+}
+for (const h of Object.values(dep.transactions)) expected.set(h, true);
+const readme = readFileSync(`${ROOT}README.md`, 'utf8');
+const linked = [...new Set([...readme.matchAll(/stellar\.expert\/explorer\/testnet\/tx\/([0-9a-f]{64})/g)].map((m) => m[1]))];
+for (const h of linked) if (!expected.has(h)) expected.set(h, null); // in the README only: must exist
+let found = 0; const missing = []; const wrong = [];
+for (const [h, want] of expected) {
+  const t = await getJson(`${TESTNET.horizonUrl}/transactions/${h}`, { allow404: true });
+  if (!t) { missing.push(h.slice(0, 6)); continue; }
+  found++;
+  if (want !== null && t.successful !== want) wrong.push(`${h.slice(0, 6)} ${t.successful ? 'succeeded' : 'failed'}`);
+}
+check(`all ${expected.size} transactions exist on testnet (${linked.length} linked in the README, the rest in docs/evidence and deployments)`,
+  missing.length === 0, missing.length ? `not found: ${missing.join(', ')}` : `${found} found on Horizon`);
+check('each succeeded or was refused exactly as the evidence says (refused spends failed on-chain, everything else succeeded)', wrong.length === 0, wrong.join('; '));
+
+// ------------------------------------------------------- 5. records
+head(`5. Every migration record in ${RECORDS_REPO} still holds on-chain`);
+const raw = (p) => `https://raw.githubusercontent.com/${RECORDS_REPO}/main/${p}`;
+const index = await getJson(raw('README.md'));
+const paths = [...new Set([...index.matchAll(/\]\((records\/[^)]+\.json)\)/g)].map((m) => m[1]))];
+check('the records repo lists records', paths.length > 0, `${paths.length} records`);
+for (const p of paths) {
+  const r = await getJson(raw(p));
+  const problems = [];
+  if (r.schema !== RECORD_SCHEMA) problems.push('unknown schema');
+  if (!r.nothingLeftBehind?.pass) problems.push('the record itself says something was left behind');
+  const move = await getJson(`${TESTNET.horizonUrl}/transactions/${r.transactions.move.hash}`, { allow404: true });
+  if (!move?.successful) problems.push('move transaction not found or failed');
+  const old = await getJson(`${TESTNET.horizonUrl}/accounts/${r.oldAccount}`, { allow404: true });
+  if (old) problems.push('the old account still exists');
+  for (const a of r.assets.filter((x) => x.kind === 'soroban')) {
+    const b = await tokenBalance(a.contract, r.oldAccount);
+    if (b !== 0n) problems.push(`${b} ${a.code} at the old address`);
+  }
+  check(`${p.split('/').pop()}: old account closed, nothing at the old address, move on-chain`, problems.length === 0, problems.join('; '));
+}
+
+// ---------------------------------------------------------------- summary
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length - failed.length} of ${results.length} claims rechecked and true.${quick ? ' (Tests skipped: --quick.)' : ''}`);
+console.log('Not rechecked here: the Scout scan (it needs Docker or its own install) and coverage (it needs cargo-llvm-cov); see their badges, docs/scout/reviewed.json and docs/coverage.json.');
+if (failed.length) {
+  console.log('\nFailed:');
+  failed.forEach((f) => console.log(`   ${f.section.split('.')[0]}. ${f.claim}${f.detail ? ` (${f.detail})` : ''}`));
+}
+process.exit(failed.length ? 1 : 0);

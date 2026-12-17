@@ -1,0 +1,36 @@
+# Line coverage of the contract code by `cargo test`, with cargo-llvm-cov.
+# Test files (test.rs, fuzz.rs, invariant.rs, replay.rs) are left out, so the
+# number is coverage of the contracts themselves. The badge reads
+# docs/coverage.json, and this job fails if that file no longer matches what
+# the tests measure. No keys, no secrets, nothing sent to the network.
+name: Coverage
+
+on:
+  push:
+    branches: ["**"]  # not on release tags
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  COVERAGE_IGNORE: '(test|fuzz|invariant|replay)\.rs$'
+
+jobs:
+  coverage:
+    name: cargo llvm-cov
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: rustup toolchain install && rustup component add llvm-tools-preview && rustc --version
+      - uses: stellar/stellar-cli@v30.0.1
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-llvm-cov@0.9.4
+      # The mover's tests deploy the built safe, so build first.
+      - run: stellar contract build
+      - name: Measure
+        run: cargo llvm-cov --workspace --ignore-filename-regex "$COVERAGE_IGNORE" --json --summary-only --output-path cov.json
+      - name: Check docs/coverage.json is current
+        run: node scripts/coverage-check.mjs cov.json

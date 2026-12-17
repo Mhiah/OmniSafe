@@ -16,6 +16,7 @@ docs/MESSAGES.md for the exact signed bytes.
 | `contracts/demo-token` | Demo only: a token that lives purely on Soroban (no trustline), used by the demo and mover tests |
 | `scripts/lib/omnisafe.mjs` | JavaScript client for Node.js and the browser: keys, messages, list, authorization check, move, spend, key changes, close |
 | `scripts/demo.mjs` | One-command testnet demo |
+| `scripts/verify-claims.mjs` | Rechecks the README's claims with no keys (`npm run verify`) |
 | `scripts/test/` | Offline JavaScript tests and the shared message vectors |
 | `scripts/browser/` | Browser proof page: the same client in a web page, with a testnet move |
 | `docs/MESSAGES.md` | Exact bytes each key signs |
@@ -45,7 +46,23 @@ npm install
 npm test     # 36 tests
 ```
 
-They check the same message vectors as the Rust tests
+To recheck every claim in README.md with no keys (build hashes, tests,
+deployed hashes, attestations, every linked transaction, every migration
+record):
+
+```bash
+npm run verify           # exits 1 if any claim fails; --quick skips the test suites
+```
+
+Contract coverage (needs `cargo install cargo-llvm-cov`; CI checks
+`docs/coverage.json` against it):
+
+```bash
+cargo llvm-cov --workspace --ignore-filename-regex '(test|fuzz|invariant|replay)\.rs$' --json --summary-only --output-path cov.json
+node scripts/coverage-check.mjs cov.json   # --write to update docs/coverage.json
+```
+
+The JavaScript tests check the same message vectors as the Rust tests
 (`scripts/test/vectors.json`), so the contract and the client build identical
 signed bytes.
 
