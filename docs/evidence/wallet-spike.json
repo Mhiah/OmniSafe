@@ -1,6 +1,40 @@
 {
-  "about": "Web app plan, step 1: can a wallet sign the move? Each run is one page load of web/spike (npm run spike). The Freighter run is added once Mia has done it.",
+  "about": "Web app plan, step 1: can a wallet sign the move? Each run is one page load of web/spike (npm run spike). Run 1 used the testnet-only test signer; run 2 is Mia's run with Freighter (now called Varial) in Chrome. Run 2 was rechecked on Horizon afterwards: see horizonCheck.",
   "runs": [
+    {
+      "network": "testnet",
+      "page": "wallet spike",
+      "signer": "Freighter via Stellar Wallets Kit 2.8.0",
+      "runIn": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "mover": "CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A",
+      "checks": [
+        { "check": "nothing blocks a full move", "pass": true, "detail": "" },
+        { "check": "the wallet was asked to sign exactly once", "pass": true, "detail": "1 request(s)" },
+        { "check": "the wallet signed the transaction it was given, unchanged", "pass": true, "detail": "" },
+        { "check": "the move succeeded on testnet", "pass": true, "detail": "29976 bytes sent" },
+        { "check": "the one signature authorized only the move", "pass": true, "detail": "" },
+        { "check": "XLM above the reserve is in the safe", "pass": true, "detail": "9998.3167162 XLM" },
+        { "check": "the keys were wiped from memory", "pass": true, "detail": "" }
+      ],
+      "oldAccount": "GBIHQ5WUID625QM6EGJL5UV6CHQKCXYQK5EPWD6MUSV3JPXAFGFG6YDO",
+      "safe": "CBKL6DARKQQWBZ5SLIAGMLN7KSIXJRKVS7WSXLKDUUA4CLHSLDQ6C57J",
+      "moveHash": "ccdb2878d4e7b34c0dcf2df5b40ccef923463a2d4b9fe7b7f3b2c5b7b0ed3d8d",
+      "envelopeBytes": 29976,
+      "signingRequests": [{ "sentBytes": 29904, "returnedBytes": 29976, "sameHash": true }],
+      "finished": "2026-12-17T19:50:37.180Z",
+      "result": "all 7 checks passed",
+      "horizonCheck": {
+        "checked": "2026-12-17",
+        "successful": true,
+        "sourceAccount": "GBIHQ5WUID625QM6EGJL5UV6CHQKCXYQK5EPWD6MUSV3JPXAFGFG6YDO",
+        "ledger": 6302689,
+        "signatures": 1,
+        "operations": "1 invoke_host_function (contract call)",
+        "envelopeBytes": 29976,
+        "feeChargedStroops": 5855124,
+        "oldAccountXlmLeft": "1.0977714"
+      }
+    },
     {
       "network": "testnet",
       "page": "wallet spike",
