@@ -22,21 +22,23 @@ export function Screen({ children, label }) {
   );
 }
 
-const BTN = 'flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-btn border px-[18px] font-semibold transition-[transform,opacity] duration-150 ease-out active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100';
+const BTN = 'flex items-center justify-center gap-2.5 rounded-btn border font-semibold transition-[transform,opacity] duration-150 ease-out active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100';
 
-export function Button({ primary = false, icon, busy = false, busyText, children, className = '', ...props }) {
+/** fit: as wide as its label and 44 px tall (beside a field), instead of full width and 52 px. */
+export function Button({ primary = false, fit = false, icon, busy = false, busyText, children, className = '', ...props }) {
   const look = primary ? 'border-accent bg-accent text-on-accent' : 'border-line bg-card text-ink';
+  const size = fit ? 'min-h-11 shrink-0 px-3.5' : 'min-h-[52px] w-full px-[18px]';
   return (
-    <button type="button" className={`${BTN} ${look} ${className}`} disabled={busy || props.disabled} aria-busy={busy || undefined} {...props}>
+    <button type="button" className={`${BTN} ${size} ${look} ${className}`} disabled={busy || props.disabled} aria-busy={busy || undefined} {...props}>
       {busy ? <Icon icon={faCircleNotch} spin /> : icon && <Icon icon={icon} />}
       <span>{busy && busyText ? busyText : children}</span>
     </button>
   );
 }
 
-export function Pill({ icon, children }) {
+export function Pill({ icon, children, className = '' }) {
   return (
-    <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-line bg-card px-[11px] text-[13px] font-medium text-muted">
+    <span className={`inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-card px-[11px] text-[13px] font-medium text-muted ${className}`}>
       {icon && <Icon icon={icon} />}{children}
     </span>
   );
