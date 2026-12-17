@@ -1088,6 +1088,9 @@ Said plainly, so nothing here is mistaken for finished:
 | `scripts/prove-issuer-approval.mjs` | The testnet proof for tokens that need the issuer's approval |
 | `scripts/test/` | Offline JavaScript tests and the message vectors shared with the Rust tests |
 | `scripts/browser/` | The browser proof page (`npm run browser-proof`) |
+| `web/spike/` | The wallet spike: a real wallet signs the move through Stellar Wallets Kit 2.8.0 (`npm run spike`; results in `docs/evidence/wallet-spike.json`) |
+| `plans/web-app/` | The web app plan: screens, design rules, build order and decisions |
+| `.npmrc` | `ignore-scripts=true`: no package runs its own install script |
 | `scripts/verify-claims.mjs` | Rechecks the README's claims with no keys (`npm run verify`) |
 | `scripts/scout-check.mjs` | Fails CI on any Scout finding not yet reviewed |
 | `scripts/coverage-check.mjs` | Fails CI if `docs/coverage.json` (the coverage badge) no longer matches the tests |

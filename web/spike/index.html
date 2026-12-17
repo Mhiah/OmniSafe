@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://stellar.creit.tech; connect-src 'self' https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org https://friendbot.stellar.org; base-uri 'none'; form-action 'none'">
+<title>OmniSafe wallet spike (testnet only)</title>
+<style>
+  body { font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; margin: 20px; max-width: 900px; }
+  .banner { border: 2px solid #8a6d00; padding: 10px 12px; margin-bottom: 16px; }
+  button { font: inherit; padding: 10px 16px; min-height: 44px; }
+  .head { font-weight: bold; margin-top: 12px; }
+  .pass { color: #116329; }
+  .fail { color: #b3261e; font-weight: bold; }
+  a { display: block; word-break: break-all; margin: 6px 0; }
+  pre { background: #f3f3f3; padding: 12px; overflow: auto; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="banner"><strong>TESTNET ONLY.</strong> This page moves everything in the connected testnet account into a new safe whose keys it throws away at the end. Use a new, empty testnet account. Nothing here is audited. Only public fingerprints are shown.</div>
+<h1>Can a wallet sign the move?</h1>
+<p id="mode"></p>
+<button id="go" type="button">Connect and run</button>
+<div id="log"></div>
+<h2>Evidence</h2>
+<pre id="evidence">not run yet</pre>
+<script type="module" src="dist/spike.js"></script>
+</body>
+</html>

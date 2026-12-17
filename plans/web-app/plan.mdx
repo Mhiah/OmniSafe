@@ -216,7 +216,7 @@ These rules hold on every screen, and each has a test.
 
 ## Build order
 
-1. **Wallet spike, before any screen.** One bare page where Freighter, connected through Stellar Wallets Kit 2.8.0, signs the 31.5 KB move transaction for a throwaway testnet account. The spike also lists every package that ends up in the bundle. This is the biggest unknown. If the wallet refuses a transaction that size, the screens change, so it comes first and its transaction link goes into the plan.
+1. **Wallet spike, before any screen.** One bare page where Freighter, connected through Stellar Wallets Kit 2.8.0, signs the 31.5 KB move transaction for a throwaway testnet account. The spike also lists every package that ends up in the bundle. Built as `web/spike/` (`npm run spike`). With the testnet-only signer it passed all 7 checks (move `d8f4a904…`, 29,976 bytes), and the bundle holds 22 packages, none from WalletConnect, Ledger or Trezor. The Freighter run is next. This is the biggest unknown. If the wallet refuses a transaction that size, the screens change, so it comes first and its transaction link goes into the plan.
 2. **Flow and keys, test-first.** `web/src/flow.js` and `web/src/keys.js` with their unit tests: no step opens before the one before it is done, backups must be checked before Review opens, and keys are wiped. No UI yet.
 3. **Design direction.** Two or three directions, following the rules above, shown on screens 1, 4 and 7 at 390 px and at desktop width. Mia picks one.
 4. **Screens one at a time, in order.** For each screen: build it, run the unit tests, then show old and new previews at both widths. Push only on "push".
@@ -227,7 +227,7 @@ These rules hold on every screen, and each has a test.
 
 <Callout id="risk-wallet" tone="risk">
 
-**Wallet signing is unproven at this size.** The move call carries two ML-DSA-87 public keys of 2,592 bytes each and two signatures of 4,627 bytes each (`migrateOp`), and the whole transaction is about 31.5 KB. No test has yet shown whether a wallet accepts and displays a transaction that size. Step 1 settles this.
+**Wallet signing is unproven at this size.** The move call carries two ML-DSA-87 public keys of 2,592 bytes each and two signatures of 4,627 bytes each (`migrateOp`). The spike's test-signer run sent 29,976 bytes for a move of XLM alone (`docs/evidence/wallet-spike.json`), and each token adds more. That run used the testnet-only signer, so it doesn't yet show whether a real wallet accepts and displays a transaction that size. Step 1 settles this.
 
 </Callout>
 
