@@ -186,6 +186,12 @@ The wallet already fits the library: `walletSigner(publicKey, signXdr)` in `scri
 
 </Callout>
 
+<Callout id="decision-backup" tone="decision">
+
+**Each key is saved as 24 words, written on paper, and nothing else.** Each key's 32-byte seed maps exactly to 24 BIP39 words through `@scure/bip39` 2.5.0, pinned. The words stay hidden until the user asks to see them. The page then asks for three of them at random positions and won't open Review until both keys are checked. Loading a key on screen 8 means typing its 24 words, and the key is wiped after that one action. No file, no password, and nothing saved on the device. A unit test runs seed to words to seed and checks the result is identical, for the test vectors and for random seeds. Decided by Mia on 2026-12-17.
+
+</Callout>
+
 ## Keys and privacy
 
 These rules hold on every screen, and each has a test.
@@ -251,17 +257,6 @@ These rules hold on every screen, and each has a test.
 <QuestionForm
   id="open-questions"
   questions={[
-    {
-      id: "backup-format",
-      title: "How does the user save each key?",
-      mode: "single",
-      options: [
-        { id: "words", label: "24 words per key, checked by typing three of them back", detail: "The 32-byte seed maps exactly to 24 BIP39 words (@scure/bip39 2.5.0, same author as the ML-DSA library already used). Nothing to store on the device.", recommended: true },
-        { id: "words-and-file", label: "24 words, plus an optional password-encrypted file", detail: "More convenient, but adds password handling and a file that could be copied." },
-        { id: "file", label: "Encrypted file only", detail: "No writing words down, but losing the file or the password loses the key." },
-      ],
-      required: true,
-    },
     {
       id: "ui-stack",
       title: "Which UI stack?",
