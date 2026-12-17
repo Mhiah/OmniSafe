@@ -41,8 +41,8 @@
 > Coverage workflow); `npm run verify` rechecks the README's claims with no
 > keys (15 of 15 on 2026-12-17).
 >
-> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 118/118 (41 client,
-> 77 web app), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
+> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 122/122 (42 client,
+> 80 web app), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
 > replay 3/3, wallet spike 7/7 with Freighter and 7/7 with the test signer,
 > Scout 26 findings all reviewed, `npm run verify` 15/15, CI green.
 >
@@ -131,10 +131,24 @@
 > replaced (`d008c206…`), the old words were then refused for a send and
 > the new ones sent 1 XLM (`3f6f01ba…`).
 >
-> **Next:** screen 8 part 3, Change the backup key and Recover
-> (`startBackupChange`, `cancelBackupChange`, `finishBackupChange`,
-> `startRecovery`, `cancelRecovery`, `finishRecovery`, `whenReady`); old and
-> new previews, pushed only on Mia's "push". `npm audit` lists 29 findings, all from the
+> Part 3, Change the backup key and Recover, is pushed
+> (`web/src/screens/KeyChange.jsx`, one component for both;
+> `pendingView`, `leftText`, `keyActionProblem` and `keyActionLanded` in
+> `safe.js`; in the client the `*Op` builders for start, stop and finish,
+> `noApprovalAsked`, and `networkTime`). Your safe's Keys card follows the
+> wireframe and shows a waiting change with its time left; a waiting
+> recovery also puts a warning at the top. Waits are counted on testnet's
+> clock (latest ledger close time): this machine's clock ran 64 s behind,
+> which first made a 60 s wait read "3 minutes". On testnet (60 s delay)
+> both changes were started, stopped, started again and finished
+> (`5907eb35…`, `fb884cb4…`), the wrong key was refused before signing for a
+> start and a stop, and the recovered key then sent 1 XLM (`8c6741ed…`).
+> Starting either change cost 0.09 to 0.1 XLM in fees, about 17 times a
+> rotate: not looked into yet, for step 6. Your safe with a recovery waiting
+> is 3 px over 844 at 390 px (31 px at 320); everything else fits.
+>
+> **Next:** plan step 5, the Playwright end-to-end test (a move, a close,
+> nothing left behind, one spend, one refused spend with the wrong key). `npm audit` lists 29 findings, all from the
 > wallets kit's other wallet modules (NEAR, Solana, Reown), the same before
 > and after Radix; to look at in step 6.
 >

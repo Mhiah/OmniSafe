@@ -8,6 +8,7 @@ import { Networks } from '@stellar/stellar-sdk';
 import {
   TxError, accountExists, chargedFee, checkApprovals, checkMigrateAuth, closeOps, fingerprint, fund, funderOf, inventory, lookUpTransaction, migrateOp,
   planXlm, prepareCall, prepareClassic, prepareSafeCall, rotateOp, safeAddressFor, safeState, safeTransferOp, sendAndWait, toHex, tokenBalance, xlmToken,
+  cancelBackupChangeOp, cancelRecoveryOp, finishBackupChangeOp, finishRecoveryOp, networkTime, noApprovalAsked, startBackupChangeOp, startRecoveryOp,
 } from '../../scripts/lib/omnisafe.mjs';
 import { createKeyStore, wipeOnLeave, withKeyFromWords } from './keys.js';
 import dep from '../../deployments/testnet.json' with { type: 'json' };
@@ -28,7 +29,10 @@ import { Verify } from './screens/Verify.jsx';
 import { verifyView } from './verify.js';
 import { Safe } from './screens/Safe.jsx';
 import { ReplaceMain } from './screens/ReplaceMain.jsx';
-import { feeAccountProblem, rotateKeyProblem, safeView, spendKeyProblem, whichKey } from './safe.js';
+import { KINDS, KeyChange } from './screens/KeyChange.jsx';
+import {
+  feeAccountProblem, keyActionLanded, keyActionProblem, pendingView, rotateKeyProblem, safeView, spendKeyProblem, whichKey,
+} from './safe.js';
 import { baseAccount } from './close.js';
 
 let kitReady = false;
@@ -72,7 +76,8 @@ async function workOutMove(address, sorobanTokens, keyStore, recoveryDelay, seen
 const NO_REVIEW = { view: null, inv: null, loading: false, error: null, delay: null };
 const NO_CLOSE = { view: null, loading: false, error: null, funder: null, sent: null };
 const NO_VERIFY = { view: null, loading: false, error: null };
-const NO_SAFE = { balances: null, keys: null, loading: false, error: null };
+const NO_SAFE = { balances: null, keys: null, state: null, loading: false, error: null };
+const refused = (problem) => new TxError('refused to sign', { problems: [problem] });
 const NO_NEW_KEY = { fingerprint: null, checked: false };
 const hexOf = (b) => (b ? toHex(b) : null);
 const NO_FEE = { address: null, busy: false, problem: null };
@@ -148,6 +153,25 @@ export function App({ keyStore }) {
   const [newMain, setNewMain] = useState(NO_NEW_KEY);
   const rotateTx = useOneTransaction(lookUpTransaction);
   const [replaced, setReplaced] = useState(null); // { fingerprint, onChain }
+  // The time-locked changes (backup change, recovery): one at a time, its
+  // result read back from testnet; a clock ticks while one is waiting.
+  const keyTx = useOneTransaction(lookUpTransaction);
+  const [keyAction, setKeyAction] = useState(null);
+  const [landed, setLanded] = useState(null);
+  const [newChange, setNewChange] = useState(NO_NEW_KEY);
+  // The time locks run on testnet's clock: this device's clock, corrected by
+  // how far it is from testnet's latest ledger (read with the safe).
+  const clockOffset = useRef(0);
+  const netNow = () => Date.now() / 1000 + clockOffset.current;
+  const [now, setNow] = useState(netNow);
+  const pending = safeHold.state ? pendingView(safeHold.state, now) : null;
+  const ticking = state.step === 'safe' && Boolean(pending?.backup || pending?.recovery);
+  useEffect(() => {
+    if (!ticking) return undefined;
+    setNow(netNow());
+    const i = setInterval(() => setNow(netNow()), 1000);
+    return () => clearInterval(i);
+  }, [ticking]);
 
   async function connectWith(kind, make) {
     setBusy(kind);
@@ -303,12 +327,15 @@ export function App({ keyStore }) {
       const { safe, before } = moveSigned.current;
       const assets = [{ code: 'XLM', contract: xlmToken(), decimals: 7 }, ...before.tokens.map((t) => ({ code: t.code, contract: t.contract, decimals: t.decimals }))];
       const reader = feeAccount.current?.address;
-      const [rows, st] = await Promise.all([
+      const [rows, st, net] = await Promise.all([
         Promise.all(assets.map(async (a) => ({ ...a, balance: await tokenBalance(a.contract, safe, reader) }))),
         safeState(safe, reader),
+        networkTime().catch(() => null), // without it, this device's clock is used
       ]);
       if (run !== safeRead.current) return;
-      setSafeHold({ balances: safeView(rows), keys: { main: hexOf(st.mainKey), backup: hexOf(st.backupKey) }, loading: false, error: null });
+      if (net !== null) clockOffset.current = net - Date.now() / 1000;
+      setNow(netNow());
+      setSafeHold({ balances: safeView(rows), keys: { main: hexOf(st.mainKey), backup: hexOf(st.backupKey) }, state: st, loading: false, error: null });
     } catch {
       if (run !== safeRead.current) return;
       setSafeHold((s) => ({ ...s, loading: false, error: READ_FAILED }));
@@ -396,6 +423,75 @@ export function App({ keyStore }) {
     });
   }
 
+  /**
+   * One step of a time-locked key change: `kind` 'backup' or 'recovery',
+   * `action` one of the safe's calls. A key typed in exists only inside
+   * this (made from its words, checked against the safe, used, wiped); the
+   * new key of a start is wiped once the change is under way. Calls that
+   * ask the safe's approval get it from the main key (prepareSafeCall); the
+   * rest carry their signatures in their arguments, and the fee account is
+   * refused if they ask it to approve anything.
+   */
+  function keyChange(kind, action, words) {
+    const { safe } = moveSigned.current;
+    const payer = feeAccount.current;
+    const { slot } = KINDS[kind];
+    const fpOf = (k) => toHex(fingerprint(k.publicKey));
+    const plainCall = (op) => prepareCall(payer.address, op, { checkSimulation: noApprovalAsked });
+    let expected = null;
+    setKeyAction(action);
+    setLanded(null);
+    keyTx.run({
+      prepare: async () => {
+        const st = await safeState(safe, payer.address);
+        if (action === 'finishBackupChange' || action === 'finishRecovery') {
+          expected = hexOf(action === 'finishBackupChange' ? st.pendingBackup : st.recoveryKey);
+          return plainCall(action === 'finishBackupChange' ? finishBackupChangeOp({ safe }) : finishRecoveryOp({ safe }));
+        }
+        return withKeyFromWords(words, async (typedKey) => {
+          const typed = whichKey(fpOf(typedKey), st);
+          if (action === 'cancelBackupChange' || action === 'cancelRecovery') {
+            const problem = keyActionProblem(action, typed);
+            if (problem) throw refused(problem);
+            return action === 'cancelBackupChange'
+              ? plainCall(cancelBackupChangeOp({ safe, backup: typedKey, nonce: st.nonce, pending: st.pendingBackup }))
+              : prepareSafeCall(payer.address, safe, cancelRecoveryOp({ safe }), typedKey);
+          }
+          return newKeys.useOne(slot, async (incoming) => {
+            const problem = keyActionProblem(action, typed, whichKey(fpOf(incoming), st));
+            if (problem) throw refused(problem);
+            expected = fpOf(incoming);
+            return action === 'startBackupChange'
+              ? prepareSafeCall(payer.address, safe, startBackupChangeOp({ safe, newKey: incoming, nonce: st.nonce }), typedKey)
+              : plainCall(startRecoveryOp({ safe, newKey: incoming, backup: typedKey, nonce: st.nonce }));
+          });
+        });
+      },
+      sign: (tx) => payer.signer.signTransaction(tx),
+      send: (signed) => sendAndWait(signed),
+      onOutcome: async (status) => {
+        if (status !== 'SUCCESS') return;
+        if (action.startsWith('start')) newKeys.wipe(slot);
+        try {
+          setLanded(keyActionLanded(action, await safeState(safe, payer.address), expected));
+        } catch {
+          setLanded(false);
+        }
+        readSafe();
+      },
+    });
+  }
+
+  /** Leaves a key change screen: a new key not yet in the safe is wiped. */
+  function leaveKeyChange() {
+    if (!keyTx.reset({ startAgain: keyTx.result?.status === 'SUCCESS' })) return;
+    newKeys.wipeAll();
+    setNewChange(NO_NEW_KEY);
+    setKeyAction(null);
+    setLanded(null);
+    setSafePage('home');
+  }
+
   /** Leaves the Replace screen: a new key not yet in the safe is wiped. */
   function leaveReplace() {
     if (!rotateTx.reset({ startAgain: rotateTx.result?.status === 'SUCCESS' })) return;
@@ -411,6 +507,10 @@ export function App({ keyStore }) {
     setNewMain(NO_NEW_KEY);
     rotateTx.reset({ startAgain: true });
     setReplaced(null);
+    keyTx.reset({ startAgain: true });
+    setNewChange(NO_NEW_KEY);
+    setKeyAction(null);
+    setLanded(null);
     setSafePage('home');
     reviewRun.current++;
     setReview(NO_REVIEW);
@@ -589,6 +689,32 @@ export function App({ keyStore }) {
 
   const kind = account.current?.kind;
   const closedTo = state.close.destination ? baseAccount(state.close.destination) : null;
+  if (safePage === 'backup' || safePage === 'recovery') {
+    return (
+      <KeyChange
+        kind={safePage}
+        safe={moveSigned.current?.safe}
+        accountKind={kind}
+        feeKind={kind}
+        pending={pending?.[safePage] ?? null}
+        delay={Number(safeHold.state?.recoveryDelay ?? 0)}
+        store={newKeys}
+        newKey={newChange}
+        onMade={(_, fingerprint) => setNewChange({ fingerprint, checked: false })}
+        onChecked={() => setNewChange((k) => ({ ...k, checked: true }))}
+        tx={keyTx}
+        action={keyAction}
+        landed={landed}
+        onStart={({ words }) => keyChange(safePage, KINDS[safePage].start, words)}
+        onStop={({ words }) => keyChange(safePage, KINDS[safePage].stop, words)}
+        onFinish={() => keyChange(safePage, KINDS[safePage].finish)}
+        onAgain={() => keyTx.reset()}
+        onCheckAgain={keyTx.checkAgain}
+        onBack={leaveKeyChange}
+        onDone={leaveKeyChange}
+      />
+    );
+  }
   if (safePage === 'replace') {
     return (
       <ReplaceMain
@@ -615,6 +741,7 @@ export function App({ keyStore }) {
       accountKind={kind}
       balances={safeHold.balances}
       keys={safeHold.keys}
+      pending={pending}
       loading={safeHold.loading}
       error={safeHold.error}
       fee={fee.address}
@@ -631,6 +758,8 @@ export function App({ keyStore }) {
       onSendMore={() => spendTx.reset({ startAgain: spendTx.result?.status === 'SUCCESS' })}
       onCheckAgain={spendTx.checkAgain}
       onReplaceMain={() => setSafePage('replace')}
+      onChangeBackup={() => setSafePage('backup')}
+      onRecover={() => setSafePage('recovery')}
     />
   );
 }

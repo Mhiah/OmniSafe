@@ -1,13 +1,13 @@
 // Screen 8, Use the safe: what it holds, the account that pays its fees, its
 // keys, and sending from it. A send is approved by the main key, loaded from
 // its 24 words for that one send and wiped after; the fee account only signs
-// to pay. Replacing the main key is its own screen (ReplaceMain.jsx).
+// to pay. Each key change is its own screen (ReplaceMain.jsx, KeyChange.jsx).
 import { useId, useRef, useState } from 'react';
 import {
-  faArrowRight, faArrowsRotate, faCircleCheck, faCircleExclamation, faFlask, faKey, faPaperPlane, faRotateRight, faWallet,
+  faArrowRight, faArrowsRotate, faChevronRight, faCircleCheck, faCircleExclamation, faClock, faFlask, faPaperPlane, faRotateRight, faTriangleExclamation, faWallet,
 } from '@fortawesome/free-solid-svg-icons';
 import { amountText } from '../holdings.js';
-import { spendCheck } from '../safe.js';
+import { leftText, spendCheck } from '../safe.js';
 import { Button, Card, Header, Icon, Notice, Screen, short } from '../ui.jsx';
 import { TxLink } from './tx.jsx';
 import { Confirm, Outcome, RETRY, WordsField, groups, sentence, wordsProblem } from './safe-parts.jsx';
@@ -25,7 +25,7 @@ function FeeAccount({ fee, feeKind, suggestion, busy, problem, onUseWallet, onUs
     return (
       <Card className="gap-1">
         <small className="text-sm text-muted">Fees are paid by</small>
-        <span><span className="num">{short(fee, 4, 4)}</span> {feeKind === 'test' ? 'a test account, funded by Friendbot' : 'in your wallet'}</span>
+        <span><span className="num">{short(fee, 4, 4)}</span> {feeKind === 'test' ? 'a Friendbot test account' : 'in your wallet'}</span>
       </Card>
     );
   }
@@ -45,15 +45,34 @@ function FeeAccount({ fee, feeKind, suggestion, busy, problem, onUseWallet, onUs
   );
 }
 
-/** The safe's two keys, by fingerprint, as testnet has them now. */
-function SafeKeys({ keys }) {
+/**
+ * The safe's two keys, by fingerprint, as testnet has them now, and what
+ * can be done with them. A change that is waiting says so, and when.
+ */
+function SafeKeys({ keys, pending, disabled, onReplaceMain, onChangeBackup, onRecover }) {
+  const wait = (p) => (p.ready ? 'ready to finish' : `${leftText(p.left)} left`);
+  const actions = [
+    ['Replace the main key', onReplaceMain, null],
+    [pending?.backup ? `Backup change: ${wait(pending.backup)}` : 'Change the backup key', onChangeBackup, pending?.backup],
+    [pending?.recovery ? `Recovery: ${wait(pending.recovery)}` : 'Lost the main key? Recover', onRecover, pending?.recovery],
+  ];
   return (
     <Card flush>
       <ul className="m-0 list-none p-0" aria-label="The safe's keys">
         {[['main', 'Main key'], ['backup', 'Backup key']].map(([k, label]) => (
-          <li key={k} className="flex items-baseline gap-3 border-b border-line px-4 py-3 last:border-b-0">
+          <li key={k} className="flex items-baseline gap-3 border-b border-line px-4 py-2">
             <span className="flex-1 font-semibold">{label}</span>
             <span className="num whitespace-nowrap text-sm text-muted">{keys?.[k] ? groups(keys[k]) : '…'}</span>
+          </li>
+        ))}
+        {actions.map(([label, onClick, waiting]) => (
+          <li key={label} className="border-b border-line last:border-b-0">
+            <button type="button" disabled={disabled} onClick={onClick}
+              className={`flex min-h-11 w-full items-center gap-3 px-4 text-left disabled:opacity-50 ${waiting ? 'font-semibold text-warn' : ''}`}>
+              {waiting && <Icon icon={faClock} />}
+              <span className="flex-1">{label}</span>
+              <Icon icon={faChevronRight} className="text-muted" />
+            </button>
           </li>
         ))}
       </ul>
@@ -68,7 +87,7 @@ function SafeKeys({ keys }) {
  * tx: the page's hold on one send. onSend({ contract, amount, to, words })
  * starts a send; the words go no further than preparing it.
  */
-export function Safe({ safe, accountKind, balances, keys, loading, error, fee, feeKind, feeBusy, feeProblem, suggestion, tx, sent, onUseWallet, onUseTest, onRefresh, onSend, onSendMore, onCheckAgain, onReplaceMain }) {
+export function Safe({ safe, accountKind, balances, keys, pending, loading, error, fee, feeKind, feeBusy, feeProblem, suggestion, tx, sent, onUseWallet, onUseTest, onRefresh, onSend, onSendMore, onCheckAgain, onReplaceMain, onChangeBackup, onRecover }) {
   const [mode, setMode] = useState('home');
   const [contract, setContract] = useState('');
   const [amount, setAmount] = useState('');
@@ -76,7 +95,7 @@ export function Safe({ safe, accountKind, balances, keys, loading, error, fee, f
   const [problem, setProblem] = useState(null);
   const [wordsWrong, setWordsWrong] = useState(null);
   const [confirming, setConfirming] = useState(false);
-  const [pending, setPending] = useState(null); // { asset, amount, to }: what the dialog shows
+  const [toSend, setToSend] = useState(null); // { asset, amount, to }: what the dialog shows
   const words = useRef(null); // the 24 words stay in the field, never in React state
   const ids = { what: useId(), amount: useId(), to: useId(), words: useId() };
   const status = tx.result?.status;
@@ -90,14 +109,14 @@ export function Safe({ safe, accountKind, balances, keys, loading, error, fee, f
     const w = wordsProblem(words.current?.value ?? '');
     setWordsWrong(w);
     if (c.problem || w) return;
-    setPending({ asset, amount: c.amount, to: to.trim() });
+    setToSend({ asset, amount: c.amount, to: to.trim() });
     setConfirming(true);
   }
 
   function send() {
     const typed = words.current.value;
     words.current.value = ''; // gone from the page; the key lives only while the send is prepared
-    onSend({ contract: pending.asset.contract, amount: pending.amount, to: pending.to, words: typed });
+    onSend({ contract: toSend.asset.contract, amount: toSend.amount, to: toSend.to, words: typed });
   }
 
   const back = () => { setMode('home'); setProblem(null); setWordsWrong(null); if (words.current) words.current.value = ''; };
@@ -109,7 +128,7 @@ export function Safe({ safe, accountKind, balances, keys, loading, error, fee, f
 
       <div className="flex flex-col gap-1">
         <h2 className="text-h2 font-semibold">{sending ? 'Send from your safe' : 'Your safe'}</h2>
-        {!sending && <p className="text-muted">Everything from the old account is here, held by your ML-DSA-87 keys.</p>}
+        {!sending && !pending?.recovery && <p className="text-muted">Everything from the old account is here, held by your ML-DSA-87 keys.</p>}
       </div>
 
       {error && <Notice icon={faCircleExclamation} title="Couldn't read your safe">{error}</Notice>}
@@ -117,6 +136,11 @@ export function Safe({ safe, accountKind, balances, keys, loading, error, fee, f
 
       {!sending && balances && (
         <>
+          {pending?.recovery && (
+            <Notice icon={faTriangleExclamation} title="A recovery is waiting">
+              Didn't start it? Stop it with your main key, below.
+            </Notice>
+          )}
           <Card flush aria-busy={loading || undefined} className={loading ? 'opacity-50' : ''}>
             <ul className="m-0 list-none p-0" aria-label="What the safe holds">
               {balances.map((b) => (
@@ -128,7 +152,7 @@ export function Safe({ safe, accountKind, balances, keys, loading, error, fee, f
             </ul>
           </Card>
           <FeeAccount fee={fee} feeKind={feeKind} suggestion={suggestion} busy={feeBusy} problem={feeProblem} onUseWallet={onUseWallet} onUseTest={onUseTest} />
-          <SafeKeys keys={keys} />
+          <SafeKeys keys={keys} pending={pending} disabled={!fee || loading || !keys} onReplaceMain={onReplaceMain} onChangeBackup={onChangeBackup} onRecover={onRecover} />
         </>
       )}
 
@@ -176,7 +200,6 @@ export function Safe({ safe, accountKind, balances, keys, loading, error, fee, f
       <span className="flex-1" />
       <div className="flex flex-col gap-2.5">
         {!sending && balances && <Button primary icon={faPaperPlane} disabled={!fee || loading} onClick={() => setMode('send')}>Send</Button>}
-        {!sending && balances && <Button icon={faKey} disabled={!fee || loading || !keys} onClick={onReplaceMain}>Replace the main key</Button>}
         {!sending && (error || balances) && <Button icon={faArrowsRotate} busy={loading} busyText="Reading…" onClick={onRefresh}>Read the safe again</Button>}
         {sending && status === 'SUCCESS' && <Button primary icon={faArrowRight} onClick={() => { onSendMore(); setMode('home'); setAmount(''); setTo(''); }}>Back to your safe</Button>}
         {sending && status === 'UNKNOWN' && <Button icon={faArrowsRotate} busy={tx.checking} busyText="Asking testnet…" onClick={onCheckAgain}>Check again</Button>}
@@ -185,10 +208,10 @@ export function Safe({ safe, accountKind, balances, keys, loading, error, fee, f
           <Confirm
             open={confirming} onOpenChange={setConfirming}
             trigger={<Button primary icon={faPaperPlane} disabled={!amount || !to} onClick={review}>Review the send</Button>}
-            title={`Send ${pending ? `${amountText(pending.amount, pending.asset.decimals)} ${pending.asset.code}` : ''}?`}
+            title={`Send ${toSend ? `${amountText(toSend.amount, toSend.asset.decimals)} ${toSend.asset.code}` : ''}?`}
             action={feeKind === 'test' ? 'Send it' : 'Send it, my wallet pays the fee'} actionIcon={faPaperPlane} onAction={send}
           >
-            <p>Your main key approves sending it from the safe to <span className="num break-all">{pending?.to}</span>. {sentence(signer)} then signs to pay the network fee, and only that.</p>
+            <p>Your main key approves sending it from the safe to <span className="num break-all">{toSend?.to}</span>. {sentence(signer)} then signs to pay the network fee, and only that.</p>
             <p className="text-sm text-muted">Check the address: what's sent to the wrong one can't be called back.</p>
           </Confirm>
         )}

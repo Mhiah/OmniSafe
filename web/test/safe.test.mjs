@@ -4,7 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Keypair, StrKey } from '@stellar/stellar-sdk';
 import { fingerprint, newKey, toHex, xlmToken } from '../../scripts/lib/omnisafe.mjs';
-import { feeAccountProblem, rotateKeyProblem, safeView, spendCheck, spendKeyProblem, whichKey } from '../src/safe.js';
+import {
+  feeAccountProblem, keyActionLanded, keyActionProblem, leftText, pendingView, rotateKeyProblem, safeView, spendCheck, spendKeyProblem, whichKey,
+} from '../src/safe.js';
 
 const SAFE = StrKey.encodeContract(new Uint8Array(32).fill(4));
 const OLD = Keypair.random().publicKey();
@@ -65,4 +67,53 @@ test('only the current main key replaces itself, and the new key must be neither
   assert.match(rotateKeyProblem(null, null), /not a key of this safe/);
   assert.match(rotateKeyProblem('main', 'main'), /already the main key/);
   assert.match(rotateKeyProblem('main', 'backup'), /new key is the backup key/);
+});
+
+test('each key change is approved only by its own key, and brings in a key the safe doesn\'t use', () => {
+  assert.equal(keyActionProblem('startBackupChange', 'main', null), null);
+  assert.match(keyActionProblem('startBackupChange', 'backup', null), /backup key's words\. Changing the backup key needs the current main key's words\. Nothing was signed/);
+  assert.equal(keyActionProblem('cancelBackupChange', 'backup'), null);
+  assert.match(keyActionProblem('cancelBackupChange', 'main'), /main key's words\. Stopping a backup change needs the backup key's words/);
+  assert.equal(keyActionProblem('startRecovery', 'backup', null), null);
+  assert.match(keyActionProblem('startRecovery', 'main', null), /main key's words\. Recovery needs the backup key's words/);
+  assert.match(keyActionProblem('startRecovery', 'backup', 'backup'), /new key is the backup key/);
+  assert.match(keyActionProblem('startBackupChange', 'main', 'main'), /already the main key/);
+  assert.equal(keyActionProblem('cancelRecovery', 'main'), null);
+  assert.match(keyActionProblem('cancelRecovery', 'backup'), /Stopping a recovery needs the current main key's words/);
+  assert.match(keyActionProblem('cancelRecovery', null), /not a key of this safe\. Type the current main key's words/);
+});
+
+test('a key change counts as done only when testnet\'s state shows it', () => {
+  const a = new Uint8Array(32).fill(1);
+  const b = new Uint8Array(32).fill(2);
+  const hexA = '01'.repeat(32);
+  const none = { mainKey: b, backupKey: b, pendingBackup: null, recoveryKey: null };
+  assert.equal(keyActionLanded('startBackupChange', { ...none, pendingBackup: a }, hexA), true);
+  assert.equal(keyActionLanded('startBackupChange', none, hexA), false);
+  assert.equal(keyActionLanded('startRecovery', { ...none, recoveryKey: a }, hexA), true);
+  assert.equal(keyActionLanded('startRecovery', { ...none, recoveryKey: b }, hexA), false, 'another key is waiting');
+  assert.equal(keyActionLanded('cancelBackupChange', none), true);
+  assert.equal(keyActionLanded('cancelBackupChange', { ...none, pendingBackup: a }), false);
+  assert.equal(keyActionLanded('cancelRecovery', { ...none, recoveryKey: a }), false);
+  assert.equal(keyActionLanded('finishBackupChange', { ...none, backupKey: a }, hexA), true);
+  assert.equal(keyActionLanded('finishBackupChange', { ...none, backupKey: a, pendingBackup: a }, hexA), false);
+  assert.equal(keyActionLanded('finishRecovery', { ...none, mainKey: a }, hexA), true);
+  assert.equal(keyActionLanded('finishRecovery', none, hexA), false);
+});
+
+test('a waiting change is ready only once its time, and a few seconds more, has passed', () => {
+  const fp = new Uint8Array(32).fill(0xab);
+  const state = { pendingBackup: fp, backupReadyAt: 1000n, recoveryKey: null, recoveryReadyAt: 0n };
+  assert.deepEqual(pendingView(state, 900), { backup: { fingerprint: 'ab'.repeat(32), readyAt: 1000, left: 106, ready: false }, recovery: null });
+  assert.equal(pendingView(state, 1005).backup.ready, false, 'testnet\'s clock may trail');
+  assert.equal(pendingView(state, 1006).backup.ready, true);
+  assert.deepEqual(pendingView({ pendingBackup: null, backupReadyAt: 0n, recoveryKey: fp, recoveryReadyAt: 5n }, 100).recovery.ready, true);
+  assert.equal(leftText(1), '1 second');
+  assert.equal(leftText(45), '45 seconds');
+  assert.equal(leftText(75), '75 seconds', 'a short wait is said in seconds');
+  assert.equal(leftText(121), '3 minutes');
+  assert.equal(leftText(7_200), '2 hours');
+  assert.equal(leftText(7 * 86_400 - 30), '7 days');
+  assert.equal(leftText(90_061), '1 day, 1 hour');
+  assert.equal(leftText(0), 'none');
 });

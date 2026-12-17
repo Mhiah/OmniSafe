@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import { ml_dsa87 } from '@noble/post-quantum/ml-dsa.js';
 import { Address, Keypair, Operation, StrKey, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
 import {
-  CONTEXT, approvalMessages, fingerprint, fmt, fmtUnits, keyMessage, migrateAuthProblems, networkId, newKey, parseUnits, rotateOp, setupMessage,
-  signMl, xlmToken,
+  CONTEXT, approvalMessages, cancelBackupChangeOp, cancelRecoveryOp, finishBackupChangeOp, finishRecoveryOp, fingerprint, fmt, fmtUnits, keyMessage,
+  migrateAuthProblems, networkId, newKey, noApprovalAsked, parseUnits, rotateOp, setupMessage, signMl, startBackupChangeOp, startRecoveryOp, xlmToken,
 } from '../lib/omnisafe.mjs';
 
 const vectors = JSON.parse(readFileSync(new URL('./vectors.json', import.meta.url), 'utf8'));
@@ -116,6 +116,48 @@ test('the rotate call carries the new key and its signature at the safe\'s curre
   const fp = fingerprint(k.publicKey);
   assert.equal(ml_dsa87.verify(sig, keyMessage(v.safe, 'rotate', 5n, fp), k.publicKey, { context: CONTEXT }), true);
   assert.equal(ml_dsa87.verify(sig, keyMessage(v.safe, 'rotate', 6n, fp), k.publicKey, { context: CONTEXT }), false, 'another nonce');
+});
+
+test('the backup change and recovery calls carry exactly the keys and signatures the safe checks, at its nonce', () => {
+  const safe = vectors.rotate.safe;
+  const f = (o, key) => (typeof o?.[key] === 'function' ? o[key]() : o?.[key]);
+  const callOf = (op) => {
+    const c = f(f(Operation.fromXDRObject(op), 'func'), 'invokeContract');
+    assert.equal(Address.fromScAddress(f(c, 'contractAddress')).toString(), safe);
+    return { fn: f(c, 'functionName').toString(), args: f(c, 'args').map((a) => Buffer.from(scValToNative(a))) };
+  };
+  const ok = (sig, action, nonce, fp, k) => ml_dsa87.verify(sig, keyMessage(safe, action, nonce, fp), k.publicKey, { context: CONTEXT });
+  const newKeyFor = newKey(Buffer.alloc(32, 11));
+  const backup = newKey(Buffer.alloc(32, 12));
+  const fp = fingerprint(newKeyFor.publicKey);
+
+  const start = callOf(startBackupChangeOp({ safe, newKey: newKeyFor, nonce: 3n }));
+  assert.equal(start.fn, 'start_backup_change');
+  assert.equal(start.args.length, 2);
+  assert.equal(hex(start.args[0]), hex(newKeyFor.publicKey));
+  assert.ok(ok(start.args[1], 'start_backup_change', 3n, fp, newKeyFor));
+  assert.ok(!ok(start.args[1], 'start_backup_change', 4n, fp, newKeyFor), 'another nonce');
+
+  const pending = Buffer.alloc(32, 5);
+  const cancel = callOf(cancelBackupChangeOp({ safe, backup, nonce: 4n, pending }));
+  assert.equal(cancel.fn, 'cancel_backup_change');
+  assert.equal(hex(cancel.args[0]), hex(backup.publicKey));
+  assert.ok(ok(cancel.args[1], 'cancel_backup_change', 4n, pending, backup), 'signed over the pending fingerprint');
+  assert.ok(!ok(cancel.args[1], 'cancel_backup_change', 4n, fp, backup));
+
+  const rec = callOf(startRecoveryOp({ safe, newKey: newKeyFor, backup, nonce: 7n }));
+  assert.equal(rec.fn, 'start_recovery');
+  assert.equal(rec.args.length, 4);
+  assert.equal(hex(rec.args[0]), hex(newKeyFor.publicKey));
+  assert.equal(hex(rec.args[2]), hex(backup.publicKey));
+  assert.ok(ok(rec.args[1], 'start_recovery', 7n, fp, newKeyFor), 'the new key signs');
+  assert.ok(ok(rec.args[3], 'start_recovery', 7n, fp, backup), 'the backup key signs the same message');
+
+  for (const [op, fn] of [[finishBackupChangeOp, 'finish_backup_change'], [finishRecoveryOp, 'finish_recovery'], [cancelRecoveryOp, 'cancel_recovery']]) {
+    assert.deepEqual(callOf(op({ safe })), { fn, args: [] });
+  }
+  assert.deepEqual(noApprovalAsked({ result: { auth: [] } }), []);
+  assert.equal(noApprovalAsked({ result: { auth: [{}] } }).length, 1);
 });
 
 test('amounts format as XLM with 7 decimals', () => {

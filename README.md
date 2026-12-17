@@ -603,9 +603,9 @@ every push and fails if the number in
 [`docs/coverage.json`](docs/coverage.json), which the badge shows, no longer
 matches.
 
-`npm test` runs 118 offline tests: 41 of the JavaScript client and 77 of the web app's step flow, key handling, wallet connection, holdings view, review, signing, close, check and safe (`npm run test:web` runs only those 77). The client tests cover:
+`npm test` runs 122 offline tests: 42 of the JavaScript client and 80 of the web app's step flow, key handling, wallet connection, holdings view, review, signing, close, check and safe (`npm run test:web` runs only those 80). The client tests cover:
 - ML-DSA-87 key and signature sizes, the `omnisafe/v1` context, a flipped bit failing, and the signed messages (setup, rotate, backup change and its cancel) matching the same vectors the Rust tests check.
-- The safe's `rotate` call (`rotateOp`, used to replace the main key) carries exactly the new key and its signature, which is valid at the safe's current nonce and at no other.
+- The safe's `rotate` call (`rotateOp`, used to replace the main key) carries exactly the new key and its signature, which is valid at the safe's current nonce and at no other. The backup change and recovery calls (start, stop, finish) carry exactly the keys and signatures the safe checks, at its nonce: a stop is signed over the waiting key's fingerprint, and a recovery by both the backup key and the new key; a call that should ask no approval is refused if it asks the fee account for one.
 - Balances parse exactly, including the largest possible classic balance, which floating point would round.
 - Issuer approval: a token whose issuer hasn't approved the safe, and a frozen holding, each stop the move with a message naming what to do; clawback only warns; an ordinary token raises nothing.
 - What the move's signature authorizes: the exact expected tree passes; a token that asks for more authorization inside its transfer, an unlisted contract, a transfer to anywhere but the safe, a wrong amount, a missing token, a different root call or another owner is each refused.
@@ -627,7 +627,7 @@ The web app tests (`web/test/`) cover:
 - Signing (`web/src/sign.js`, screen 5, against a stand-in network and wallet): the move is checked, then signed, then its hash noted, then sent, in that order; a check that finds anything beyond the move, a needed restore or a failure while building stops before the wallet is asked; a wallet that says no sends nothing; every answer from the network becomes one plain outcome, and with no answer the hash is kept to ask about that same transaction; the step flow then refuses a second signature, while a failed, expired or refused move allows one; and a later look calls a transaction expired only well past its time limit.
 - The close (`web/src/close.js`, screen 6): it sends all the old account's XLM less the fee (the base fee for each trustline removed and for the merge), and removes every trustline while Soroban tokens, which have none, are left out; a token that arrived since the move, an account blocker or too little XLM for the fee stops it; an account already gone can't be closed again; the last XLM goes only to a G or M address that exists on testnet and isn't the old account (an M address is checked by the account behind it, and a refused address is never looked up); and the close transaction sets each trustline to zero, then merges into the address given, an exchange's M address kept whole.
 - The check (`web/src/verify.js`, screen 7), built on the same [migration record](#migration-records) as `npm run demo`: a complete move and close says nothing was left behind, with every XLM accounted for; one unit of a Soroban token at the old address, an old account still open (its classic tokens then read, not assumed), a token short in the safe, or XLM off by one stroop each says no, in a plain sentence; and the record to download holds public data only and refuses a secret key or a bad hash.
-- The safe (`web/src/safe.js`, screen 8): its balances are exact, XLM first; fees are paid by a G account that is neither the closed old account nor the safe; a send is exact, never more than the safe holds, with the token's decimal places, to a G or C address other than the safe (an M address is refused for now); and typed words are matched to the safe's keys by fingerprint, so the backup key's words, or any other key's, are refused before anything is signed; and only the current main key's words replace the main key, with a new key that is neither of the safe's keys.
+- The safe (`web/src/safe.js`, screen 8): its balances are exact, XLM first; fees are paid by a G account that is neither the closed old account nor the safe; a send is exact, never more than the safe holds, with the token's decimal places, to a G or C address other than the safe (an M address is refused for now); and typed words are matched to the safe's keys by fingerprint, so the backup key's words, or any other key's, are refused before anything is signed; and only the current main key's words replace the main key, with a new key that is neither of the safe's keys; each time-locked change is started and stopped only by its own key (a backup change by the main key, stopped by the backup key; a recovery by the backup key, stopped by the main key); a change counts as done only when testnet's state, read back, shows it; and a waiting change is ready only a few seconds after its time, with the time left said in words.
 
 `npm run demo` runs 24 checks on testnet, all listed in
 [the result](#the-result-on-testnet)'s evidence file, including that the
@@ -825,7 +825,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 42 tests, about 2 minutes
 npm install
-npm test                 # 118 offline tests
+npm test                 # 122 offline tests
 ```
 
 The web app is being built screen by screen (plan in
@@ -868,8 +868,25 @@ each refused before signing, the main key was replaced in
 [d008c2…](https://stellar.expert/explorer/testnet/tx/d008c206bd8f3eebd52dea476f7f134b8aafa1643cb76112a476b145f2e0fcdd),
 and afterwards the old main key's words were refused for a send while the
 new key's sent 1 XLM in
-[3f6f01…](https://stellar.expert/explorer/testnet/tx/3f6f01bac52f667f6b8b583f8c19dc6c8079b7436582c783db657b05f93e45d2)).
-Changing the backup key and recovery come next.
+[3f6f01…](https://stellar.expert/explorer/testnet/tx/3f6f01bac52f667f6b8b583f8c19dc6c8079b7436582c783db657b05f93e45d2));
+and the third part, Change the backup key and Recover, the two changes
+that wait out the safe's recovery delay (a backup change is started by the
+main key and can be stopped by the current backup key; a recovery is
+started by the backup key and can be stopped by the main key; once the
+delay has passed, either is finished with no key). Waits are counted on
+testnet's clock, read from its latest ledger, since a device's clock can be
+off (the one used in testing ran 64 seconds behind). On testnet, with the
+60-second demo delay, the wrong key was refused before signing for a start
+and for a stop; a backup change was started, stopped, started again and
+finished
+([5907eb…](https://stellar.expert/explorer/testnet/tx/5907eb35b35d6a6a978a3cee509e49fd6bcc6f3152cebb08118eed5b95ac3921));
+a recovery was started, stopped, started again and finished
+([fb884c…](https://stellar.expert/explorer/testnet/tx/fb884cb4fe000d039e3d470ba5093413dd0d7073a278eb915c7fb22b2e9731f9));
+and then the lost main key's words were refused for a send while the
+recovered key's sent 1 XLM
+([8c6741…](https://stellar.expert/explorer/testnet/tx/8c6741ed9b97bc7c4bb5e56fbaeec170aabc59556e8e8ea92151b3fa61d54f53)).
+Starting a backup change or a recovery cost 0.09 to 0.1 XLM in fees there,
+about 17 times a main key replacement; why is not looked into yet.
 To run it locally on testnet:
 
 ```bash
@@ -996,7 +1013,7 @@ times); a check that still can't run counts as a failure. Its output on
 
 2. The tests pass
    PASS  cargo test: every contract test passes (42 passed)
-   PASS  npm test: every client test passes (118 passed)
+   PASS  npm test: every client test passes (122 passed)
 
 3. Testnet runs exactly that code, built and attested by GitHub
    PASS  the deployed mover has the mover hash (CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A)

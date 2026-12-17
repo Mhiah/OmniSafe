@@ -63,6 +63,79 @@ export function spendKeyProblem(which) {
 }
 
 /**
+ * The time-locked changes the safe has waiting, from safeState(), at `now`
+ * (seconds since 1970): for each, the new key's fingerprint (hex), when it
+ * can be finished, the seconds left and whether it is ready. `margin` holds
+ * off "ready" a few seconds, since testnet's clock can trail this one.
+ */
+export function pendingView(state, now, { margin = 6 } = {}) {
+  const hex = (b) => (b ? [...b].map((x) => x.toString(16).padStart(2, '0')).join('') : null);
+  const one = (fp, readyAt) => {
+    if (!fp) return null;
+    const at = Number(readyAt);
+    const left = Math.max(0, at + margin - Math.floor(now));
+    return { fingerprint: hex(fp), readyAt: at, left, ready: left === 0 };
+  };
+  return { backup: one(state.pendingBackup, state.backupReadyAt), recovery: one(state.recoveryKey, state.recoveryReadyAt) };
+}
+
+/** Time left, in words: "45 seconds" (under 2 minutes), "5 minutes", "2 hours, 5 minutes", "6 days, 23 hours". Minutes round up. */
+export function leftText(seconds) {
+  if (seconds <= 0) return 'none';
+  if (seconds < 120) return `${seconds} second${seconds === 1 ? '' : 's'}`;
+  const parts = [];
+  let left = Math.ceil(seconds / 60) * 60;
+  for (const [unit, size] of [['day', 86_400], ['hour', 3_600], ['minute', 60]]) {
+    const n = Math.floor(left / size);
+    if (n) parts.push(`${n} ${unit}${n === 1 ? '' : 's'}`);
+    left -= n * size;
+  }
+  return parts.slice(0, 2).join(', ');
+}
+
+/**
+ * Who approves each key change, and what it may bring in. `typed` is
+ * whichKey() for the words typed; `incoming` is whichKey() for a new key (or
+ * undefined when the action brings none). Returns why it can't go ahead, or null.
+ */
+const NEEDS = {
+  rotate: { key: 'main', doing: 'Replacing the main key' },
+  startBackupChange: { key: 'main', doing: 'Changing the backup key' },
+  cancelBackupChange: { key: 'backup', doing: 'Stopping a backup change' },
+  startRecovery: { key: 'backup', doing: 'Recovery' },
+  cancelRecovery: { key: 'main', doing: 'Stopping a recovery' },
+};
+export function keyActionProblem(action, typed, incoming) {
+  const { key, doing } = NEEDS[action];
+  const need = key === 'main' ? 'the current main key\'s words' : 'the backup key\'s words';
+  if (typed !== key) {
+    if (typed) return `these are your ${typed} key's words. ${doing} needs ${need}. Nothing was signed`;
+    return `these words are not a key of this safe. Type ${need}. Nothing was signed`;
+  }
+  if (incoming === 'main') return 'the new key is already the main key. Make a different one. Nothing was signed';
+  if (incoming === 'backup') return 'the new key is the backup key. Make a different one. Nothing was signed';
+  return null;
+}
+
+/**
+ * Whether testnet's state, read after a key change landed, shows it took:
+ * `expected` is the fingerprint (hex) the change was about (the new key for
+ * a start, the waiting key for a finish; unused for a stop).
+ */
+export function keyActionLanded(action, state, expected) {
+  const hex = (b) => (b ? [...b].map((x) => x.toString(16).padStart(2, '0')).join('') : null);
+  switch (action) {
+    case 'startBackupChange': return hex(state.pendingBackup) === expected;
+    case 'startRecovery': return hex(state.recoveryKey) === expected;
+    case 'cancelBackupChange': return !state.pendingBackup;
+    case 'cancelRecovery': return !state.recoveryKey;
+    case 'finishBackupChange': return !state.pendingBackup && hex(state.backupKey) === expected;
+    case 'finishRecovery': return !state.recoveryKey && hex(state.mainKey) === expected;
+    default: return false;
+  }
+}
+
+/**
  * Why a main key replacement can't go ahead, or null. `typed` is whichKey()
  * for the words typed (only the current main key approves a replacement);
  * `incoming` is whichKey() for the new key, which must be neither of the
