@@ -54,8 +54,11 @@
 > Freighter signed the real move, `ccdb2878…`. Step 2 (step flow and key
 > handling, `web/src/flow.js` and `web/src/keys.js`, 33 tests) is done.
 >
-> **Next:** step 3 of the plan, the design direction: two or three directions
-> on screens 1, 4 and 7, for Mia to pick.
+> Step 3 (design direction) is done: Mia chose A, Ledger (light, deep green,
+> Geist and Geist Mono), recorded in the plan as `decision-look`.
+>
+> **Next:** step 4 of the plan, the screens one at a time, starting with
+> Connect; old and new previews for each, pushed only on Mia's "push".
 >
 > **Still open:** the web app, the live link, a clean-clone run, an independent
 > review, the submission, the optional video and Lumen Loop page, a license

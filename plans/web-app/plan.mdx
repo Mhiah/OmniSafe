@@ -25,7 +25,7 @@ Testnet only, and nothing here is audited. The page says both on every screen. O
 
 ## The screens
 
-The screens are drawn mobile-first. Desktop uses the same single column, centred and wider. Each screen below is a wireframe. The amounts, addresses and hashes in them are made-up examples. Fonts and colours are chosen later, from two or three directions shown on these real screens.
+The screens are drawn mobile-first. Desktop uses the same single column, centred and wider. Each screen below is a wireframe. The amounts, addresses and hashes in them are made-up examples. The look is direction A, Ledger; see the decision under How it fits together.
 
 <Columns id="screens-1-2">
 <Column id="screens-1-2-a" label="1. Connect">
@@ -121,7 +121,7 @@ The look follows Jackson's UI Skills Collection. Only the PDF's written guidance
     ["Motion", "Only transform and opacity animate, feedback takes 200 ms or less, and prefers-reduced-motion turns motion off."],
     ["Empty states", "Each one offers one clear action, for example Add a Soroban token."],
     ["Metadata", "Full Open Graph and Twitter card tags and an og image, all checked before hosting."],
-    ["Design references", "Proposed affectUI patterns: Approval Card for Review, Agent Trail or Checkpoints for Sign the move, Agent Ledger for Verify, Compact Breakdown for the fee and reserve. To be confirmed once the patterns have been studied."],
+    ["Design references", "Studied on 2026-12-17. affectUI patterns, rebuilt in OmniSafe's own look, never copied: Approval Card on Review (one decision on top, a risk badge, the details, then the action), Checkpoints on Connect and Sign the move (a quiet line of steps, the current one marked), Agent Ledger on Verify (each asset before and after, each transaction linked), Compact Breakdown for the fee and reserve. Inspora is the bar for finish: flat grounds, confident type, quiet detail."],
   ]}
 />
 
@@ -198,6 +198,12 @@ The wallet already fits the library: `walletSigner(publicKey, signXdr)` in `scri
 
 </Callout>
 
+<Callout id="decision-look" tone="decision">
+
+**The look is direction A, Ledger: light and exact, like a bank statement.** Off-white ground `#F6F6F3`, white cards `#FFFFFF` with hairline rules `#E1E1DA`, text `#15171A`, muted text `#585D65`, and one deep green `#0D6A4D` for the main action and for "pass" (green text `#0B5C42` on a `#E2F0EA` tint). Warnings are `#7A4F00` on `#FBF1DC`, always with a word. Geist for headings and text, Geist Mono for numbers, addresses and hashes, both served from the site itself. Corners 12 px on cards and 10 px on buttons; headings 34 px and 26 px at weight 600. Every text pair is at least 6.1:1. The three directions were drawn by `web/design/directions.mjs` on screens 1, 4 and 7 at 390 px and 1280 px; B (Vault, dark) and C (Paper, serif) were not chosen. Decided by Mia on 2026-12-17.
+
+</Callout>
+
 ## Keys and privacy
 
 These rules hold on every screen, and each has a test.
@@ -218,7 +224,7 @@ These rules hold on every screen, and each has a test.
 
 1. **Wallet spike, before any screen. Done.** One bare page, `web/spike/` (`npm run spike`), where Freighter, connected through Stellar Wallets Kit 2.8.0, signs the real move transaction for a fresh testnet account. Mia's Freighter run passed all 7 checks. The move was [ccdb2878…](https://stellar.expert/explorer/testnet/tx/ccdb2878d4e7b34c0dcf2df5b40ccef923463a2d4b9fe7b7f3b2c5b7b0ed3d8d): 29,976 bytes, signed once and unchanged, and it succeeded, which was rechecked on Horizon. The test-signer run passed the same 7 checks (`d8f4a904…`). The bundle holds 22 packages, none from WalletConnect, Ledger or Trezor. Results are in `docs/evidence/wallet-spike.json`.
 2. **Flow and keys, test-first. Done:** 33 tests in `web/test/`, run by `npm test`. `web/src/flow.js` and `web/src/keys.js` with their unit tests: no step opens before the one before it is done, backups must be checked before Review opens, and keys are wiped. No UI yet.
-3. **Design direction.** Two or three directions, following the rules above, shown on screens 1, 4 and 7 at 390 px and at desktop width. Mia picks one.
+3. **Design direction. Done:** Mia chose A, Ledger (`web/design/directions.mjs`). Two or three directions, following the rules above, shown on screens 1, 4 and 7 at 390 px and at desktop width. Mia picks one.
 4. **Screens one at a time, in order.** For each screen: build it, run the unit tests, then show old and new previews at both widths. Push only on "push".
 5. **End-to-end test.** Playwright drives the whole journey on testnet with the test signer: a move, a close, nothing left behind, one spend from the safe, and one refused spend with the wrong key. It runs in CI on demand and before each release.
 6. **Security pass.** Check the CSP headers, list every dependency in the bundle and why it is there, and scan the bundle for storage and console calls in app code.
