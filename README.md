@@ -421,7 +421,13 @@ We kept our own safe, for these reasons:
   and the verifiers it ships are Ed25519 and WebAuthn
   ([`verifiers/`](https://github.com/OpenZeppelin/stellar-contracts/tree/main/packages/accounts/src/verifiers));
   the repository has no file or folder named for ML-DSA, Dilithium or
-  post-quantum. We would still have to write the ML-DSA-87 check ourselves, as
+  post-quantum.
+- **An ML-DSA-87 key doesn't fit its signer.** An `External` signer's key is
+  capped at 256 bytes (`MAX_EXTERNAL_KEY_SIZE` in
+  [`smart_account/mod.rs`](https://github.com/OpenZeppelin/stellar-contracts/blob/main/packages/accounts/src/smart_account/mod.rs));
+  an ML-DSA-87 public key is 2,592 bytes. It would have to be stored as a
+  hash, with the full key sent in every signature, a workaround of our own.
+  Either way we would write the ML-DSA-87 check ourselves, as
   a verifier contract, and that check is the part that matters here. The audits
   ([`audits/`](https://github.com/OpenZeppelin/stellar-contracts/tree/main/audits),
   smart accounts reviewed in v0.5.0 to v0.8.0) would not cover it.
