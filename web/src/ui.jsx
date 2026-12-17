@@ -1,7 +1,7 @@
 // Shared pieces for every screen: the page frame, buttons, pills and icons.
 // One button pair, one card style, one radius scale.
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCircleNotch, faFlask } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faCircleNotch, faFlask } from '@fortawesome/free-solid-svg-icons';
 
 /** An icon beside text. Decorative unless given a label. */
 export function Icon({ icon, label, className = '', spin = false }) {
@@ -46,8 +46,31 @@ export function Pill({ icon, children, className = '' }) {
 
 export const TestnetPill = () => <Pill icon={faFlask}>Testnet</Pill>;
 
-export function Card({ children, className = '', ...props }) {
-  return <section className={`flex flex-col gap-3.5 rounded-card border border-line bg-card p-4 ${className}`} {...props}>{children}</section>;
+/**
+ * The top row of every screen after Connect: back, then which account and
+ * network. The address hides below 360 px so the row never overflows;
+ * Testnet and Test account always show.
+ */
+export function Header({ onBack, backLabel, accountKind, address }) {
+  return (
+    <header className="flex min-h-11 items-center gap-2">
+      {onBack && (
+        <button type="button" onClick={onBack} aria-label={backLabel} className="-ml-2.5 grid size-11 shrink-0 place-items-center rounded-btn text-lg">
+          <Icon icon={faArrowLeft} />
+        </button>
+      )}
+      <span className="flex-1" />
+      {accountKind === 'test' && <Pill>Test account</Pill>}
+      {address && <span className="hidden min-[360px]:contents"><Pill><span className="num">{short(address, 4, 4)}</span></Pill></span>}
+      <TestnetPill />
+    </header>
+  );
+}
+
+/** flush: no padding or gap, for a list whose rows carry their own. */
+export function Card({ children, className = '', flush = false, ...props }) {
+  const inner = flush ? '' : 'gap-3.5 p-4';
+  return <section className={`flex flex-col rounded-card border border-line bg-card ${inner} ${className}`} {...props}>{children}</section>;
 }
 
 export const CardTitle = ({ children }) => <h3 className="text-[13px] font-semibold uppercase tracking-[.04em] text-muted">{children}</h3>;

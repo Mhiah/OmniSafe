@@ -124,6 +124,16 @@ export function createKeyStore({ random, crypto = globalThis.crypto } = {}) {
       return ok;
     },
     isChecked: (which) => held.get(name(which))?.checked === true,
+    /**
+     * Runs `fn({ main, backup })` and keeps both keys: for working out the
+     * move (its fee needs the keys' signatures) before it is signed. Both
+     * backups must be checked first.
+     */
+    async use(fn) {
+      const missing = NAMES.filter((k) => !held.get(k)?.checked);
+      if (missing.length) throw new KeyError(`check the ${missing.join(' and ')} key backup first`);
+      return fn({ main: entry('main').key, backup: entry('backup').key });
+    },
     /** Runs `fn({ main, backup })`, then wipes both keys, also on an error. */
     async withKeys(fn) {
       const main = entry('main').key;

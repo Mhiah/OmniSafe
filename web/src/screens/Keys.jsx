@@ -5,9 +5,9 @@
 // key store (keys.js); this screen holds the words only while they are shown.
 import { useState } from 'react';
 import {
-  faArrowLeft, faArrowRight, faCheck, faCircleCheck, faEye, faKey, faPenToSquare, faShieldHalved, faTriangleExclamation,
+  faArrowRight, faCheck, faCircleCheck, faEye, faKey, faPenToSquare, faShieldHalved, faTriangleExclamation,
 } from '@fortawesome/free-solid-svg-icons';
-import { Button, Card, Icon, Pill, Screen, TestnetPill } from '../ui.jsx';
+import { Button, Card, Header, Icon, Pill, Screen } from '../ui.jsx';
 
 const ABOUT = {
   main: { title: 'Main key', role: 'Spends from the safe and can replace either key.', icon: faKey },
@@ -121,19 +121,12 @@ function KeyCard({ which, store, fingerprint, checked, onMade, onChecked }) {
   );
 }
 
-export function Keys({ store, keys, accountKind, blockedReason, onMade, onChecked, onBack, onNext }) {
+export function Keys({ store, keys, address, accountKind, blockedReason, onMade, onChecked, onBack, onNext }) {
   const unsaved = ['main', 'backup'].filter((k) => !keys[k].checked);
   const why = !blockedReason ? null : unsaved.length === 2 ? 'Save both keys first' : unsaved.length === 1 ? `Save the ${unsaved[0]} key first` : blockedReason.charAt(0).toUpperCase() + blockedReason.slice(1);
   return (
     <Screen label="Make and save your keys">
-      <header className="flex min-h-11 items-center gap-2">
-        <button type="button" onClick={onBack} aria-label="Back: what your account holds" className="-ml-2.5 grid size-11 place-items-center rounded-btn text-lg">
-          <Icon icon={faArrowLeft} />
-        </button>
-        <span className="flex-1" />
-        {accountKind === 'test' && <Pill>Test account</Pill>}
-        <TestnetPill />
-      </header>
+      <Header onBack={onBack} backLabel="Back: what your account holds" accountKind={accountKind} address={address} />
 
       <div className="flex flex-col gap-1">
         <small className="text-sm text-muted">Step 3 of 7</small>

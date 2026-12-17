@@ -41,8 +41,8 @@
 > Coverage workflow); `npm run verify` rechecks the README's claims with no
 > keys (15 of 15 on 2026-12-17).
 >
-> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 82/82 (36 client,
-> 46 web app), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
+> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 90/90 (36 client,
+> 54 web app), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
 > replay 3/3, wallet spike 7/7 with Freighter and 7/7 with the test signer,
 > Scout 26 findings all reviewed, `npm run verify` 15/15, CI green.
 >
@@ -69,9 +69,18 @@
 > (`web/src/screens/Keys.jsx`, on the tested key store in `web/src/keys.js`):
 > each key's 24 words hidden until asked for and gone from the page at the
 > check, three words typed back, Review locked until both keys are saved.
+> Screen 4, Review the move, is pushed too (`web/src/review.js`,
+> `web/src/screens/Review.jsx`, Radix alert dialog 1.2.5): the account read
+> again, the fee worked out on testnet with both keys (`keyStore.use`, which
+> keeps them for signing), the recovery delay with warnings, and a confirm
+> dialog. Screens 2 to 4 now share one header (`Header` in `web/src/ui.jsx`),
+> which fixed an overflow at 320 px on screens 2 and 3.
 >
-> **Next:** screen 4, Review the move (the recovery delay, the fee, and a
-> Radix confirm dialog); old and new previews, pushed only on Mia's "push".
+> **Next:** screen 5, Sign the move (one wallet signature, the simulated
+> authorization checked first, one transaction only); old and new previews,
+> pushed only on Mia's "push". `npm audit` lists 29 findings, all from the
+> wallets kit's other wallet modules (NEAR, Solana, Reown), the same before
+> and after Radix; to look at in step 6.
 >
 > **Still open:** the web app, the live link, a clean-clone run, an independent
 > review, the submission, the optional video and Lumen Loop page, a license

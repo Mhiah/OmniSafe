@@ -126,6 +126,28 @@ test('withKeys hands over both keys and wipes them afterwards, even on an error'
   assert.equal(store.size, 0);
 });
 
+const checkKey = (store, which) => {
+  const pos = store.challenge(which);
+  const w = store.words(which);
+  return store.check(which, Object.fromEntries(pos.map((p) => [p, w[p - 1]])));
+};
+
+test('use lends both keys for working out the move, keeps them, and needs both backups checked', async () => {
+  const store = createKeyStore();
+  store.make('main');
+  store.make('backup');
+  await assert.rejects(store.use(async () => {}), KeyError, 'no backup checked yet');
+  checkKey(store, 'main');
+  await assert.rejects(store.use(async () => {}), /backup/, 'the backup is not checked yet');
+  checkKey(store, 'backup');
+  const fp = await store.use(async ({ main, backup }) => [toHex(fingerprint(main.publicKey)), backup.publicKey.length]);
+  assert.deepEqual(fp, [store.fingerprint('main'), 2592]);
+  await assert.rejects(store.use(async () => { throw new Error('simulation failed'); }), /simulation failed/);
+  assert.ok(!isWiped(store.peekForTest('main')) && !isWiped(store.peekForTest('backup')), 'still there for signing');
+  assert.equal(store.size, 2);
+  store.wipeAll();
+});
+
 test('withKeys refuses when a key is missing', async () => {
   const store = createKeyStore();
   store.make('main');
@@ -195,7 +217,7 @@ test('a key error never carries the words or the seed', () => {
 });
 
 test('the web app code never uses storage, cookies, the console or the network for keys', () => {
-  for (const f of ['keys.js', 'flow.js', 'wallet.js', 'test-signer.js', 'holdings.js', 'App.jsx', 'screens/Keys.jsx']) {
+  for (const f of ['keys.js', 'flow.js', 'wallet.js', 'test-signer.js', 'holdings.js', 'review.js', 'App.jsx', 'screens/Keys.jsx', 'screens/Review.jsx']) {
     const src = fs.readFileSync(fileURLToPath(new URL(`../src/${f}`, import.meta.url)), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
     for (const banned of ['localStorage', 'sessionStorage', 'indexedDB', 'document.cookie', 'console.', 'fetch(', 'XMLHttpRequest', 'navigator.sendBeacon', 'location.hash', 'history.']) {
       assert.ok(!src.includes(banned), `${f} must not use ${banned}`);

@@ -6,7 +6,7 @@ import { StellarWalletsKit } from '@creit.tech/stellar-wallets-kit/sdk';
 import { VarialModule, VARIAL_ID } from '@creit.tech/stellar-wallets-kit/modules/freighter';
 import { Networks } from '@stellar/stellar-sdk';
 import { faArrowLeft } from '@fortawesome/free-solid-svg-icons';
-import { checkApprovals, fund, inventory, safeAddressFor } from '../../scripts/lib/omnisafe.mjs';
+import { checkApprovals, fund, inventory, planXlm, safeAddressFor } from '../../scripts/lib/omnisafe.mjs';
 import dep from '../../deployments/testnet.json' with { type: 'json' };
 import { blockedBy, initialState, next } from './flow.js';
 import { connectWallet, WalletError } from './wallet.js';
@@ -15,6 +15,8 @@ import { contractIdProblem, holdingsView } from './holdings.js';
 import { Connect } from './screens/Connect.jsx';
 import { Assets } from './screens/Assets.jsx';
 import { Keys } from './screens/Keys.jsx';
+import { Review } from './screens/Review.jsx';
+import { reviewView } from './review.js';
 import { Button, Card, Pill, Screen, TestnetPill, short } from './ui.jsx';
 
 let kitReady = false;
@@ -39,6 +41,24 @@ async function readHoldings(address, sorobanTokens) {
   return { view: holdingsView(inv, approvals), safe };
 }
 
+/**
+ * Everything screen 4 shows, worked out fresh: the account as it is now,
+ * the safe's address, the issuer checks and the XLM plan (whose fee needs
+ * both keys' signatures over the setup message). Nothing is signed by the
+ * wallet or sent.
+ */
+async function workOutMove(address, sorobanTokens, keyStore, recoveryDelay, seen) {
+  const inv = await inventory(address, { sorobanTokens });
+  if (!inv.exists) return { view: reviewView({ inv, plan: null, safe: null, seen }), inv, approvals: null };
+  const safe = await safeAddressFor(dep.mover, address);
+  const approvals = inv.tokens.some((t) => t.kind === 'classic') ? await checkApprovals(inv.tokens, safe, address) : { blockers: [], warnings: [] };
+  const tokens = inv.tokens.map((t) => t.contract);
+  const plan = await keyStore.use(({ main, backup }) => planXlm({ mover: dep.mover, owner: address, main, backup, recoveryDelay, tokens }, inv));
+  return { view: reviewView({ inv, plan, safe, approvals, seen }), inv, approvals };
+}
+
+const NO_REVIEW = { view: null, loading: false, error: null, delay: null };
+
 export function App({ keyStore }) {
   const [state, dispatch] = useReducer(next, undefined, initialState);
   const account = useRef(null);
@@ -46,6 +66,8 @@ export function App({ keyStore }) {
   const [error, setError] = useState(null);
   const [holdings, setHoldings] = useState({ view: null, loading: false, error: null, funding: false });
   const [sorobanTokens, setSorobanTokens] = useState([]);
+  const [review, setReview] = useState(NO_REVIEW);
+  const reviewRun = useRef(0); // only the latest work-out may land
 
   async function connectWith(kind, make) {
     setBusy(kind);
@@ -78,8 +100,30 @@ export function App({ keyStore }) {
     if (state.step === 'assets' && state.address && !holdings.view && !holdings.loading && !holdings.error) load(sorobanTokens);
   }, [state.step, state.address, holdings, load, sorobanTokens]);
 
+  const workOut = useCallback(async (delay) => {
+    const run = ++reviewRun.current;
+    const seen = state.holdings;
+    setReview((r) => ({ ...r, loading: true, error: null, delay })); // the old numbers stay, dimmed, until the new ones land
+    try {
+      const { view, inv, approvals } = await workOutMove(state.address, sorobanTokens, keyStore, delay, seen);
+      if (run !== reviewRun.current) return;
+      // The flow keeps the account as it is now, so a new blocker also stops signing there.
+      dispatch({ type: 'holdings', holdings: holdingsView(inv, approvals ?? undefined).forFlow });
+      setReview({ view, loading: false, error: null, delay });
+    } catch {
+      if (run !== reviewRun.current) return;
+      setReview({ ...NO_REVIEW, error: 'Testnet did not answer, or could not work out the move. Nothing was signed or sent. Check your connection and try again.', delay });
+    }
+  }, [state.address, state.holdings, sorobanTokens, keyStore]);
+
+  useEffect(() => {
+    if (state.step === 'review' && review.delay !== state.recoveryDelay) workOut(state.recoveryDelay);
+  }, [state.step, state.recoveryDelay, review.delay, workOut]);
+
   function startAgain() {
     keyStore.wipeAll();
+    reviewRun.current++;
+    setReview(NO_REVIEW);
     account.current = null;
     setHoldings({ view: null, loading: false, error: null, funding: false });
     setSorobanTokens([]);
@@ -138,6 +182,7 @@ export function App({ keyStore }) {
       <Keys
         store={keyStore}
         keys={state.keys}
+        address={state.address}
         accountKind={account.current?.kind}
         blockedReason={blockedBy(state, 'review')}
         onMade={(which, fingerprint) => dispatch({ type: 'keyMade', which, fingerprint })}
@@ -148,7 +193,31 @@ export function App({ keyStore }) {
     );
   }
 
-  // Screens 4 to 8 are built next, one at a time (plan, step 4).
+  if (state.step === 'review') {
+    return (
+      <Review
+        address={state.address}
+        accountKind={account.current?.kind}
+        view={review.view}
+        loading={review.loading}
+        error={review.error}
+        delay={state.recoveryDelay}
+        onDelay={(seconds) => dispatch({ type: 'delay', seconds })}
+        onBack={() => {
+          reviewRun.current++;
+          setReview(NO_REVIEW);
+          dispatch({ type: 'open', step: 'keys' });
+        }}
+        onRefresh={() => workOut(state.recoveryDelay)}
+        onConfirm={() => {
+          dispatch({ type: 'reviewed' });
+          dispatch({ type: 'open', step: 'sign' });
+        }}
+      />
+    );
+  }
+
+  // Screens 5 to 8 are built next, one at a time (plan, step 4).
   return (
     <Screen label="Coming next">
       <header className="flex min-h-11 items-center gap-3">
@@ -157,11 +226,11 @@ export function App({ keyStore }) {
         <TestnetPill />
       </header>
       <Card>
-        <h2 className="text-h2 font-semibold">Review the move</h2>
+        <h2 className="text-h2 font-semibold">Sign the move</h2>
         <p className="num">{short(state.address, 6, 6)}</p>
-        <p className="text-sm text-muted">This screen is built next.</p>
+        <p className="text-sm text-muted">This screen is built next. Nothing has been signed.</p>
       </Card>
-      <Button icon={faArrowLeft} onClick={() => dispatch({ type: 'open', step: 'keys' })}>Back to your keys</Button>
+      <Button icon={faArrowLeft} onClick={() => dispatch({ type: 'open', step: 'review' })}>Back to the review</Button>
     </Screen>
   );
 }

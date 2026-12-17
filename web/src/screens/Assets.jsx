@@ -2,9 +2,9 @@
 // close, and anything that blocks the move, each with what to do about it.
 import { useState } from 'react';
 import {
-  faArrowLeft, faArrowRight, faArrowsRotate, faCircleExclamation, faCircleInfo, faFaucetDrip, faPlus, faTriangleExclamation,
+  faArrowRight, faArrowsRotate, faCircleExclamation, faCircleInfo, faFaucetDrip, faPlus, faTriangleExclamation,
 } from '@fortawesome/free-solid-svg-icons';
-import { Button, Card, CardTitle, Icon, Notice, Pill, Screen, TestnetPill, short } from '../ui.jsx';
+import { Button, Card, CardTitle, Header, Icon, Notice, Screen } from '../ui.jsx';
 
 const sentence = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -28,15 +28,7 @@ export function Assets({ address, accountKind, view, loading, error, blockedReas
 
   return (
     <Screen label="What your account holds">
-      <header className="flex min-h-11 items-center gap-2">
-        <button type="button" onClick={onBack} aria-label="Back: use another account" className="-ml-2.5 grid size-11 place-items-center rounded-btn text-lg">
-          <Icon icon={faArrowLeft} />
-        </button>
-        <span className="flex-1" />
-        {accountKind === 'test' && <Pill>Test account</Pill>}
-        <Pill className="hidden min-[360px]:inline-flex"><span className="num">{short(address, 4, 4)}</span></Pill>
-        <TestnetPill />
-      </header>
+      <Header onBack={onBack} backLabel="Back: use another account" accountKind={accountKind} address={address} />
 
       <div className="flex flex-col gap-1">
         <small className="text-sm text-muted">Step 2 of 7</small>
@@ -66,7 +58,7 @@ export function Assets({ address, accountKind, view, loading, error, blockedReas
 
       {view && !view.missing && (
         <>
-          <Card className="gap-0 p-0">
+          <Card flush>
             <ul className="m-0 list-none p-0">
               {view.rows.map((r) => (
                 <li key={r.contract ?? r.code} className="flex items-baseline gap-3 border-b border-line px-4 py-3 last:border-b-0">
