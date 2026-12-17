@@ -637,11 +637,15 @@ can reach the safe.
 [tokens that need the issuer's approval](#tokens-that-need-the-issuers-approval).
 `npm run browser-proof` runs 18 in a web page, testnet move included
 ([Run it in a browser](#run-it-in-a-browser)).
+`npm run e2e:web` drives the web app itself through the whole journey on
+testnet in a headless browser ([Build and test](#build-and-test)).
 
 GitHub runs the builds, all the offline tests and the coverage measurement on
 every push (the Build, Tests and Coverage badges at the top). The Build workflow also checks the contracts it
 builds are byte for byte the Wasm deployed on testnet. A tag starting with `v`
-runs the Release workflow instead ([Verified build](#verified-build)).
+runs the Release workflow instead ([Verified build](#verified-build)), which
+first runs the web app's end-to-end journey on testnet and builds nothing if
+it fails.
 
 ## Security scan (Scout)
 
@@ -891,6 +895,37 @@ To run it locally on testnet:
 
 ```bash
 npm run dev:web          # builds web/dist and serves http://127.0.0.1:8790
+```
+
+An end-to-end test drives the built page in a real browser (Playwright
+1.66.0, headless Chromium, a phone-sized window) through the whole journey
+on testnet with the page's own test account
+([`web/e2e/journey.spec.mjs`](web/e2e/journey.spec.mjs)). It makes and saves
+both keys, signs the move, closes the old account into Friendbot, and waits
+for the page to say nothing was left behind. Then from the safe it tries a
+send with the backup key's words, which is refused before signing, and a
+send of 1 XLM with the main key's words. It then asks Horizon itself, not
+the page, whether:
+
+- the move, the close and the send each succeeded;
+- the old account is gone;
+- the safe holds exactly 1 XLM less;
+- the fee account sent the one send and nothing else, so the refused send
+  never reached testnet.
+
+The keys are throwaway testnet keys. Their words are typed into the page
+without appearing in step names or logs, and the test saves no traces,
+screenshots, videos or page snapshots. It took 52 to 54 seconds in each of
+two runs in a row on 2026-12-18 (moves
+[f39241…](https://stellar.expert/explorer/testnet/tx/f39241ccbabb3e820d9f8151f05d8cbaece2f74bf63334932d5f5ad49f754285)
+and
+[58490e…](https://stellar.expert/explorer/testnet/tx/58490e7cf8f93429498ae0e54829606a3fffa23839871f7779718e42a1057873)).
+Because it talks to testnet, GitHub runs it on demand (the End-to-end
+workflow) and before every release, not on every push.
+
+```bash
+npx playwright install --with-deps --only-shell chromium   # once
+npm run e2e:web          # about a minute
 ```
 
 ### Run the whole move on testnet

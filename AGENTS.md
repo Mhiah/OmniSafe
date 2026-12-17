@@ -44,6 +44,7 @@ JavaScript client tests (offline, no network):
 ```bash
 npm install
 npm test     # 122 tests (42 client, 80 web app)
+npm run e2e:web  # the web app's journey on testnet, in headless Chromium (about a minute; needs `npx playwright install --with-deps --only-shell chromium` once)
 ```
 
 To recheck every claim in README.md with no keys (build hashes, tests,

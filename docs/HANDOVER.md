@@ -147,8 +147,27 @@
 > rotate: not looked into yet, for step 6. Your safe with a recovery waiting
 > is 3 px over 844 at 390 px (31 px at 320); everything else fits.
 >
-> **Next:** plan step 5, the Playwright end-to-end test (a move, a close,
-> nothing left behind, one spend, one refused spend with the wrong key). `npm audit` lists 29 findings, all from the
+> **Plan step 5, the end-to-end test, is done.**
+> - `web/e2e/journey.spec.mjs` (Playwright 1.66.0, headless Chromium at
+>   Pixel 7 size; `npm run e2e:web`) drives the built page through the
+>   journey with the test account. It covers the keys, the move, the
+>   close, nothing left behind, a send refused with the backup key's
+>   words, and a 1 XLM send. It then checks on Horizon that each
+>   transaction succeeded, that the old account is gone, and that the fee
+>   account sent only the one send.
+> - It passed twice in a row on 2026-12-18 in 52 and 54 s (moves
+>   `f39241cc…`, `58490e7c…`).
+> - Traces, screenshots, videos and the page snapshot Playwright saves
+>   on failure are off (`PLAYWRIGHT_NO_COPY_PROMPT`). Key words are typed
+>   through `typeSecret` and never logged.
+> - `.github/workflows/e2e.yml` runs it on demand, and `release.yml` now
+>   needs it before building.
+> - In WSL, Chromium needed `libnss3` and `libasound2t64`, installed with
+>   `wsl -u root apt-get`.
+>
+> **Next:** plan step 6, the security pass (CSP, the bundle's
+> dependencies, the 29 `npm audit` findings, storage and console calls,
+> and the high fee for starting a backup change or recovery). `npm audit` lists 29 findings, all from the
 > wallets kit's other wallet modules (NEAR, Solana, Reown), the same before
 > and after Radix; to look at in step 6.
 >

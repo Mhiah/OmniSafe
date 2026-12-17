@@ -1,0 +1,28 @@
+# The web app's whole journey on testnet, in a real browser (Playwright):
+# make two keys, move everything into a new safe, close the old account,
+# check nothing was left behind, then one refused send and one send. It uses
+# the page's own test account and throwaway keys; no secrets are needed and
+# none are kept. It talks to testnet, so it runs on demand and before each
+# release, not on every push.
+name: End-to-end
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  journey:
+    name: Journey on testnet
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run e2e:web

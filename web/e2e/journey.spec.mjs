@@ -1,0 +1,167 @@
+// The whole journey, on testnet, with the page's own test account ("Try it
+// with a test account"): make and save two keys, move everything into a new
+// safe, close the old account, check nothing was left behind, then from the
+// safe one send refused (the backup key's words) and one send made (the main
+// key's). Afterwards Horizon is asked, apart from the page, whether each
+// transaction landed and the refused send sent nothing.
+//
+// Keys: the two keys are throwaway testnet keys made by the page. Their
+// words are read off the screen into this test's memory, typed back through
+// `typeSecret` (which leaves no value in step names or logs), never printed,
+// saved or asserted on, and dropped when the test ends.
+import { test, expect } from '@playwright/test';
+import { horizon } from '../../scripts/lib/omnisafe.mjs';
+
+const SEND = '1';
+
+/** Sets a field's value as typing would, without the value appearing in Playwright's step names. */
+const typeSecret = (field, text) => field.evaluate((el, v) => {
+  const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}, text);
+
+/** The hash in the last "on Stellar Expert" link on the page. */
+async function txHash(page) {
+  const href = await page.locator('a[href*="stellar.expert"][href*="/tx/"]').last().getAttribute('href');
+  return href.match(/\/tx\/([0-9a-f]{64})/)[1];
+}
+
+/** Horizon's record of a transaction, waiting for it to be ingested. */
+async function landed(hash) {
+  for (let i = 0; ; i++) {
+    try {
+      return await horizon.transactions().transaction(hash).call();
+    } catch (e) {
+      if (i >= 20) throw e;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+}
+
+/** XLM in the safe, as the page shows it, in stroops. */
+async function safeXlm(page) {
+  const row = page.getByRole('list', { name: 'What the safe holds' }).getByRole('listitem').filter({ hasText: 'XLM' });
+  const text = (await row.locator('.num').first().textContent()).replaceAll(',', '');
+  const [whole, frac = ''] = text.trim().split('.');
+  return BigInt(whole) * 10_000_000n + BigInt(frac.padEnd(7, '0'));
+}
+
+test('the whole journey on testnet: move, close, nothing left behind, one refused send, one send', async ({ page }) => {
+  const saved = {};
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  try {
+    await page.goto('/');
+
+    await test.step('connect: the test account, funded by Friendbot', async () => {
+      await button('Try it with a test account').click();
+      await expect(button('Next: make your keys')).toBeEnabled({ timeout: 90_000 });
+      await button('Next: make your keys').click();
+    });
+
+    await test.step('keys: make, save and check the main key and the backup key', async () => {
+      for (const which of ['main', 'backup']) {
+        const card = page.locator(`[aria-labelledby="${which}-title"]`);
+        await card.getByRole('button', { name: `Make the ${which} key`, exact: true }).click();
+        await card.getByRole('button', { name: 'Show the 24 words', exact: true }).click();
+        const words = await card.locator('ol li span:last-child').allTextContents();
+        expect(words.length, `the ${which} key has 24 words`).toBe(24);
+        saved[which] = words.join(' ');
+        await card.getByRole('button', { name: "I've written them down", exact: true }).click();
+        const asked = card.locator('label');
+        for (let i = 0; i < await asked.count(); i++) {
+          const n = Number(await asked.nth(i).locator('.num').textContent());
+          await typeSecret(asked.nth(i).locator('input'), words[n - 1]);
+        }
+        words.fill('');
+        await card.getByRole('button', { name: 'Check the words', exact: true }).click();
+      }
+      await expect(button('Next: review the move')).toBeEnabled();
+      await button('Next: review the move').click();
+    });
+
+    let move;
+    await test.step('review and sign: one signature moves everything', async () => {
+      await expect(button('Sign the move')).toBeEnabled({ timeout: 90_000 });
+      await button('Sign the move').click();
+      await button('Sign with the test account').click();
+      await expect(button('Next: close the old account')).toBeVisible({ timeout: 180_000 });
+      move = await landed(await txHash(page));
+      expect(move.successful, 'the move succeeded on testnet').toBe(true);
+      expect(move.signatures.length, 'the move has one signature').toBe(1);
+      await button('Next: close the old account').click();
+    });
+
+    let close;
+    await test.step('close: the old account is merged back into Friendbot', async () => {
+      await button('Give it back to Friendbot, the account that funded this test account').click();
+      await button('Close the account').click();
+      await button('Close it with the test account').click();
+      await expect(button("Next: check nothing's left")).toBeVisible({ timeout: 180_000 });
+      close = await landed(await txHash(page));
+      expect(close.successful, 'the close succeeded on testnet').toBe(true);
+      await expect(horizon.loadAccount(move.source_account), 'the old account no longer exists').rejects.toThrow();
+      await button("Next: check nothing's left").click();
+    });
+
+    await test.step('check: nothing left behind, read back from testnet', async () => {
+      await expect(page.getByText('Nothing left behind', { exact: true })).toBeVisible({ timeout: 90_000 });
+      await expect(page.getByText('Something was left behind')).toHaveCount(0);
+      await button('Next: open your safe').click();
+    });
+
+    const to = (await horizon.operations().forTransaction(close.hash).call()).records.find((o) => o.type === 'account_merge').into;
+    let before;
+    await test.step('safe: a test fee account pays the fees', async () => {
+      await button('Make a test fee account').click();
+      await expect(button('Send')).toBeEnabled({ timeout: 90_000 });
+      before = await safeXlm(page);
+      expect(before > 10_000_000n, 'the safe holds the moved XLM').toBe(true);
+    });
+
+    const fillSend = async (words) => {
+      await button('Send').click();
+      await page.getByRole('textbox', { name: 'Amount', exact: true }).fill(SEND);
+      await page.getByRole('textbox', { name: 'To', exact: true }).fill(to);
+      await typeSecret(page.getByLabel("Your main key's 24 words"), words);
+      await button('Review the send').click();
+      await button('Send it').click();
+    };
+
+    await test.step('a send with the backup key\'s words is refused before signing', async () => {
+      await fillSend(saved.backup);
+      await expect(page.getByText('Stopped before signing')).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText("These are your backup key's words. Sending needs the main key. Nothing was signed.")).toBeVisible();
+      await button('Try again').click();
+    });
+
+    let spend;
+    await test.step('a send with the main key\'s words goes through', async () => {
+      await page.getByLabel("Your main key's 24 words").fill('');
+      await typeSecret(page.getByLabel("Your main key's 24 words"), saved.main);
+      await button('Review the send').click();
+      await button('Send it').click();
+      await expect(page.getByText('Sent', { exact: true })).toBeVisible({ timeout: 180_000 });
+      spend = await landed(await txHash(page));
+      expect(spend.successful, 'the send succeeded on testnet').toBe(true);
+      expect(spend.signatures.length, 'the fee account signs once, for the fee only').toBe(1);
+      await button('Back to your safe').click();
+      await expect.poll(() => safeXlm(page), { message: 'the safe holds exactly 1 XLM less', timeout: 60_000 }).toBe(before - 10_000_000n);
+    });
+
+    await test.step('Horizon: the fee account sent the send and nothing else', async () => {
+      const txs = await horizon.transactions().forAccount(spend.source_account).limit(20).call();
+      const sent = txs.records.filter((t) => t.source_account === spend.source_account);
+      expect(sent.map((t) => t.hash), 'the refused send never reached testnet').toEqual([spend.hash]);
+    });
+
+    test.info().annotations.push(
+      { type: 'move', description: move.hash },
+      { type: 'close', description: close.hash },
+      { type: 'send', description: spend.hash },
+    );
+    console.log(`move ${move.hash}\nclose ${close.hash}\nsend ${spend.hash}`);
+  } finally {
+    saved.main = saved.backup = null;
+  }
+});

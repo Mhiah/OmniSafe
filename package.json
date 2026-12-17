@@ -18,7 +18,8 @@
     "spike": "npm run build:spike && esbuild --servedir=web/spike --serve=127.0.0.1:8788",
     "test:web": "node --test web/test/*.test.mjs",
     "build:web": "tailwindcss -i web/src/app.css -o web/dist/app.css --minify && esbuild web/src/main.jsx --bundle --format=esm --platform=browser --target=es2022 --jsx=automatic --loader:.woff2=file --loader:.woff=file --asset-names=assets/[name]-[hash] --outdir=web/dist --minify --metafile=web/dist/meta.json && node web/spike/bundle-report.mjs web/dist/meta.json",
-    "dev:web": "npm run build:web && tail -f /dev/null | esbuild --servedir=web --serve=127.0.0.1:8790"
+    "e2e:web": "playwright test -c web/e2e/playwright.config.mjs",
+    "dev:web":"npm run build:web && tail -f /dev/null | esbuild --servedir=web --serve=127.0.0.1:8790"
   },
   "engines": {
     "node": ">=22.12"
@@ -39,6 +40,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.0",
     "@tailwindcss/cli": "4.3.5",
     "esbuild": "0.28.2",
     "tailwindcss": "4.3.5"
