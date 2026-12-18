@@ -85,6 +85,16 @@ test('connect wallet with no wallet installed: the wallet code loads within the 
   await page.addInitScript(watchStorage);
   await page.goto('/');
   expect(await page.evaluate(() => window.__storageUsed), 'nothing is stored before a wallet is used').toEqual([]);
+  // A style sheet from outside the page, as a browser extension adds one, must not change its font.
+  const font = () => page.locator('main p').first().evaluate((e) => getComputedStyle(e).fontFamily);
+  const own = await font();
+  expect(own).toContain('Geist Variable');
+  await page.evaluate(() => {
+    const s = new CSSStyleSheet();
+    s.replaceSync('html, body { font-family: Arial, sans-serif; }');
+    document.adoptedStyleSheets = [s];
+  });
+  expect(await font(), 'the page keeps its own font').toBe(own);
   await page.getByRole('button', { name: 'Connect wallet', exact: true }).click();
   const problem = page.getByRole('alert');
   await expect(problem).toBeVisible({ timeout: 30_000 });

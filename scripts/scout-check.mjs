@@ -1,6 +1,10 @@
 // Compares a Scout JSON report with docs/scout/reviewed.json. Exits 1 if Scout
 // reports anything we have not reviewed. Used by CI after every Scout scan.
-//   node scripts/scout-check.mjs <scout-report.json>
+//   node scripts/scout-check.mjs <scout-report.json> [scout-output.txt]
+// The second file is what Scout printed. "Use the latest version of Soroban"
+// names the version only there, not in the JSON, and our review of it counts
+// only while that version is the latest (`latest` in reviewed.json). Without
+// the file, or with another version in it, the finding is new.
 // The report comes from: cargo scout-audit --output-format json --output-path <file>
 
 import { readFileSync, appendFileSync } from 'node:fs';
@@ -13,6 +17,10 @@ if (!path) {
 const report = JSON.parse(readFileSync(path, 'utf8'));
 const { reviewed } = JSON.parse(readFileSync(new URL('../docs/scout/reviewed.json', import.meta.url), 'utf8'));
 
+const printed = process.argv[3] ? readFileSync(process.argv[3], 'utf8').replace(/\x1b\[[0-9;]*m/g, '') : '';
+const latest = new Set([...printed.matchAll(/The latest Soroban version is "([^"]+)"/g)].map((m) => m[1]));
+const current = (r) => !r.latest || (latest.size === 1 && latest.has(r.latest));
+
 const norm = (s) => s.replace(/\s+/g, ' ').replace(/\( /g, '(').trim();
 const used = reviewed.map(() => 0);
 const unreviewed = [];
@@ -20,7 +28,7 @@ const unreviewed = [];
 for (const f of report.findings) {
   const code = norm(f.code_snippet);
   const i = reviewed.findIndex(
-    (r, j) => r.detector === f.vulnerability_id && r.file === f.file_path && code.startsWith(norm(r.code)) && used[j] < r.count,
+    (r, j) => r.detector === f.vulnerability_id && r.file === f.file_path && code.startsWith(norm(r.code)) && used[j] < r.count && current(r),
   );
   if (i < 0) unreviewed.push(f);
   else used[i] += 1;

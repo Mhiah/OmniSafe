@@ -49,21 +49,19 @@ export async function signAndSend({ prepare, sign, send, onStage = () => {}, onS
   }
 }
 
-/** Past this long after a transaction's time limit, "not found" means it can never land. */
-export const EXPIRY_MARGIN_MS = 30_000;
-
 /**
  * One more look at a transaction with no definite answer: SUCCESS, FAILED,
- * EXPIRED (not found well past its time limit) or UNKNOWN (ask again later).
+ * EXPIRED (testnet says it can never land) or UNKNOWN (ask again later).
+ * `lookUp` is lookUpTransaction, which decides by testnet's ledgers: this
+ * device's clock has no say, since a fast one would call a live transaction
+ * expired and let a second be signed.
  */
-export async function followUp({ hash, maxTime, lookUp, now = () => Date.now() }) {
+export async function followUp({ hash, maxTime, lookUp }) {
   let status;
   try {
-    status = await lookUp(hash);
+    status = await lookUp(hash, maxTime);
   } catch {
     return 'UNKNOWN';
   }
-  if (status === 'SUCCESS' || status === 'FAILED') return status;
-  if (maxTime && now() > maxTime * 1000 + EXPIRY_MARGIN_MS) return 'EXPIRED';
-  return 'UNKNOWN';
+  return ['SUCCESS', 'FAILED', 'EXPIRED'].includes(status) ? status : 'UNKNOWN';
 }

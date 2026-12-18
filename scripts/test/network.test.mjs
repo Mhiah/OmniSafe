@@ -2,9 +2,9 @@
 // (no network). Run: npm test
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { Account, Address, Contract, Keypair, Networks, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { Account, Address, Contract, Keypair, Networks, Operation, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
 import {
-  NULL_ACCOUNT, TxError, codeKey, instanceKey, ledgersLeft, lookUpTransaction, newKey, prepareCall, prepareSafeCall, read, rpcServer, safeTransferOp,
+  NULL_ACCOUNT, TIME_LIMIT, TxError, codeKey, instanceKey, ledgersLeft, lookUpTransaction, newKey, prepareCall, prepareClassic, prepareSafeCall, read, rpcServer, safeTransferOp,
   sendAndWait, simulateReady, sourceAccount, tokenBalance, useClock, useRpcServer, walletSigner, xlmToken,
 } from '../lib/omnisafe.mjs';
 
@@ -13,7 +13,9 @@ const realClock = { now: () => Date.now(), sleep: (ms) => new Promise((r) => set
 after(() => { useRpcServer(real); useClock(realClock); });
 
 /** A stand-in for the RPC server that answers from scripts and records what was sent. */
-function fakeServer({ sims = [], entries = [], latest = 1000, send = 'PENDING', poll = 'SUCCESS', lookups = [] } = {}) {
+function fakeServer({ sims = [], entries = [], latest = 1000, send = 'PENDING', poll = 'SUCCESS', lookups = [], ledgerTime } = {}) {
+  // ledgerTime(): when testnet's latest ledger closed, in seconds (RPC gives it as a string).
+  const times = () => (ledgerTime ? { latestLedgerCloseTime: String(Math.floor(ledgerTime())), oldestLedgerCloseTime: '1' } : {});
   const sent = [];
   const calls = { poll: 0, lookup: 0, account: 0 };
   const simulated = [];
@@ -25,8 +27,8 @@ function fakeServer({ sims = [], entries = [], latest = 1000, send = 'PENDING', 
     simulateTransaction: async (t) => { simulated.push(t); return sims.shift(); },
     sendTransaction: async (tx) => { sent.push(tx); return { status: send, hash: tx.hash().toString('hex') }; },
     pollTransaction: async () => { calls.poll++; return { status: poll }; },
-    getTransaction: async () => { calls.lookup++; return { status: lookups.shift() ?? 'NOT_FOUND' }; },
-    getLatestLedger: async () => ({ sequence: latest }),
+    getTransaction: async () => { calls.lookup++; return { status: lookups.shift() ?? 'NOT_FOUND', ...times() }; },
+    getLatestLedger: async () => ({ sequence: latest, ...(ledgerTime ? { closeTime: String(Math.floor(ledgerTime())) } : {}) }),
     getLedgerEntries: async () => ({ entries }),
   };
 }
@@ -102,25 +104,83 @@ test('a simulation that needs no restore sends nothing', async () => {
 const maxTimeMs = (t) => Number(t.timeBounds.maxTime) * 1000;
 
 test('no answer within the poll, then found after its time limit: reported as it landed', async () => {
-  const fake = fakeServer({ poll: 'NOT_FOUND', lookups: ['SUCCESS'] });
   const clock = fakeClock();
-  useRpcServer(fake); useClock(clock);
+  const ledgerTime = () => clock.now() / 1000;
+  // Not found at the first look past the limit, there at the second: it landed in the last ledger it could.
+  const fake = fakeServer({ poll: 'NOT_FOUND', ledgerTime });
   const t = tx(Keypair.random());
+  let past = 0;
+  const look = fake.getTransaction;
+  fake.getTransaction = async () => { const r = await look(); return ledgerTime() * 1000 > maxTimeMs(t) + 1000 && ++past > 1 ? { ...r, status: 'SUCCESS' } : r; };
+  useRpcServer(fake); useClock(clock);
   const out = await sendAndWait(t);
   assert.equal(out.status, 'SUCCESS', 'a late confirmation is a success, not a failure');
-  assert.ok(clock.now() > maxTimeMs(t), 'it waited until the time limit had passed before deciding');
+  assert.equal(past, 2, 'looked up once more before calling it expired');
 });
 
 test('never included by its time limit: EXPIRED, which means safe to send again', async () => {
-  const fake = fakeServer({ poll: 'NOT_FOUND' });
   const clock = fakeClock();
+  const ledgerTime = () => clock.now() / 1000;
+  const fake = fakeServer({ poll: 'NOT_FOUND', ledgerTime });
   useRpcServer(fake); useClock(clock);
   const t = tx(Keypair.random());
   const out = await sendAndWait(t);
   assert.equal(out.status, 'EXPIRED');
-  assert.ok(clock.now() > maxTimeMs(t), 'not called expired before its time limit');
-  assert.equal(fake.calls.lookup, 3, 'looked it up again after the limit, more than once');
+  assert.ok(ledgerTime() * 1000 > maxTimeMs(t), 'not called expired before testnet passed its time limit');
   assert.equal(fake.sent.length, 1, 'never resent on its own');
+});
+
+test('a device clock running fast never makes a live transaction look expired', async () => {
+  const clock = fakeClock();
+  const start = clock.now();
+  const ledgerTime = () => (clock.now() - 600_000) / 1000; // this device is 10 minutes ahead of testnet
+  const t = new TransactionBuilder(new Account(Keypair.random().publicKey(), '100'), { fee: '100', networkPassphrase: Networks.TESTNET })
+    .addOperation(new Contract(xlmToken()).call('decimals')).setTimebounds(0, Math.floor(ledgerTime()) + 120).build();
+  assert.ok(clock.now() > maxTimeMs(t), 'by this device the limit passed before it was even sent');
+  useClock(clock);
+  // It lands 60 seconds later, by testnet well within its limit.
+  const fake = fakeServer({ poll: 'NOT_FOUND', ledgerTime });
+  const look = fake.getTransaction;
+  fake.getTransaction = async () => { const r = await look(); return clock.now() - start >= 60_000 ? { ...r, status: 'SUCCESS' } : r; };
+  useRpcServer(fake);
+  assert.equal(await lookUpTransaction('ab'.repeat(32), Number(t.timeBounds.maxTime)), 'NOT_FOUND', 'not "expired" while it can still land');
+  assert.equal((await sendAndWait(t)).status, 'SUCCESS');
+  assert.equal(fake.sent.length, 1);
+});
+
+test('testnet never past the time limit, or its history no longer reaching it: no verdict, never "expired"', async () => {
+  const clock = fakeClock();
+  const stuck = Math.floor(clock.now() / 1000) - 3600;
+  useClock(clock);
+  useRpcServer(fakeServer({ poll: 'NOT_FOUND', ledgerTime: () => stuck }));
+  await assert.rejects(sendAndWait(tx(Keypair.random())), (e) => e instanceof TxError && e.detail.status === 'UNKNOWN' && !e.detail.notApplied);
+  const fake = fakeServer();
+  fake.getTransaction = async () => ({ status: 'NOT_FOUND', latestLedgerCloseTime: '9000', oldestLedgerCloseTime: '8000' });
+  useRpcServer(fake);
+  assert.equal(await lookUpTransaction('ab'.repeat(32), 5000), 'NOT_FOUND', 'too old to look up');
+  assert.equal(await lookUpTransaction('ab'.repeat(32), 8500), 'EXPIRED');
+  assert.equal(await lookUpTransaction('ab'.repeat(32)), 'NOT_FOUND', 'with no time limit it can always still land');
+});
+
+test('the time to sign is counted from testnet\'s latest ledger, whatever this device\'s clock says', async () => {
+  const op = () => new Contract(xlmToken()).call('decimals');
+  const pk = Keypair.random().publicKey();
+  const testnet = 1_900_000_000;
+  for (const off of [-64, 0, 600]) { // the clock in the real-wallet run was about a minute slow
+    const clock = fakeClock();
+    clock.t = (testnet + off) * 1000;
+    useClock(clock);
+    useRpcServer(fakeServer({ sims: [ok()], ledgerTime: () => testnet }));
+    const { tx: call } = await prepareCall(pk, op());
+    const { tx: plain } = await prepareClassic(pk, [Operation.bumpSequence({ bumpTo: '0' })]);
+    for (const t of [call, plain]) assert.equal(Number(t.timeBounds.maxTime), testnet + TIME_LIMIT, `device off by ${off} s`);
+  }
+  // With no ledger time from testnet, this device's clock has to do.
+  const clock = fakeClock();
+  useClock(clock);
+  useRpcServer(fakeServer());
+  const { tx: t } = await prepareClassic(pk, [Operation.bumpSequence({ bumpTo: '0' })]);
+  assert.equal(Number(t.timeBounds.maxTime), Math.floor(clock.now() / 1000) + TIME_LIMIT);
 });
 
 test('refused at sending: an error that says nothing happened, with no waiting', async () => {

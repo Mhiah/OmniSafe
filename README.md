@@ -149,9 +149,24 @@ account of 10,000 XLM, both keys' 24 words written on paper.
 | Send | 1 XLM left the safe, approved by the main key typed back in from paper. Freighter signed only to pay the 0.0026876 XLM fee. | [d621dc…](https://stellar.expert/explorer/testnet/tx/d621dc0d905e39f57e655418203148b927ce1c5ff457324f89f5153ff0e52273) |
 
 It held XLM only; the demo above covers other tokens. The run also showed
-problems our tests had not, listed in [What's not done yet](#whats-not-done-yet)
-and kept in
-[`docs/evidence/wallet-run-2026-12-18.json`](docs/evidence/wallet-run-2026-12-18.json).
+three problems our tests had not, kept in
+[`docs/evidence/wallet-run-2026-12-18.json`](docs/evidence/wallet-run-2026-12-18.json)
+and dealt with since:
+
+- **Freighter showed the new account as empty** and warned "INSUFFICIENT FUNDS
+  FOR FEE", while testnet held 10,000 XLM for it. That is Freighter's to fix,
+  and its cause isn't confirmed. The page now explains that one warning while
+  the wallet is asked to sign, and says to refuse on any other.
+- **The computer's clock was a minute slow**, which halved the 2 minutes to
+  sign. Looking into it showed something worse: a fast clock could have called
+  a transaction expired while it could still land. Testnet's ledger times now
+  decide both. With the clock set 64 seconds slow and 10 minutes fast, real
+  transactions went through on testnet
+  ([146d83…](https://stellar.expert/explorer/testnet/tx/146d83e47906e59ae943fbbceab1cfbca1db19063c3a58eca85badf45c8309cb),
+  [12dcab…](https://stellar.expert/explorer/testnet/tx/12dcabbb28b9032c5de898eb117d1087b98364c611f8eab6fb70c42a725e45dd)).
+- **The page's sentences were not in their own font.** Something outside the
+  page, probably a browser extension, seems to have set one. The page now
+  keeps its font when that happens, which the browser test checks.
 
 ### Migration records
 
@@ -280,10 +295,13 @@ and runs the completeness checks.
 **A slow network never gives a wrong answer.** Every transaction carries a
 time limit (2 minutes). If the network hasn't confirmed one after about a
 minute, it may still land, so the client doesn't call it failed and doesn't
-send it again. It waits until the time limit has passed, then looks it up
-once more. The answer is always definite: it succeeded, it failed on-chain, or
-it expired without being included, which means nothing happened and it is
-safe to send again. A transaction the network refuses outright says so in
+send it again. It keeps looking until testnet has closed a ledger past the
+time limit without it. Both the limit and that decision use testnet's own
+ledger times, never the device's clock: a slow clock would cut the time to
+sign short, and a fast one would call a transaction expired while it could
+still land. So the answer is that it succeeded, that it failed on-chain, or
+that it expired without being included, which means nothing happened and it is
+safe to send again. If testnet can't say yet, the client says that instead. A transaction the network refuses outright says so in
 the same words.
 
 ## Security model
@@ -633,14 +651,14 @@ every push and fails if the number in
 [`docs/coverage.json`](docs/coverage.json), which the badge shows, no longer
 matches.
 
-`npm test` runs 129 offline tests: 42 of the JavaScript client and 87 of the web app's step flow, key handling, wallet connection, holdings view, review, signing, close, check, safe, security headers, site files and desktop layout (`npm run test:web` runs only those 87). The client tests cover:
+`npm test` runs 133 offline tests: 45 of the JavaScript client and 88 of the web app's step flow, key handling, wallet connection, holdings view, review, signing, close, check, safe, security headers, site files and desktop layout (`npm run test:web` runs only those 88). The client tests cover:
 - ML-DSA-87 key and signature sizes, the `omnisafe/v1` context, a flipped bit failing, and the signed messages (setup, rotate, backup change and its cancel) matching the same vectors the Rust tests check.
 - The safe's `rotate` call (`rotateOp`, used to replace the main key) carries exactly the new key and its signature, which is valid at the safe's current nonce and at no other. The backup change and recovery calls (start, stop, finish) carry exactly the keys and signatures the safe checks, at its nonce: a stop is signed over the waiting key's fingerprint, and a recovery by both the backup key and the new key; a call that should ask no approval is refused if it asks the fee account for one.
 - Balances parse exactly, including the largest possible classic balance, which floating point would round.
 - Issuer approval: a token whose issuer hasn't approved the safe, and a frozen holding, each stop the move with a message naming what to do; clawback only warns; an ordinary token raises nothing.
 - What the move's signature authorizes: the exact expected tree passes; a token that asks for more authorization inside its transfer, an unlisted contract, a transfer to anywhere but the safe, a wrong amount, a missing token, a different root call or another owner is each refused.
 - Against a simulated network: a call that needs a restore sends the restore first, paid by the signer, then simulates again; a call that doesn't sends nothing extra; expired or missing entries show no lifetime left.
-- Against a simulated network and clock: a transaction confirmed only after the wait is reported as it landed; one never included is called expired only after its time limit, and is never resent on its own; one refused at sending says nothing happened, without waiting; an already-accepted duplicate is waited for; a failure on-chain is reported at once.
+- Against a simulated network and clock: a transaction confirmed only after the wait is reported as it landed; one never included is called expired only once testnet has closed a ledger past its time limit, and is never resent on its own; a device clock 10 minutes fast never makes a live transaction look expired; if testnet never gets that far, or its history no longer reaches back to the limit, there is no verdict; the time to sign is counted from testnet's latest ledger with the device's clock slow, right or fast; one refused at sending says nothing happened, without waiting; an already-accepted duplicate is waited for; a failure on-chain is reported at once.
 - A wallet-style signer (one that never hands over its secret key, as a browser wallet doesn't) is asked to sign once, and what it returns is what gets sent.
 - Preparing a call for a wallet to sign (`prepareCall`) assembles it unsigned and sends nothing; a failed simulation, one that needs a restore first (a second transaction to sign), or a failed authorization check each refuse it before any signature is asked for.
 - Preparing a call the safe approves (`prepareSafeCall`, used by the web app to send from the safe): the safe's approval is signed with its ML-DSA-87 key and the call simulated again so the fee covers the safe's check, while the fee account is left to sign and nothing is sent; approval asked of any other address, or of the fee account itself, or a needed restore, refuses it before any signing. Both kinds of address approval testnet returns (the older kind and Protocol 30's V2) are read.
@@ -654,7 +672,7 @@ The web app tests (`web/test/`) cover:
 - Wallet connection (`web/src/wallet.js`, `web/src/test-signer.js`, against a stand-in wallet): a wallet on testnet signs exactly the transaction it is given, once, for testnet; a wallet on another network is refused with the network named; a wallet that hands back a different transaction is refused, so nothing is sent; a refusal, a missing wallet and a bad address each give a plain sentence; the test account is funded once by Friendbot and signs without its secret ever being reachable; and a failed funding leaves no test account.
 - The holdings view (`web/src/holdings.js`, screen 2): amounts are exact and grouped, with every decimal place, up to the largest classic balance; each holding is listed with its kind, XLM first; blockers from the account and from token issuers are both shown and stop the move, while clawback only warns; an account not yet on testnet says so and can't continue; holding only XLM is an empty state, not an error; what goes to the step flow is plain data; and a token contract ID to add must be a `C...` address that isn't XLM or already listed.
 - The review (`web/src/review.js`, screen 4): every token moves in full and the XLM above the reserve, the most the fee can be and a little for the close; what the one signature must authorize is exactly the amounts shown; an account that changed since it was last read says so; too little XLM to pay the fee and keep the reserve blocks signing and says how much more is needed, and so does having nothing to move; new account or issuer blockers stop signing while clawback only warns; and every recovery delay offered reads plainly and is one the step flow accepts.
-- Signing (`web/src/sign.js`, screen 5, against a stand-in network and wallet): the move is checked, then signed, then its hash noted, then sent, in that order; a check that finds anything beyond the move, a needed restore or a failure while building stops before the wallet is asked; a wallet that says no sends nothing; every answer from the network becomes one plain outcome, and with no answer the hash is kept to ask about that same transaction; the step flow then refuses a second signature, while a failed, expired or refused move allows one; and a later look calls a transaction expired only well past its time limit.
+- Signing (`web/src/sign.js`, screen 5, against a stand-in network and wallet): the move is checked, then signed, then its hash noted, then sent, in that order; a check that finds anything beyond the move, a needed restore or a failure while building stops before the wallet is asked; a wallet that says no sends nothing; every answer from the network becomes one plain outcome, and with no answer the hash is kept to ask about that same transaction; the step flow then refuses a second signature, while a failed, expired or refused move allows one; and a later look calls a transaction expired only when testnet shows it, whatever the device's clock says. While a wallet is asked to sign (`web/src/screens/tx.jsx`), the page explains Freighter's mistaken fee warning and no other.
 - The close (`web/src/close.js`, screen 6): it sends all the old account's XLM less the fee (the base fee for each trustline removed and for the merge), and removes every trustline while Soroban tokens, which have none, are left out; a token that arrived since the move, an account blocker or too little XLM for the fee stops it; an account already gone can't be closed again; the last XLM goes only to a G or M address that exists on testnet and isn't the old account (an M address is checked by the account behind it, and a refused address is never looked up); and the close transaction sets each trustline to zero, then merges into the address given, an exchange's M address kept whole.
 - The check (`web/src/verify.js`, screen 7), built on the same [migration record](#migration-records) as `npm run demo`: a complete move and close says nothing was left behind, with every XLM accounted for; one unit of a Soroban token at the old address, an old account still open (its classic tokens then read, not assumed), a token short in the safe, or XLM off by one stroop each says no, in a plain sentence; and the record to download holds public data only and refuses a secret key or a bad hash.
 - The safe (`web/src/safe.js`, screen 8): its balances are exact, XLM first; fees are paid by a G account that is neither the closed old account nor the safe; a send is exact, never more than the safe holds, with the token's decimal places, to a G or C address other than the safe (an M address is refused for now); and typed words are matched to the safe's keys by fingerprint, so the backup key's words, or any other key's, are refused before anything is signed; and only the current main key's words replace the main key, with a new key that is neither of the safe's keys; each time-locked change is started and stopped only by its own key (a backup change by the main key, stopped by the backup key; a recovery by the backup key, stopped by the main key); a change counts as done only when testnet's state, read back, shows it; and a waiting change is ready only a few seconds after its time, with the time left said in words.
@@ -690,7 +708,8 @@ and the full report is in each run's summary.
 The first scan, on 2026-12-17 with Scout 0.3.19, reported 39 findings. Every
 one was read against the code, and each decision and its reason is in
 [`docs/scout/reviewed.json`](docs/scout/reviewed.json). After the fixes, Scout
-reports 26, all reviewed:
+reports 26, all reviewed. It has reported 3 more since soroban-sdk 30.1.0 came
+out on 2026-12-18, one per contract: "use the latest version of Soroban".
 
 | Decision | Findings | What it means |
 | --- | --- | --- |
@@ -698,6 +717,7 @@ reports 26, all reviewed:
 | Fixed in the safe and the mover, deployed in v0.1.0 | 10 | The nonce counter now uses a checked addition and fails with its own `NonceOverflow` error (safe #10). 9 reads of values the constructor always writes now fail with a named `NotSetUp` error (safe #9, mover #4) instead of a generic one. None could fail in practice (the nonce would need 2^64 key changes, and the release build already stopped on overflow rather than wrap). They were held for the redeploy so the code and what is deployed never differ. |
 | False positive | 18 | 13 "should emit an event": each function already does, through Soroban's `#[contractevent]`, which Scout doesn't see. 2 "storage without access control" that are a local list, not storage. 3 subtractions in the demo token that come right after a check making them safe. |
 | Accepted or intended | 8 | The mover's token list (the owner chooses it and signs every transfer; the invariant test covers any list); demo token details that match Stellar's own token. |
+| Accepted: soroban-sdk 30.0.0, not 30.1.0 | 3 | Nothing 30.1.0 changed is used by these contracts, and no security advisory covers 30.0.0, which the deployed v0.1.0 was built with. The review counts for 30.1.0 only, so the next version fails CI until it is read too. |
 
 CI fails on any finding not in that list (`scripts/scout-check.mjs`), so a new
 one can't go by unread. Scout is a scanner, not an audit: OmniSafe is still
@@ -861,7 +881,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 42 tests, about 2 minutes
 npm install
-npm test                 # 129 offline tests
+npm test                 # 133 offline tests
 ```
 
 The web app was built screen by screen (plan in
@@ -1174,7 +1194,7 @@ times); a check that still can't run counts as a failure. Its output on
 
 2. The tests pass
    PASS  cargo test: every contract test passes (42 passed)
-   PASS  npm test: every client test passes (129 passed)
+   PASS  npm test: every client test passes (133 passed)
 
 3. Testnet runs exactly that code, built and attested by GitHub
    PASS  the deployed mover has the mover hash (CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A)
@@ -1184,7 +1204,7 @@ times); a check that still can't run counts as a failure. Its output on
    PASS  the mover and the safe code are live on testnet (not archived) (179 days left, 179 days left, 179 days left)
 
 4. Every transaction linked in the README and the evidence happened, as described
-   PASS  all 67 transactions exist on testnet (51 linked in the README, the rest in docs/evidence and deployments) (67 found on Horizon)
+   PASS  all 69 transactions exist on testnet (53 linked in the README, the rest in docs/evidence and deployments) (69 found on Horizon)
    PASS  each succeeded or was refused exactly as the evidence says (refused spends failed on-chain, everything else succeeded)
 
 5. Every migration record in Mhiah/omnisafe-records still holds on-chain
@@ -1259,14 +1279,6 @@ Everything above can be checked without trusting this README.
 
 Said plainly, so nothing here is mistaken for finished:
 
-- **Three things the [real-wallet run](#the-web-app-with-a-real-wallet) found,
-  not fixed yet.** Freighter can show a newly funded account as empty and warn
-  "INSUFFICIENT FUNDS FOR FEE" when the account has plenty; closing the warning
-  let the move be signed, but the app doesn't explain it, and the cause isn't
-  confirmed. The 2 minutes allowed for signing are counted on the device's
-  clock, so a slow clock shortens them (too late means nothing moves, and it
-  can be signed again). And on that computer the page's sentences did not show
-  in their own font.
 - **Other wallets.** Freighter is the only wallet extension tried, on one
   computer.
 - **Restoring an expired deployment has only been tested offline.** If the

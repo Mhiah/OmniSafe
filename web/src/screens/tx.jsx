@@ -21,6 +21,21 @@ function Checkpoint({ state, children, aside }) {
 /** Whether to show the checkpoints: while running, and after a send that landed or has no answer yet. */
 export const showProgress = (stage, status) => Boolean(stage) || status === 'SUCCESS' || status === 'UNKNOWN';
 
+/**
+ * Freighter can show a newly funded account as empty and warn that it can't
+ * pay the fee (Mia's run, 2026-12-18). Only that one warning is explained:
+ * any other is a reason to stop.
+ */
+function FeeWarningNote() {
+  return (
+    <div role="note" className="mt-1 flex flex-col gap-1 border-t border-line pt-3 text-sm">
+      <strong className="font-semibold">If it says "Insufficient funds for fee"</strong>
+      <p className="text-muted">Freighter can show a newly funded account as empty. Check that it is on Testnet and on the right account, then close that warning to see the transaction. If the account really can't pay, testnet refuses it and nothing happens.</p>
+      <p className="text-muted">If it warns about anything else, say no.</p>
+    </div>
+  );
+}
+
 /** The four checkpoints. `checked` names the first one (what was checked before signing). */
 export function Progress({ stage, status, seconds, info, accountKind, checked }) {
   const at = stage ? (stage === 'send' && seconds > 2 ? 'wait' : stage) : status === 'SUCCESS' ? 'end' : status === 'UNKNOWN' ? 'wait' : null;
@@ -39,7 +54,8 @@ export function Progress({ stage, status, seconds, info, accountKind, checked })
         <Checkpoint state={state('send')} aside={info?.bytes ? `${(info.bytes / 1024).toFixed(1)} KB` : null}>Sent to testnet</Checkpoint>
         <Checkpoint state={state('wait')} aside={at === 'wait' && seconds ? `${seconds} s` : null}>Waiting for the result</Checkpoint>
       </ol>
-      {stage === 'sign' && <p role="status" className="text-sm text-muted">{accountKind === 'test' ? 'Signing…' : 'Check your wallet: it is showing the transaction to sign.'}</p>}
+      {stage === 'sign' && <p role="status" className="text-sm text-muted">{accountKind === 'test' ? 'Signing…' : 'Check your wallet: it is showing the transaction to sign. You have about 2 minutes.'}</p>}
+      {stage === 'sign' && accountKind !== 'test' && <FeeWarningNote />}
     </Card>
   );
 }

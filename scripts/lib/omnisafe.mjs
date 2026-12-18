@@ -136,10 +136,25 @@ export async function sourceAccount(publicKey, tries = 4) {
   }
 }
 
-async function build(source, op, timeout = 120) {
-  const acct = await sourceAccount(source);
+/** How long a transaction has to be signed, sent and included, in seconds. */
+export const TIME_LIMIT = 120;
+
+/**
+ * The `maxTime` for a transaction built now: TIME_LIMIT from when testnet's
+ * latest ledger closed, not from this device's clock. A device running a
+ * minute slow would otherwise leave half the time to sign. If testnet gives
+ * no ledger time, this device's clock is used: that can only make the limit
+ * too short or too long, never the decision that it has passed (`lookUp`).
+ */
+async function timeLimit() {
+  const closed = await rpcServer.getLatestLedger().then((l) => Number(l.closeTime), () => NaN);
+  return (closed > 0 ? closed : Math.floor(clock.now() / 1000)) + TIME_LIMIT;
+}
+
+async function build(source, op) {
+  const [acct, maxTime] = await Promise.all([sourceAccount(source), timeLimit()]);
   return new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
-    .addOperation(op).setTimeout(timeout).build();
+    .addOperation(op).setTimebounds(0, maxTime).build();
 }
 
 /** The placeholder source Stellar's own SDK uses for read-only simulations. */
@@ -177,8 +192,11 @@ export const useClock = (c) => { clock = c; };
  * passed: safe to send again).
  *
  * If the network hasn't confirmed it after about a minute, the transaction
- * may still land, so this never guesses: it waits until the transaction's
- * own time limit (`maxTime`) has passed, then looks it up once more.
+ * may still land, so this never guesses: it keeps looking until testnet has
+ * closed a ledger past the transaction's own time limit (`maxTime`) without
+ * it. This device's clock plays no part: one running fast would call a
+ * transaction expired while it could still land, and a second one might then
+ * be signed. If testnet never gets there, it throws with `status: 'UNKNOWN'`.
  * Refused at sending (ERROR, TRY_AGAIN_LATER) throws a TxError with
  * `notApplied: true`: it was never accepted, so nothing happened.
  */
@@ -194,15 +212,14 @@ export async function sendAndWait(tx, { attempts = 60 } = {}) {
   if (res.status === 'NOT_FOUND') {
     const maxTime = Number(tx.timeBounds?.maxTime ?? 0);
     if (!maxTime) throw new TxError(`no answer for ${hash}, and it has no time limit: look it up before sending again`, { hash, status: 'UNKNOWN' });
-    // Ledgers close every ~5 s; a margin past maxTime covers any drift
-    // between this clock and the network's ledger times.
-    const wait = maxTime * 1000 + 15_000 - clock.now();
-    if (wait > 0) await clock.sleep(wait);
-    for (let i = 0; i < 3 && res.status === 'NOT_FOUND'; i++) {
-      if (i) await clock.sleep(6_000);
-      res = await rpcServer.getTransaction(hash);
+    for (let i = 0; ; i++) {
+      const look = await lookUp(hash, maxTime);
+      res = look.res;
+      if (look.expired) return { hash, status: 'EXPIRED', res, envelopeBytes };
+      if (res.status !== 'NOT_FOUND') break;
+      if (i >= 60) throw new TxError(`no answer yet for ${hash}: look it up before sending again`, { hash, status: 'UNKNOWN' });
+      await clock.sleep(5_000); // about one ledger
     }
-    if (res.status === 'NOT_FOUND') return { hash, status: 'EXPIRED', res, envelopeBytes };
   }
   return { hash, status: res.status, res, envelopeBytes };
 }
@@ -273,8 +290,23 @@ export async function prepareCall(source, op, { checkSimulation } = {}) {
   return { tx: rpc.assembleTransaction(raw, sim).build(), sim };
 }
 
-/** A transaction's status as the network knows it now: SUCCESS, FAILED or NOT_FOUND. One read, nothing sent. */
-export const lookUpTransaction = (hash) => rpcServer.getTransaction(hash).then((r) => r.status);
+/**
+ * Looks a transaction up. `expired` is true only when testnet itself shows it
+ * can never land: it is not found, though a ledger has closed past its time
+ * limit (and the network's history still reaches back before that limit). It
+ * is looked up once more before saying so. Reads only.
+ */
+async function lookUp(hash, maxTime) {
+  const gone = (r) => r.status === 'NOT_FOUND' && maxTime > 0
+    && Number(r.latestLedgerCloseTime ?? 0) > maxTime && Number(r.oldestLedgerCloseTime ?? 0) < maxTime;
+  let res = await rpcServer.getTransaction(hash);
+  if (!gone(res)) return { res, expired: false };
+  res = await rpcServer.getTransaction(hash);
+  return { res, expired: gone(res) };
+}
+
+/** A transaction's status as the network knows it now: SUCCESS, FAILED, EXPIRED (it can never land; needs `maxTime`) or NOT_FOUND. Nothing is sent. */
+export const lookUpTransaction = (hash, maxTime = 0) => lookUp(hash, maxTime).then((l) => (l.expired ? 'EXPIRED' : l.res.status));
 
 /**
  * Simulates the transaction `makeRaw()` builds. If the simulation says
@@ -299,12 +331,12 @@ export async function simulateReady(signer, makeRaw) {
 
 /** Sends the restore a simulation asked for (its `restorePreamble`). Anyone can pay for it. */
 export async function restoreEntries(signer, preamble) {
-  const acct = await sourceAccount(signer.publicKey());
+  const [acct, maxTime] = await Promise.all([sourceAccount(signer.publicKey()), timeLimit()]);
   const data = preamble.transactionData instanceof SorobanDataBuilder ? preamble.transactionData.build() : preamble.transactionData;
   const tx = await signWith(signer, new TransactionBuilder(acct, {
     fee: (BigInt(BASE_FEE) + BigInt(preamble.minResourceFee)).toString(),
     networkPassphrase: TESTNET.passphrase,
-  }).setSorobanData(data).addOperation(Operation.restoreFootprint({})).setTimeout(120).build());
+  }).setSorobanData(data).addOperation(Operation.restoreFootprint({})).setTimebounds(0, maxTime).build());
   const out = await sendAndWait(tx);
   requireSuccess('restore', out);
   return { hash: out.hash };
@@ -313,8 +345,8 @@ export async function restoreEntries(signer, preamble) {
 /** Classic (non-contract) operations in one transaction, signed by `signer`. */
 /** An unsigned classic transaction from `source` carrying `ops`, for a wallet to sign: { tx }. Nothing is signed or sent. */
 export async function prepareClassic(source, ops) {
-  const acct = await sourceAccount(source);
-  let b = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase }).setTimeout(120);
+  const [acct, maxTime] = await Promise.all([sourceAccount(source), timeLimit()]);
+  let b = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase }).setTimebounds(0, maxTime);
   ops.forEach((o) => (b = b.addOperation(o)));
   return { tx: b.build() };
 }
@@ -440,11 +472,11 @@ export async function ledgersLeft(keys) {
  */
 export async function extendEntries(signer, keys, ledgers) {
   const extendTo = ledgers ?? (await maxEntryTtl()) - 1;
-  const acct = await sourceAccount(signer.publicKey());
+  const [acct, maxTime] = await Promise.all([sourceAccount(signer.publicKey()), timeLimit()]);
   const raw = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
     .setSorobanData(new SorobanDataBuilder().setReadOnly(keys).build())
     .addOperation(Operation.extendFootprintTtl({ extendTo }))
-    .setTimeout(120).build();
+    .setTimebounds(0, maxTime).build();
   const sim = await rpcServer.simulateTransaction(raw);
   if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`extend simulation failed: ${sim.error}`, sim);
   if (rpc.Api.isSimulationRestore(sim)) throw new TxError('an entry is archived: restore it before extending', sim);

@@ -41,10 +41,10 @@
 > Coverage workflow); `npm run verify` rechecks the README's claims with no
 > keys (16 of 16 on 2026-12-18).
 >
-> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 129/129 (42 client,
-> 87 web app; 2026-12-18), `npm run e2e:web` 2/2 on testnet (2026-12-18), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
+> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 133/133 (45 client,
+> 88 web app; 2026-12-18), `npm run e2e:web` 2/2 on testnet (2026-12-18), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
 > replay 3/3, wallet spike 7/7 with Freighter and 7/7 with the test signer,
-> Scout 26 findings all reviewed, `npm run verify` 16/16 (2026-12-18), CI green.
+> Scout 29 findings all reviewed (3 are "soroban-sdk 30.1.0 is out", accepted for that version only), `npm run verify` 16/16 (2026-12-18), CI green.
 >
 > **Web app:** the plan is `plans/web-app/plan.mdx`, with all four decisions
 > made by Mia on 2026-12-17: fees for safe spends from another wallet account
@@ -250,17 +250,23 @@
 > `docs/evidence/wallet-run-2026-12-18.json`, which `npm run verify` reads;
 > the record is in the records repo (Mia agreed to publish it: the wallet
 > holds no real money).
-> - **To fix:** (1) Freighter showed the new account as empty and warned it
+> - **Found, and fixed on 2026-12-18:** (1) Freighter showed the new account as empty and warned it
 >   couldn't pay the fee. Its v1 balance service and Horizon both had 10,000
 >   XLM; its newer v2 balance service is the suspect, unconfirmed. "Got it"
->   passes the warning. The app should say so. (2) `build()` sets the
->   2-minute limit from the device's clock; Mia's was about 62 s slow. Use
->   the network's time (`networkTime`). (3) Body text not in Geist in her
->   Chrome, though every font file is served; cause unknown.
+>   passes the warning; `FeeWarningNote` in `screens/tx.jsx` now says so.
+>   (2) The 2-minute limit came from the device's clock (Mia's was about 62 s
+>   slow), and so did the verdict "expired", which a fast clock could give too
+>   early, letting a second transaction be signed. Now `timeLimit()` counts
+>   from RPC's latest ledger and `lookUp()` says expired only when a ledger
+>   has closed past the limit. Don't bring `Date.now()` back into either.
+>   (3) Body text showed in Arial in her Chrome only. Not the font files and
+>   not the wallets kit; an outside style on `body` reproduces it (our rule is
+>   in a CSS layer, so any unlayered one wins). `body > *` in `app.css` now
+>   sets the font. Mia has still to confirm it in her Chrome.
 > - A fresh clone of the records repo has no GitHub login in this WSL: push it
 >   with the same `credential.helper` as this repo's `.git/config`.
 >
-> **Still open:** the three fixes above, a clean-clone run, an independent
+> **Still open:** a clean-clone run, an independent
 > review, the submission, the optional video and Lumen Loop page, a license
 > for the records repo (it has none; Mia's call), and the smaller gaps (paging
 > past 200, muxed close, surge fees, `#[should_panic]` reasons, the four

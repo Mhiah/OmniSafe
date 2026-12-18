@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Account, Contract, Keypair, Networks, TransactionBuilder } from '@stellar/stellar-sdk';
 import { TxError, toHex, xlmToken } from '../../scripts/lib/omnisafe.mjs';
-import { EXPIRY_MARGIN_MS, followUp, signAndSend } from '../src/sign.js';
+import { followUp, signAndSend } from '../src/sign.js';
 import { blockedBy, initialState, next } from '../src/flow.js';
 
 const kp = Keypair.random();
@@ -100,10 +100,10 @@ test('with no answer yet the flow refuses a second signature; nothing-happened o
 test('a later look at a transaction with no answer', async () => {
   const hash = 'ab'.repeat(32);
   const maxTime = 1_000_000;
-  const at = (ms) => () => ms;
-  assert.equal(await followUp({ hash, maxTime, lookUp: async () => 'SUCCESS', now: at(0) }), 'SUCCESS');
-  assert.equal(await followUp({ hash, maxTime, lookUp: async () => 'FAILED', now: at(0) }), 'FAILED');
-  assert.equal(await followUp({ hash, maxTime, lookUp: async () => 'NOT_FOUND', now: at(maxTime * 1000) }), 'UNKNOWN', 'not yet past its time limit');
-  assert.equal(await followUp({ hash, maxTime, lookUp: async () => 'NOT_FOUND', now: at(maxTime * 1000 + EXPIRY_MARGIN_MS + 1) }), 'EXPIRED');
-  assert.equal(await followUp({ hash, maxTime, lookUp: async () => { throw new Error('offline'); }, now: at(0) }), 'UNKNOWN');
+  const asked = [];
+  const says = (status) => async (...a) => { asked.push(a); return status; };
+  for (const status of ['SUCCESS', 'FAILED', 'EXPIRED']) assert.equal(await followUp({ hash, maxTime, lookUp: says(status) }), status);
+  assert.deepEqual(asked[0], [hash, maxTime], 'the time limit goes with the question, so testnet\'s ledgers decide');
+  assert.equal(await followUp({ hash, maxTime, lookUp: says('NOT_FOUND') }), 'UNKNOWN', 'this device\'s clock is long past the limit, and that decides nothing');
+  assert.equal(await followUp({ hash, maxTime, lookUp: async () => { throw new Error('offline'); } }), 'UNKNOWN');
 });

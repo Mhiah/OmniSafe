@@ -46,6 +46,12 @@
   letter-spacing: -0.01em;
 }
 
+/* The page's own font, set below <body> and outside any layer. A style sheet
+   a browser extension adds (body { font-family: … }) beats the layered rule
+   above, and everything without a font of its own would inherit it; it can't
+   reach past this. Covers the app and the dialogs, which open beside it. */
+body > * { font-family: var(--font-sans); }
+
 /* Wide screens. Each screen marks its parts (ui.jsx, Screen): s-head the
    top row, s-intro the title and sentence, s-body the details, s-act the
    buttons, s-foot the footer. Below 1024 px s-body is display: contents,
