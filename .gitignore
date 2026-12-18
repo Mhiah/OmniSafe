@@ -18,3 +18,6 @@ site/
 # Playwright's output (npm run e2e:web)
 test-results/
 playwright-report/
+# local settings for Claude Code
+.claude/
+CLAUDE.md

@@ -119,4 +119,5 @@ let gone = false;
 try { await HZ.loadAccount(old.publicKey()); } catch { gone = true; }
 note('D_close_old_into_G', { hash: close, old_account_deleted: gone });
 
-writeFileSync('/home/claude/proofs/facts.json', JSON.stringify({ when: new Date().toISOString(), network: 'testnet', log }, null, 2));
+// The saved run is step1-facts.json; a new one goes beside it.
+writeFileSync(new URL('../docs/evidence/step1-facts-latest.json', import.meta.url), JSON.stringify({ when: new Date().toISOString(), network: 'testnet', log }, null, 2));

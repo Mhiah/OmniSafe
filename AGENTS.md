@@ -1,11 +1,13 @@
-# OmniSafe — guide for agents and judges
+# OmniSafe: guide for contributors
 
-## What this repo is
+How to build, test and change this repo, for people and coding agents.
+[README.md](README.md) explains the idea, the design, the security model and
+what isn't done yet. [docs/MESSAGES.md](docs/MESSAGES.md) has the exact bytes
+each key signs.
 
-A tool that moves everything in an existing Stellar account (`G...`) into a
-contract account that can only be spent from with an ML-DSA-87 post-quantum
-signature (Protocol 30, CAP-87). See README.md for the idea and design, and
-docs/MESSAGES.md for the exact signed bytes.
+OmniSafe moves everything in an existing Stellar account (`G...`) into a
+contract account that only an ML-DSA-87 post-quantum signature can spend from
+(Protocol 30, CAP-87). Testnet only. Not audited.
 
 ## Layout
 
@@ -13,122 +15,112 @@ docs/MESSAGES.md for the exact signed bytes.
 | --- | --- |
 | `contracts/safe` | The ML-DSA-87 contract account (`__check_auth`, rotation, backup change with a wait, recovery) |
 | `contracts/mover` | Creates the safe and moves the funds in one call |
-| `contracts/demo-token` | Demo only: a token that lives purely on Soroban (no trustline), used by the demo and mover tests |
-| `scripts/lib/omnisafe.mjs` | JavaScript client for Node.js and the browser: keys, messages, list, authorization check, move, spend, key changes, close |
-| `scripts/demo.mjs` | One-command testnet demo |
+| `contracts/demo-token` | Demo only: a token that lives purely on Soroban (no trustline), used by the demo and the mover tests |
+| `scripts/lib/omnisafe.mjs` | JavaScript client for Node.js and the browser: keys, messages, listing, authorization check, move, spend, key changes, close |
+| `scripts/demo.mjs` | The one-command testnet demo |
 | `scripts/verify-claims.mjs` | Rechecks the README's claims with no keys (`npm run verify`) |
-| `scripts/test/` | Offline JavaScript tests and the shared message vectors |
-| `scripts/browser/` | Browser proof page: the same client in a web page, with a testnet move |
-| `docs/MESSAGES.md` | Exact bytes each key signs |
-| `docs/HANDOVER.md` | Project notes from 2026-12-15 (a snapshot; README.md is current) |
-| `CLAUDE.md` | Extra rules for Claude Code sessions |
+| `scripts/test/` | Offline client tests, and the message vectors shared with the Rust tests |
+| `web/src/`, `web/test/`, `web/e2e/` | The web app, its offline tests, and its browser test on testnet |
+| `deployments/testnet.json` | The deployed contracts, their Wasm hashes and transactions |
+| `docs/evidence/` | Saved results of testnet runs |
+
+The README's "Project layout" section lists the rest.
 
 ## Requirements
 
 - Rust 1.97.0 with the `wasm32v1-none` target, pinned by `rust-toolchain.toml`
-  (rustup installs it on first use). This exact version rebuilds both contracts
-  to the Wasm hashes in `deployments/testnet.json`; a newer Rust gives different
-  bytes, and the demo would then redeploy.
-- Stellar CLI 30.0.1
+  (rustup installs it on first use). This exact version rebuilds the contracts
+  to the Wasm hashes in `deployments/testnet.json`; another gives different
+  bytes.
+- Stellar CLI 30.0.1. `soroban-sdk` 30 refuses to build Wasm without it. Don't
+  set `STELLAR_CLI_VERSION` by hand to get past that check.
+- Node.js 22.12 or later.
+
+No environment variables or secrets are needed.
 
 ## Build and test
 
 ```bash
-rustup target add wasm32v1-none
-stellar contract build   # must come first: the mover's tests deploy the built safe
-cargo test               # 42 tests, incl. the "nothing left behind" invariant, the forged-signature fuzz test and the replay of a real testnet account
-```
-
-JavaScript client tests (offline, no network):
-
-```bash
+stellar contract build   # first: the mover's tests deploy the built safe
+cargo test               # contracts: unit, invariant, fuzz and replay tests
 npm install
-npm test     # 133 tests (45 client, 88 web app)
-npm run e2e:web  # the web app's journey on testnet, in headless Chromium (about a minute; needs `npx playwright install --with-deps --only-shell chromium` once)
-npm run build:site   # site/, exactly what Vercel serves (vercel.json)
-npm run check:live   # the live site's headers, preview tags, icons and caching
+npm test                 # client and web app, offline
+npm run build:web        # the web app; fails if an unlisted package is bundled
+npm run verify           # rechecks every README claim; --quick skips the test suites
 ```
 
-To recheck every claim in README.md with no keys (build hashes, tests,
-deployed hashes, attestations, every linked transaction, every migration
-record):
+On testnet, with throwaway accounts only:
 
 ```bash
-npm run verify           # exits 1 if any claim fails; --quick skips the test suites
+npm run demo             # the whole move, with a check after each step
+npm run e2e:web          # the web app's journey in headless Chromium, about a minute
 ```
 
-Contract coverage (needs `cargo install cargo-llvm-cov`; CI checks
-`docs/coverage.json` against it):
+`npm run e2e:web` needs
+`npx playwright install --with-deps --only-shell chromium` once.
+
+Run the first block before every pull request. Run the demo when a contract or
+the client's logic changes, and the browser test when the web app changes.
+
+Other commands:
+
+```bash
+cargo test cost -- --nocapture   # measured CPU and memory costs
+npm run dev:web                  # the web app at http://127.0.0.1:8790
+npm run browser-proof            # the client's browser checks at http://127.0.0.1:8787/proof.html
+npm run build:site               # site/, exactly what the live site serves
+npm run check:live               # the live site's headers, previews, icons and caching
+```
+
+Contract coverage (needs `cargo install cargo-llvm-cov`; CI compares it with
+`docs/coverage.json`):
 
 ```bash
 cargo llvm-cov --workspace --ignore-filename-regex '(test|fuzz|invariant|replay)\.rs$' --json --summary-only --output-path cov.json
 node scripts/coverage-check.mjs cov.json   # --write to update docs/coverage.json
 ```
 
-The JavaScript tests check the same message vectors as the Rust tests
-(`scripts/test/vectors.json`), so the contract and the client build identical
-signed bytes.
-
-The client must stay browser-safe: no `node:*` imports and no `Buffer` in
-`scripts/lib/omnisafe.mjs` (Web Crypto for randomness, `@noble/hashes` for
-SHA-256, `Uint8Array` for bytes). `npm run browser-proof` bundles it with
-esbuild and serves a page at http://127.0.0.1:8787/proof.html that runs 18
-checks, including a testnet move.
-
-To print measured CPU and memory costs:
-
-```bash
-cargo test cost -- --nocapture
-```
-
-## Run the demo on testnet
-
-Needs Node.js 22.12 or later. Throwaway accounts only.
-
-```bash
-npm install
-npm run demo
-```
-
-Exit code 0 means every check passed. Results and transaction hashes go to
-`docs/evidence/demo-<start time>.json` (copied to `demo-latest.json`), and the
-migration record to `docs/evidence/record-latest.json`. `npm run demo:publish`
-also pushes the record to github.com/Mhiah/omnisafe-records (needs push
-rights; `scripts/publish-record.mjs`). A record holds public data only.
-`npm run keep-alive` extends the shared deployment's lifetime. Deployed contract IDs are in
-`deployments/testnet.json`; the demo redeploys if your safe build differs or
-testnet was reset (that needs a built `target/`, so run `stellar contract build` first).
-
-No environment variables or secrets are needed.
-
-## Verified build
-
-The testnet contracts are the files of GitHub release v0.1.0, built and
-attested by `.github/workflows/release.yml` on a `v*` tag, and deployed with
-`node scripts/deploy-release.mjs v0.1.0` (which checks the sums and the
-attestation first). Check them with no keys:
-
-```bash
-stellar contract info build --contract-id CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A --network testnet
-gh release download v0.1.0 --repo Mhiah/OmniSafe
-gh attestation verify omnisafe_mover.wasm --repo Mhiah/OmniSafe
-```
-
-A change to either contract needs a new tag, release and deployment, so the
-code and what is deployed never differ.
-
-## Status
-
-Done: contracts, tests, Scout in CI, the attested release v0.1.0 and its
-testnet deployment, the one-command demo (24 checks,
-including every key change, the deployment's lifetime and issuer approval),
-`node scripts/prove-issuer-approval.mjs` for tokens that need the issuer's
-approval (5 checks), and the browser proof (18 checks). The web app is not
-built yet; README.md lists what else is open under "What's not done yet".
-
 ## Rules for changes
 
+**Contracts**
+
 - Every function that moves money or changes a key keeps a test for its
-  success case and each way it can be refused.
+  success case and for each way it can be refused.
 - The mover must leave every listed token at zero in the old account, or fail.
-- No secrets in the repo: no seeds, secret keys or `.env` files.
+- `contracts/safe` and `contracts/mover` are deployed from an attested release.
+  Any change to them changes their Wasm hash, so it ships as a new release: tag
+  `vX.Y.Z`, let the Release workflow build and attest it, then run
+  `node scripts/deploy-release.mjs vX.Y.Z`. Never deploy contracts built
+  locally.
+- The signed message formats are fixed by `docs/MESSAGES.md` and
+  `scripts/test/vectors.json`, which the Rust and JavaScript tests both check.
+  If a format changes, update all three together.
+- CI fails on any Scout finding not in `docs/scout/reviewed.json`. Read the
+  finding, then fix it or add it there with the decision and the reason.
+
+**Client and web app**
+
+- `scripts/lib/omnisafe.mjs` must run in a browser: no `node:*` imports and no
+  `Buffer`. Use Web Crypto for randomness, `@noble/hashes` for SHA-256 and
+  `Uint8Array` for bytes.
+- Time limits, and the decision that a transaction has expired, come from
+  testnet's ledger times, never from the device's clock.
+- A package added to the web app's bundle goes in `web/bundle-packages.json`
+  with the reason it is there.
+
+**Keys and secrets**
+
+- Never print, log, commit or send anywhere a seed, a secret key, backup words
+  or a Stellar secret key (`S...`). Show public-key fingerprints only.
+- Keys made in the browser use `crypto.getRandomValues`. They stay in memory
+  and in the backup the user saves, never in browser storage, analytics or
+  error reports.
+- No `.env` files in the repo. Evidence and migration records hold public data
+  only.
+
+**Claims**
+
+- Don't say a feature works without a passing test or a real testnet run. Link
+  the transaction when there is one.
+- When code or the deployment changes, keep the README's numbers and quoted
+  output current. `npm run verify` checks them.

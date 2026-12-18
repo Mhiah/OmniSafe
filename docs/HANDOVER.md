@@ -34,7 +34,7 @@
 > 6. Verified build: SEP-55 `source_repo` meta, the Release workflow with GitHub attestation, `deploy-release.mjs`, and the v0.1.0 redeploy (which also shipped the Scout fixes).
 > 7. Migration records: every demo move writes one; `npm run demo:publish` pushes it to [Mhiah/omnisafe-records](https://github.com/Mhiah/omnisafe-records) (3 records; the third is Mia's real-wallet run).
 > 8. `tools/rpc-snapshot`, built because `stellar snapshot create` 30.0.1 leaves out accounts, trustlines and code; reproduced in `docs/upstream/`, not reported upstream.
-> 9. The nine points as a standing rule in `CLAUDE.md`.
+> 9. The nine points as a standing rule for every build.
 >
 > Then: the README opens with the result and a "For judges, start here" table;
 > badges for Build, Tests, Scout and coverage (92.7% of contract lines,
@@ -274,8 +274,9 @@
 
 Written on 2026-12-15 (Lagos time, UTC+1) when the project moved from a Claude
 chat session to Claude Code. It holds everything needed to carry on without
-redoing earlier work. Read this first, then AGENTS.md (commands) and CLAUDE.md
-(rules for Claude Code sessions).
+redoing earlier work. Read this first, then AGENTS.md (commands and rules for
+changes). `.claude/` and `CLAUDE.md`, mentioned below, have been local files
+since 2026-12-18 and are no longer in the repo.
 
 This file contains no private keys, passwords, tokens or other secrets. None
 exist in the repo: every testnet account used so far was a throwaway made by a
@@ -411,8 +412,8 @@ The repo name **OmniSafe** stayed for the new idea ("all safe").
 | `deployments/testnet.json` | Deployed contract IDs and their transactions |
 | `docs/evidence/` | Saved results of testnet runs (`step1-facts.json`, `demo-latest.json`) |
 | `docs/MESSAGES.md` | Exact bytes each key signs |
-| `.claude/skills/` | Vendored Agent-Native visual skills (see section 9) |
-| `README.md`, `AGENTS.md`, `CLAUDE.md` | Public README, agent/judge guide, Claude Code rules |
+| `.claude/skills/` | Vendored Agent-Native visual skills (see section 9; local only now) |
+| `README.md`, `AGENTS.md` | Public README, contributor guide |
 
 ---
 
