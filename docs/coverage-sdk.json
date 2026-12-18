@@ -85,9 +85,9 @@
       "of": 55
     },
     "crates/omnisafe-sdk/src/verify.rs": {
-      "lines": 95.1,
-      "covered": 195,
-      "of": 205
+      "lines": 95.2,
+      "covered": 197,
+      "of": 207
     }
   }
 }

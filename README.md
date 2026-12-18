@@ -5,6 +5,8 @@
 [![Scout](https://github.com/Mhiah/OmniSafe/actions/workflows/scout.yml/badge.svg)](https://github.com/Mhiah/OmniSafe/actions/workflows/scout.yml)
 [![Coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FMhiah%2FOmniSafe%2Fmain%2Fdocs%2Fcoverage.json&query=%24.lines&suffix=%25&label=contract%20coverage)](https://github.com/Mhiah/OmniSafe/actions/workflows/coverage.yml)
 
+[![SDK coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FMhiah%2FOmniSafe%2Fmain%2Fdocs%2Fcoverage-sdk.json&query=%24.lines&suffix=%25&label=Rust%20SDK%20coverage)](https://github.com/Mhiah/OmniSafe/actions/workflows/coverage.yml)
+
 **Move everything in an existing Stellar account into a post-quantum account, in one signature.**
 
 **Try it: [omnisafe.myacxt.site](https://omnisafe.myacxt.site)** (testnet; the test account it offers needs no wallet).
@@ -33,7 +35,8 @@ None of these needs a Stellar account, a wallet or a key.
 | The same journey made by hand with a real wallet (Freighter) | 1 min | [The web app with a real wallet](#the-web-app-with-a-real-wallet) |
 | Proof nothing was left behind, asset by asset | 1 min | A [migration record](https://github.com/Mhiah/omnisafe-records/blob/main/records/2026-12/2026-12-17T17-11-48Z-CBIM75RR.json) in [Mhiah/omnisafe-records](https://github.com/Mhiah/omnisafe-records) |
 | The code on testnet is this repo's code, built and signed by GitHub | 2 min | [Verified build](#verified-build) and [release v0.1.0](https://github.com/Mhiah/OmniSafe/releases/tag/v0.1.0) |
-| What this README says about the code and testnet, rechecked on your machine | about 2 min, plus a first build | `npm run verify` ([Recheck the claims in one command](#recheck-the-claims-in-one-command)) |
+| What this README says about the code and testnet, rechecked on your machine | 2 to 3 min, plus a first build | `npm run verify` ([Recheck the claims in one command](#recheck-the-claims-in-one-command)) |
+| Every amount, fee and signature in the published records, rechecked by a separate Rust program | seconds, plus a first build | `cargo run -p omnisafe-cli -- verify-record --all` (needs only Rust: [Rust SDK and command line](#rust-sdk-and-command-line)) |
 | Tests, security scan and coverage, run by GitHub on every push | 1 min | The badges above |
 | A wrong key refused on-chain | 1 min | [Refused spend](https://stellar.expert/explorer/testnet/tx/4755dc8b8fef88b789849a34185fe2c749a009ca56708dcd95dabc8df2c40f9b) (`WrongKey`, #1) |
 | Why this isn't built on OpenZeppelin, and why there is no formal proof | 3 min | [Why our own safe](#why-our-own-safe-not-openzeppelins-smart-account), [Formal verification](#formal-verification-not-done-and-why) |
@@ -73,6 +76,7 @@ None of these needs a Stellar account, a wallet or a key.
 - [Formal verification: not done, and why](#formal-verification-not-done-and-why)
 - [Verified build](#verified-build)
 - [How to run](#how-to-run)
+- [Rust SDK and command line](#rust-sdk-and-command-line)
 - [Recheck the claims in one command](#recheck-the-claims-in-one-command)
 - [Verify it yourself](#verify-it-yourself)
 - [Deployed on testnet](#deployed-on-testnet)
@@ -190,6 +194,9 @@ whose README lists every record. One record per move, in JSON
 - **Where it came from:** the mover, the Wasm hashes, the release (v0.1.0),
   and the OmniSafe commit, with `dirty: true` if `contracts/` or `scripts/` had
   uncommitted changes when it ran.
+
+Anyone can check a record against the chain with
+`omnisafe verify-record` ([Rust SDK and command line](#rust-sdk-and-command-line)).
 
 A record holds public data only: addresses, amounts and transaction hashes,
 never a key. For example
@@ -546,8 +553,9 @@ once at deployment. The move dropped to 0.41 XLM (with 2 tokens; 0.55 to
 
 ## What the tests prove
 
-`cargo test` runs 42 tests (safe 22, mover 14, demo token 6), with real
-ML-DSA-87 keys and signatures.
+`cargo test` runs 42 contract tests (safe 22, mover 14, demo token 6), with
+real ML-DSA-87 keys and signatures, and 67 tests of the
+[Rust SDK and command line](#what-the-sdks-tests-prove).
 
 **The invariant: nothing is left behind.** After any migration the old
 account holds no token at all and only the XLM it kept for fees, and the safe
@@ -625,7 +633,7 @@ Demo token: mint and transfer, no overspending or negative amounts, transfers
 need the sender's authorization, an allowance is spent once, a balance can't
 pass the largest possible amount, and spending 0 needs no allowance.
 
-**Coverage.** `cargo test` runs 92.7% of the lines of contract code, measured
+**Contract coverage.** `cargo test` runs 92.7% of the lines of contract code, measured
 with [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) 0.9.4 on
 2026-12-17, test files left out:
 
@@ -651,6 +659,40 @@ The Coverage workflow (`.github/workflows/coverage.yml`) measures it again on
 every push and fails if the number in
 [`docs/coverage.json`](docs/coverage.json), which the badge shows, no longer
 matches.
+
+<a id="what-the-sdks-tests-prove"></a>
+
+**The Rust SDK and command line** (54 and 10 tests, and 3 README examples that
+are compiled, one of them run) work offline on real testnet answers saved in
+`crates/omnisafe-sdk/tests/fixtures/testnet.json`:
+
+- All three published records pass, and come out of reading and writing
+  unchanged.
+- 17 forged records, each made to agree with itself, are each caught by the
+  chain in exactly the checks that should catch them: a changed amount, a token
+  left out or renamed, XLM moved between lines, another safe, account,
+  destination, transaction or deployment. 15 that contradict themselves are
+  caught with no network.
+- The real signed move is changed in every way a hostile page or token might
+  try (another destination, an `approve`, a nested call, an unlisted token, a
+  second transfer, a missing one, a wrong amount, other keys or delay, a
+  second authorization, a wasteful fee), and each is refused. Any one changed byte, in 192
+  random tries a run, is noticed.
+- The deployed mover and safe run on a real account's saved ledger state, and
+  the SDK reads back the same safe address, signed messages, authorization
+  and stored keys as the contracts themselves.
+- For real, altered and random inputs, the SDK's ML-DSA-87 answer is the same
+  as `fips204`'s.
+- A server that swaps a transaction, leaves out entries or sends odd data gets
+  an error, never a pass.
+- Every blocker of a full move is shown from a real account's answer, changed
+  to have it.
+- The command line has no command that signs, sends or takes a key, its exit
+  statuses are fixed, and a secret key pasted by mistake is never printed.
+
+They cover 95.2% of the lines of the two crates
+([`docs/coverage-sdk.json`](docs/coverage-sdk.json)), measured apart from the
+contracts. What they don't reach is mostly text for rare answers.
 
 `npm test` runs 133 offline tests: 45 of the JavaScript client and 88 of the web app's step flow, key handling, wallet connection, holdings view, review, signing, close, check, safe, security headers, site files and desktop layout (`npm run test:web` runs only those 88). The client tests cover:
 - ML-DSA-87 key and signature sizes, the `omnisafe/v1` context, a flipped bit failing, and the signed messages (setup, rotate, backup change and its cancel) matching the same vectors the Rust tests check.
@@ -880,7 +922,7 @@ Friendbot.
 git clone https://github.com/Mhiah/OmniSafe
 cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
-cargo test               # 42 tests, about 2 minutes
+cargo test               # 109 tests, about 2 minutes
 npm install
 npm test                 # 133 offline tests
 ```
@@ -1171,6 +1213,50 @@ shared by every user, so OmniSafe keeps them alive:
   to pass before deciding. If it then says "expired without being included",
   nothing happened and you can run the demo again.
 
+## Rust SDK and command line
+
+`omnisafe` checks OmniSafe's work from outside. It is separate Rust code from
+the JavaScript client that makes the moves, it reads testnet only, and it never
+signs, sends or asks for a key. It needs only Rust and the C compiler Rust
+links with (no Node.js, no Stellar CLI):
+
+```bash
+cargo run -q -p omnisafe-cli -- verify-record --all    # every published migration record
+cargo run -q -p omnisafe-cli -- status                 # the deployed contracts
+cargo run -q -p omnisafe-cli -- inspect <G... or C...> # what an account holds, or a safe's state
+cargo run -q -p omnisafe-cli -- plan <G...>            # what a move would take, and what blocks it
+cargo run -q -p omnisafe-cli -- check-tx <XDR>         # does this move do only what it should?
+```
+
+`cargo install --path crates/omnisafe-cli` installs it as `omnisafe`. Add
+`--json` for a machine-readable report. It exits 0 when everything holds, 1
+when a check fails or something blocks the move, and 2 when the question
+couldn't be answered.
+
+For each record, `verify-record` decodes the two transactions itself and
+checks every amount, fee and signature (shortened; the run on 2026-12-18):
+
+```text
+  PASS  the move transaction succeeded, and the old account itself signed it (87606f4f… in ledger 6300795)
+  PASS  the safe is the only one the mover can make for this account (CBIM75RR…)
+  PASS  both post-quantum keys signed for this safe (ML-DSA-87) (main 44ed05153b8cd532…, backup ca66c0367ce28110…)
+  PASS  the signature moved every recorded asset in full into the safe, and allowed nothing else (3 assets and 9997.0929171 XLM)
+  PASS  the move's fee is as recorded (0.7802614 XLM)
+  PASS  the close removed every classic token's trustline (Stellar allows that only at zero) and closed the account (trustlines removed: TUSD, TEUR)
+  PASS  no XLM came or went between the move and the close (2.1268015 XLM left when it was closed)
+  …
+21 of 21 checks hold.
+```
+
+`check-tx` is for before signing: give it the unsigned move transaction and it
+says whether one signature would do anything but move everything into the
+owner's own safe, or waste XLM on its fee.
+
+The library, [`crates/omnisafe-sdk`](crates/omnisafe-sdk), has its own
+[README](crates/omnisafe-sdk/README.md) with examples. What it changed, why it
+is read-only, why there is no WebAssembly build and what it takes on trust are
+in [`docs/RUST-SDK.md`](docs/RUST-SDK.md).
+
 ## Recheck the claims in one command
 
 One command rechecks what this README says about the code and testnet, with
@@ -1185,7 +1271,7 @@ npm run verify              # or: npm run verify -- --quick, to skip the test su
 It needs the [requirements](#requirements) above, and exits with an error if
 any claim fails. If testnet drops a connection, it asks again (up to 4
 times); a check that still can't run counts as a failure. Its output on
-2026-12-18, which takes about 2 minutes with the contracts already built:
+2026-12-18, which takes 2 to 3 minutes with everything already built:
 
 ```text
 1. The code in this repo is the deployed code
@@ -1194,7 +1280,7 @@ times); a check that still can't run counts as a failure. Its output on
    PASS  the mover builds to the Wasm hash in deployments/testnet.json (eec90f2141f54be7…)
 
 2. The tests pass
-   PASS  cargo test: every contract test passes (42 passed)
+   PASS  cargo test: every contract, SDK and command-line test passes (109 passed)
    PASS  npm test: every client test passes (133 passed)
 
 3. Testnet runs exactly that code, built and attested by GitHub
@@ -1214,7 +1300,11 @@ times); a check that still can't run counts as a failure. Its output on
    PASS  2026-12-17T17-11-48Z-CBIM75RR.json: old account closed, nothing at the old address, move on-chain (DSOR read at the old address: 0)
    PASS  2026-12-17T16-09-03Z-CDG23MUM.json: old account closed, nothing at the old address, move on-chain (DSOR read at the old address: 0)
 
-16 of 16 claims rechecked and true.
+6. A separate checker, written in Rust, agrees
+   PASS  omnisafe status: testnet runs the published contracts (6 checks)
+   PASS  omnisafe verify-record --all: every amount, fee and signature in every record matches the chain (3 records, 62 checks)
+
+18 of 18 claims rechecked and true.
 ```
 
 What it doesn't recheck, said plainly:
@@ -1335,6 +1425,8 @@ Said plainly, so nothing here is mistaken for finished:
 | `contracts/safe` | The ML-DSA-87 contract account |
 | `contracts/mover` | Creates the safe and moves the funds in one call |
 | `contracts/demo-token` | Demo only: a token that lives purely on Soroban, used by the demo and the mover tests |
+| `crates/omnisafe-sdk` | Read-only Rust library: holdings, what a move allows, and records checked against the chain |
+| `crates/omnisafe-cli` | `omnisafe`, the command line over it |
 | `scripts/lib/omnisafe.mjs` | Client library: ML-DSA-87 keys, signed messages, listing, the authorization check, move, spend, key changes, close |
 | `scripts/demo.mjs` | The one-command testnet demo |
 | `scripts/lib/record.mjs` | Builds the migration record of a move |
@@ -1360,6 +1452,8 @@ Said plainly, so nothing here is mistaken for finished:
 | `docs/upstream/` | Bugs found in Stellar tools, with reproductions (not reported upstream) |
 | `.github/workflows/` | Build, Tests, Scout and Coverage on every branch push; Release (build, attest, publish) on a `v` tag |
 | `docs/coverage.json` | Contract coverage, read by the badge and checked by CI |
+| `docs/coverage-sdk.json` | The same for the Rust SDK and command line |
+| `docs/RUST-SDK.md` | The Rust SDK: before and after, decisions and limits |
 | `docs/scout/reviewed.json` | Every Scout finding, with the decision and the reason |
 | `deployments/testnet.json` | Deployed contract IDs, Wasm hashes and their transactions |
 | `docs/evidence/` | Saved results of the testnet runs |
@@ -1373,9 +1467,10 @@ Said plainly, so nothing here is mistaken for finished:
 
 - [Soroban Rust SDK 30.0.0](https://crates.io/crates/soroban-sdk), Rust 1.97.0, [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30.0.1
 - [CAP-87: ML-DSA Signature Verification](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0087.md)
-- [`ml-dsa`](https://crates.io/crates/ml-dsa) 0.1.3 (Rust tests only, to make real keys and signatures)
+- [`ml-dsa`](https://crates.io/crates/ml-dsa) 0.1.3 (in the Rust SDK to check signatures, and in the contract tests to make real keys and signatures)
 - [`fips204`](https://crates.io/crates/fips204) 0.5.1 (Rust tests only: an independent ML-DSA library the fuzz test checks against)
 - [`proptest`](https://crates.io/crates/proptest) 1.12.0 (Rust tests only: generates the accounts for the invariant test)
+- In the Rust SDK and command line: [`stellar-xdr`](https://crates.io/crates/stellar-xdr) 30.0.0, [`stellar-strkey`](https://crates.io/crates/stellar-strkey) 1.0.0, [`ed25519-dalek`](https://crates.io/crates/ed25519-dalek) 2.2, [`serde`](https://crates.io/crates/serde), [`thiserror`](https://crates.io/crates/thiserror), [`ureq`](https://crates.io/crates/ureq) 2 and [`clap`](https://crates.io/crates/clap) 4
 - `tools/rpc-snapshot` (built here; uses [`soroban-ledger-snapshot`](https://crates.io/crates/soroban-ledger-snapshot) 30.0.0, [`stellar-xdr`](https://crates.io/crates/stellar-xdr) 30.0.0, [`ureq`](https://crates.io/crates/ureq))
 - [Scout](https://github.com/CoinFabrik/scout-audit) 0.3.19 and [`scout-actions`](https://github.com/CoinFabrik/scout-actions) v3.2 (security scan in CI)
 - [`actions/attest-build-provenance`](https://github.com/actions/attest-build-provenance) v4.2.2 and the [GitHub CLI](https://cli.github.com) (build attestation and its check)

@@ -8,7 +8,7 @@ use common::{demo_move, demo_record, deployment, record_files, Replay, HORIZON};
 use omnisafe_sdk::{
     amount::Units,
     record::{AssetKind, RECORD_SCHEMA},
-    verify::{published_records, review_move, verify_record},
+    verify::{published_records, review_move, verify_record, MAX_MOVE_FEE},
     Error, MigrationRecord, Report,
 };
 use proptest::prelude::*;
@@ -217,10 +217,23 @@ fn an_answer_without_entries_is_an_error_not_an_empty_ledger() {
 // ------------------------------------------------------- reviewing a move
 
 #[test]
+fn a_move_that_wastes_xlm_on_its_fee_is_refused() {
+    let with_fee = |fee| {
+        let mut tx = demo_move();
+        let stellar_xdr::TransactionEnvelope::Tx(e) = &mut tx else { unreachable!() };
+        e.tx.fee = fee;
+        failures(&review_move::<Replay>(None, &tx, &deployment()).unwrap())
+    };
+    assert!(with_fee(MAX_MOVE_FEE).is_empty());
+    assert_eq!(with_fee(MAX_MOVE_FEE + 1), ["move.maxFee"]);
+    assert_eq!(with_fee(u32::MAX), ["move.maxFee"]);
+}
+
+#[test]
 fn a_review_passes_offline_and_says_when_the_account_is_gone() {
     let tx = demo_move();
     let r = review_move::<Replay>(None, &tx, &deployment()).unwrap();
-    assert!(r.pass && r.checks.len() == 1, "{r:?}");
+    assert!(r.pass && r.checks.len() == 2, "{r:?}");
     let mut t = Replay::testnet();
     t.0.insert(format!("{HORIZON}/accounts/{}", demo_record().old_account), (404, "{}".into()));
     assert_eq!(failures(&review_move(Some(&t.client()), &tx, &deployment()).unwrap()), ["owner.exists"]);

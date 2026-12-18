@@ -16,6 +16,8 @@ contract account that only an ML-DSA-87 post-quantum signature can spend from
 | `contracts/safe` | The ML-DSA-87 contract account (`__check_auth`, rotation, backup change with a wait, recovery) |
 | `contracts/mover` | Creates the safe and moves the funds in one call |
 | `contracts/demo-token` | Demo only: a token that lives purely on Soroban (no trustline), used by the demo and the mover tests |
+| `crates/omnisafe-sdk` | Read-only Rust library: holdings, what a move allows, records checked against the chain |
+| `crates/omnisafe-cli` | `omnisafe`, the command line over it |
 | `scripts/lib/omnisafe.mjs` | JavaScript client for Node.js and the browser: keys, messages, listing, authorization check, move, spend, key changes, close |
 | `scripts/demo.mjs` | The one-command testnet demo |
 | `scripts/verify-claims.mjs` | Rechecks the README's claims with no keys (`npm run verify`) |
@@ -42,7 +44,7 @@ No environment variables or secrets are needed.
 
 ```bash
 stellar contract build   # first: the mover's tests deploy the built safe
-cargo test               # contracts: unit, invariant, fuzz and replay tests
+cargo test               # contracts (unit, invariant, fuzz, replay), Rust SDK and command line
 npm install
 npm test                 # client and web app, offline
 npm run build:web        # the web app; fails if an unlisted package is bundled
@@ -72,12 +74,15 @@ npm run build:site               # site/, exactly what the live site serves
 npm run check:live               # the live site's headers, previews, icons and caching
 ```
 
-Contract coverage (needs `cargo install cargo-llvm-cov`; CI compares it with
-`docs/coverage.json`):
+Coverage (needs `cargo install cargo-llvm-cov`). The contracts and the Rust SDK
+are measured apart; CI compares them with `docs/coverage.json` and
+`docs/coverage-sdk.json`:
 
 ```bash
-cargo llvm-cov --workspace --ignore-filename-regex '(test|fuzz|invariant|replay)\.rs$' --json --summary-only --output-path cov.json
-node scripts/coverage-check.mjs cov.json   # --write to update docs/coverage.json
+cargo llvm-cov --workspace --exclude omnisafe-sdk --exclude omnisafe-cli --ignore-filename-regex '(test|fuzz|invariant|replay)\.rs$' --json --summary-only --output-path cov.json
+node scripts/coverage-check.mjs cov.json         # --write to update docs/coverage.json
+cargo llvm-cov -p omnisafe-sdk -p omnisafe-cli --ignore-filename-regex 'contracts/|/tests/' --json --summary-only --output-path sdk.json
+node scripts/coverage-check.mjs sdk.json --sdk   # --write to update docs/coverage-sdk.json
 ```
 
 ## Rules for changes
@@ -97,6 +102,17 @@ node scripts/coverage-check.mjs cov.json   # --write to update docs/coverage.jso
   If a format changes, update all three together.
 - CI fails on any Scout finding not in `docs/scout/reviewed.json`. Read the
   finding, then fix it or add it there with the decision and the reason.
+
+**Rust SDK and command line**
+
+- They stay read-only: no signing, sending or key making, no secret as an
+  input, testnet only.
+- Keep them separate from the JavaScript client. They are there to catch its
+  mistakes, so don't port its code or share logic with it.
+- An answer that is missing or not understood is an error, never "nothing
+  there". Errors never repeat what could be a secret key
+  (`Error::not_a`).
+- A new check in `verify` needs a test that makes it fail.
 
 **Client and web app**
 

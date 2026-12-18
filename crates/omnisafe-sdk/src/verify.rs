@@ -30,6 +30,12 @@ use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use stellar_xdr::{Transaction, TransactionEnvelope};
 
+/// The highest fee a move may offer before [`review_move`] refuses it: 5 XLM.
+/// Real moves on testnet have paid under 1. A transaction can offer up to 429
+/// XLM, and a fee is lost for good, so a page could waste the owner's XLM with
+/// a move that is otherwise right.
+pub const MAX_MOVE_FEE: u32 = 50_000_000;
+
 fn xlm(stroops: i128) -> String {
     format!("{} XLM", format_units(stroops, CLASSIC_DECIMALS))
 }
@@ -217,6 +223,8 @@ pub fn review_move<T: Transport>(client: Option<&Client<T>>, envelope: &Transact
     r.subject = format!("{}, a move of {}", r.subject, call.owner);
     let detail = format!("{} tokens and {} into {}", call.tokens.len(), xlm(call.xlm_amount), call.safe()?);
     r.no_problems("move.only", "its one signature moves assets into the owner's own safe and does nothing else", &call.problems(deployment.mover, None)?, detail);
+    let fee = tx.map_or(0, |t| t.fee);
+    r.check("move.maxFee", format!("its fee can be no more than {}", xlm(MAX_MOVE_FEE.into())), fee <= MAX_MOVE_FEE, format!("at most {}", xlm(fee.into())));
     let Some(client) = client else { return Ok(r) };
     let h = Holdings::read(client, call.owner, &[])?;
     r.check("owner.exists", "the old account is open", h.exists, if h.exists { h.account.to_string() } else { format!("{} is not on testnet: never opened, or already closed", h.account) });

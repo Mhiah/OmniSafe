@@ -32,7 +32,7 @@ const CLOSE: &str = "17f02aecb69f346d55f21023306d293caa8c16a2acaf88fcdd8030ea873
 fn a_real_move_passes_and_a_close_is_not_a_move() {
     let o = run(&["check-tx", "--offline", "-"], &(envelope(MOVE) + "\n"));
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
-    assert!(out(&o).contains("PASS") && out(&o).contains("1 of 1 checks hold"), "{}", out(&o));
+    assert!(out(&o).contains("PASS") && out(&o).contains("2 of 2 checks hold"), "{}", out(&o));
     let o = run(&["check-tx", "--offline", "--json", "-"], &envelope(CLOSE));
     assert_eq!(o.status.code(), Some(1));
     let v: Value = serde_json::from_str(&out(&o)).unwrap();
