@@ -262,7 +262,7 @@
 >   (3) Body text showed in Arial in her Chrome only. Not the font files and
 >   not the wallets kit; an outside style on `body` reproduces it (our rule is
 >   in a CSS layer, so any unlayered one wins). `body > *` in `app.css` now
->   sets the font. Mia has still to confirm it in her Chrome.
+>   sets the font. Mia confirmed it in her Chrome the same day.
 > - A fresh clone of the records repo has no GitHub login in this WSL: push it
 >   with the same `credential.helper` as this repo's `.git/config`.
 >

@@ -166,7 +166,8 @@ and dealt with since:
   [12dcab…](https://stellar.expert/explorer/testnet/tx/12dcabbb28b9032c5de898eb117d1087b98364c611f8eab6fb70c42a725e45dd)).
 - **The page's sentences were not in their own font.** Something outside the
   page, probably a browser extension, seems to have set one. The page now
-  keeps its font when that happens, which the browser test checks.
+  keeps its font when that happens, which the browser test checks, and it now
+  shows correctly on that computer.
 
 ### Migration records
 
