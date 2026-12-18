@@ -603,7 +603,7 @@ every push and fails if the number in
 [`docs/coverage.json`](docs/coverage.json), which the badge shows, no longer
 matches.
 
-`npm test` runs 125 offline tests: 42 of the JavaScript client and 83 of the web app's step flow, key handling, wallet connection, holdings view, review, signing, close, check, safe and security headers (`npm run test:web` runs only those 83). The client tests cover:
+`npm test` runs 127 offline tests: 42 of the JavaScript client and 85 of the web app's step flow, key handling, wallet connection, holdings view, review, signing, close, check, safe, security headers and site files (`npm run test:web` runs only those 85). The client tests cover:
 - ML-DSA-87 key and signature sizes, the `omnisafe/v1` context, a flipped bit failing, and the signed messages (setup, rotate, backup change and its cancel) matching the same vectors the Rust tests check.
 - The safe's `rotate` call (`rotateOp`, used to replace the main key) carries exactly the new key and its signature, which is valid at the safe's current nonce and at no other. The backup change and recovery calls (start, stop, finish) carry exactly the keys and signatures the safe checks, at its nonce: a stop is signed over the waiting key's fingerprint, and a recovery by both the backup key and the new key; a call that should ask no approval is refused if it asks the fee account for one.
 - Balances parse exactly, including the largest possible classic balance, which floating point would round.
@@ -629,6 +629,7 @@ The web app tests (`web/test/`) cover:
 - The check (`web/src/verify.js`, screen 7), built on the same [migration record](#migration-records) as `npm run demo`: a complete move and close says nothing was left behind, with every XLM accounted for; one unit of a Soroban token at the old address, an old account still open (its classic tokens then read, not assumed), a token short in the safe, or XLM off by one stroop each says no, in a plain sentence; and the record to download holds public data only and refuses a secret key or a bad hash.
 - The safe (`web/src/safe.js`, screen 8): its balances are exact, XLM first; fees are paid by a G account that is neither the closed old account nor the safe; a send is exact, never more than the safe holds, with the token's decimal places, to a G or C address other than the safe (an M address is refused for now); and typed words are matched to the safe's keys by fingerprint, so the backup key's words, or any other key's, are refused before anything is signed; and only the current main key's words replace the main key, with a new key that is neither of the safe's keys; each time-locked change is started and stopped only by its own key (a backup change by the main key, stopped by the backup key; a recovery by the backup key, stopped by the main key); a change counts as done only when testnet's state, read back, shows it; and a waiting change is ready only a few seconds after its time, with the time left said in words.
 - The security headers (`web/test/headers.test.mjs`): the Content-Security-Policy in `web/index.html` and the one `vercel.json` sends are the same, the header adding only what a page can't set itself (no framing, HTTPS only); scripts come from the site only, with no inline scripts or eval; the page may contact only the testnet RPC, Horizon and Friendbot; fonts come from the site; and the other headers (HSTS, no sniffing, no framing, no referrer, camera, microphone, location, payment and USB off) are sent.
+- The site files (`web/test/site.test.mjs`): the page has its link-preview tags, with the full address of a 1200 × 630 preview image that exists, plus its tab and home-screen icons, the tab icon being exactly the logo in `web/src/logo.js`; and Vercel builds `site/` with `npm run build:site`, leaving out esbuild's metafile, while only files with a content hash in their name are cached for good.
 
 `npm run demo` runs 24 checks on testnet, all listed in
 [the result](#the-result-on-testnet)'s evidence file, including that the
@@ -830,7 +831,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 42 tests, about 2 minutes
 npm install
-npm test                 # 125 offline tests
+npm test                 # 127 offline tests
 ```
 
 The web app is being built screen by screen (plan in
@@ -989,6 +990,34 @@ everything the page loads runs next to them. What it may do:
   they depend on, and the bundled code includes none of that. The fix npm
   offers is to go back to wallets kit 1.9.5, a major version older.
 
+### The live site
+
+The web app is a static site hosted on Vercel, at
+`omnisafe.myacxt.site` once its DNS record is set (not live yet).
+[`vercel.json`](vercel.json) tells Vercel to run `npm ci` and
+`npm run build:site`, which builds the page and puts together `site/`: the
+page, its built files, its icons and its link-preview image, and nothing
+else (no sources, no tests, no esbuild metafile). Fonts and the split-off
+wallet code have a content hash in their file names, so they are cached
+for good; the page and `main.js` are not.
+
+The logo, the Sliding O, is the O of OmniSafe as two halves sliding into
+place: everything moving into one safe. It is drawn once, in
+[`web/src/logo.js`](web/src/logo.js), and used by the Connect screen and
+by `node web/brand/make-images.mjs`, which draws the link-preview image
+([`web/og.png`](web/og.png), 1200 × 630) and the icons
+([`web/favicon.svg`](web/favicon.svg),
+[`web/apple-touch-icon.png`](web/apple-touch-icon.png)) in the page's own
+look. They are committed, and a test fails if the tab icon stops matching
+the logo.
+
+Two checks run against the live site:
+
+```bash
+npm run check:live                                   # headers, preview tags and image, icons, caching, HTTPS, nothing extra served
+E2E_BASE_URL=https://omnisafe.myacxt.site npm run e2e:web   # the whole journey, on the live site
+```
+
 ### Run the whole move on testnet
 
 ```bash
@@ -1109,7 +1138,7 @@ times); a check that still can't run counts as a failure. Its output on
 
 2. The tests pass
    PASS  cargo test: every contract test passes (42 passed)
-   PASS  npm test: every client test passes (125 passed)
+   PASS  npm test: every client test passes (127 passed)
 
 3. Testnet runs exactly that code, built and attested by GitHub
    PASS  the deployed mover has the mover hash (CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A)
@@ -1302,7 +1331,9 @@ Said plainly, so nothing here is mistaken for finished:
 - [`@noble/hashes`](https://www.npmjs.com/package/@noble/hashes) 2.5.0 (SHA-256 in JavaScript, in Node.js and the browser)
 - [`@stellar/stellar-sdk`](https://www.npmjs.com/package/@stellar/stellar-sdk) 17.5.0, Node.js 22
 - [esbuild](https://esbuild.github.io) 0.28.2 (development only: bundles the browser proof and the web app)
-- [Playwright](https://playwright.dev) 1.66.0 (development only: the web app's end-to-end test)
+- [Playwright](https://playwright.dev) 1.66.0 (development only: the web app's end-to-end test, and drawing its preview image and icons)
+- [Font Awesome Free](https://fontawesome.com) 7.3.1 icons in the web app ([CC BY 4.0](https://fontawesome.com/license/free))
+- [Vercel](https://vercel.com) (static hosting and the security headers: [`vercel.json`](vercel.json))
 - The web app's own packages, each with the reason it is there: [`web/bundle-packages.json`](web/bundle-packages.json)
 
 ## Author and license

@@ -48,7 +48,8 @@ async function safeXlm(page) {
 }
 
 // The only hosts the page may contact (the CSP's connect-src allows no others).
-const ALLOWED_HOSTS = new Set(['127.0.0.1:8791', 'soroban-testnet.stellar.org', 'horizon-testnet.stellar.org', 'friendbot.stellar.org']);
+const SITE_HOST = new URL(process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8791').host;
+const ALLOWED_HOSTS = new Set([SITE_HOST, 'soroban-testnet.stellar.org', 'horizon-testnet.stellar.org', 'friendbot.stellar.org']);
 
 /**
  * Installed before the page's own scripts: records every use of browser

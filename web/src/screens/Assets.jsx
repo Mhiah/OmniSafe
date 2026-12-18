@@ -31,7 +31,7 @@ export function Assets({ address, accountKind, view, loading, error, blockedReas
       <Header onBack={onBack} backLabel="Back: use another account" accountKind={accountKind} address={address} />
 
       <div className="flex flex-col gap-1">
-        <small className="text-sm text-muted">Step 2 of 7</small>
+        <small className="font-mono text-[12px] font-medium uppercase tracking-[.12em] text-muted">Step 2 of 7</small>
         <h2 className="text-h2 font-semibold">What your account holds</h2>
       </div>
 

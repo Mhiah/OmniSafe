@@ -43,8 +43,10 @@ JavaScript client tests (offline, no network):
 
 ```bash
 npm install
-npm test     # 125 tests (42 client, 83 web app)
+npm test     # 127 tests (42 client, 85 web app)
 npm run e2e:web  # the web app's journey on testnet, in headless Chromium (about a minute; needs `npx playwright install --with-deps --only-shell chromium` once)
+npm run build:site   # site/, exactly what Vercel serves (vercel.json)
+npm run check:live   # the live site's headers, preview tags, icons and caching
 ```
 
 To recheck every claim in README.md with no keys (build hashes, tests,

@@ -41,8 +41,8 @@
 > Coverage workflow); `npm run verify` rechecks the README's claims with no
 > keys (15 of 15 on 2026-12-17).
 >
-> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 125/125 (42 client,
-> 83 web app; 2026-12-18), `npm run e2e:web` 2/2 on testnet (2026-12-18), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
+> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 127/127 (42 client,
+> 85 web app; 2026-12-18), `npm run e2e:web` 2/2 on testnet (2026-12-18), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
 > replay 3/3, wallet spike 7/7 with Freighter and 7/7 with the test signer,
 > Scout 26 findings all reviewed, `npm run verify` 15/15, CI green.
 >
@@ -199,8 +199,41 @@
 > - `npm test` is 125/125. The e2e passed (53 s) with storage `[]`, only the
 >   allowed hosts and no CSP violations.
 >
-> **Next:** plan step 7, hosting (needs Mia's Vercel account and a DNS
-> record); then check the live headers.
+> **Plan step 7, hosting: the repo side is ready, the site is not live yet.**
+> - `npm run build:site` builds the page, then `web/build-site.mjs` copies
+>   into `site/` (gitignored) only what is served: index.html, the icons,
+>   og.png, robots.txt and `web/dist` without `meta.json`. `vercel.json`
+>   sets `npm ci`, `npm run build:site`, output `site`, and long caching
+>   only for `/dist/(chunks|assets)/` (content-hashed names).
+> - The page head gained canonical, Open Graph and Twitter tags, a favicon
+>   and an Apple touch icon. `web/brand/make-images.mjs` draws
+>   `web/og.png` (1200 × 630), `favicon.svg` and `apple-touch-icon.png` in
+>   the Ledger look, with Playwright's Chromium and the Geist fonts.
+> - The logo is the Sliding O (Mia's pick on 2026-12-18, after she turned
+>   down the shield and asked for something in Framer's style: flat planes,
+>   one lighter). It lives in `web/src/logo.js`, used by `Logo` in `ui.jsx`
+>   (Connect header) and by make-images. The shield icon stays on the key
+>   screens, where it marks the backup key.
+> - Type, Mia's style 1 (2026-12-18, viperx.site as the reference): h1 and
+>   h2 are Geist Mono capitals (`app.css` base layer), buttons and the
+>   Connect step titles Geist Mono, card titles and pills small spaced
+>   Geist Mono capitals; sentences stay Geist. ViperX itself uses DM Sans
+>   and DM Mono; Mia kept Geist (already served). The Connect headline is
+>   now "Move everything into a post‑quantum safe" (U+2011 hyphen), with an
+>   opening sentence that says why (Ed25519 vs ML-DSA-87). Previews for Mia
+>   are desktop first, sent as PNGs.
+> - `web/test/site.test.mjs` (2 tests) checks the tags, the image size and
+>   the Vercel settings. `npm test` is 127/127 (42 + 85).
+> - The e2e now serves `site/`, and with `E2E_BASE_URL` it runs against the
+>   live site instead (the allowed hosts follow). 2/2 passed on `site/`.
+> - `npm run check:live` checks the live headers against `vercel.json`, the
+>   preview tags and image, the icons, caching, HTTP to HTTPS, and that
+>   sources and the metafile are not served.
+> - The Build workflow now runs `build:site`.
+> - **Next:** Mia makes the Vercel project from the GitHub repo and adds the
+>   domain; DNS gets a CNAME `omnisafe` → the target Vercel shows. Then run
+>   `check:live` and the e2e against the live site, and put the link in the
+>   README.
 >
 > **Still open:** the web app, the live link, a clean-clone run, an independent
 > review, the submission, the optional video and Lumen Loop page, a license

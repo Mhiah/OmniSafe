@@ -1,7 +1,7 @@
 // Screen 1, Connect: two ways in, a real wallet or a labelled test account.
 // Pattern: affectUI Checkpoints, rebuilt as a quiet numbered line of steps.
-import { faCircleInfo, faCode, faShieldHalved, faTriangleExclamation, faVial, faWallet } from '@fortawesome/free-solid-svg-icons';
-import { Button, Card, CardTitle, Icon, Notice, Screen, TestnetPill } from '../ui.jsx';
+import { faCircleInfo, faCode, faTriangleExclamation, faVial, faWallet } from '@fortawesome/free-solid-svg-icons';
+import { Button, Card, CardTitle, Icon, Logo, Notice, Screen, TestnetPill } from '../ui.jsx';
 
 const STEPS = [
   ['See what your account holds', 'Every balance, and anything that would block the move.'],
@@ -18,17 +18,18 @@ export function Connect({ busy = null, error = null, onWallet, onTest }) {
   return (
     <Screen label="Connect">
       <header className="flex min-h-11 items-center gap-3">
-        <span className="inline-flex items-center gap-2 text-lg font-semibold tracking-tight">
-          <Icon icon={faShieldHalved} className="text-accent" />OmniSafe
+        <span className="inline-flex items-center gap-2.5 font-mono text-lg font-semibold tracking-[-0.02em]">
+          <Logo />OmniSafe
         </span>
         <span className="flex-1" />
         <TestnetPill />
       </header>
 
       <section className="flex flex-col gap-3.5 pt-3">
-        <h1 className="text-h1 font-semibold">Move everything to a quantum-safe safe</h1>
+        {/* U+2011 keeps "post‑quantum" on one line. */}
+        <h1 className="text-h1 font-semibold">Move everything into a post‑quantum safe</h1>
         <p className="text-[17px] text-muted">
-          One signature moves every balance from your Stellar account into a safe that only <span className="whitespace-nowrap">ML-DSA-87</span> keys can spend. Then the old account is closed.
+          Stellar accounts are signed with Ed25519 keys, which a large quantum computer could break. One signature moves every balance into a safe that only <span className="whitespace-nowrap">ML-DSA-87</span> keys can spend, then the old account is closed.
         </p>
       </section>
 
@@ -50,7 +51,7 @@ export function Connect({ busy = null, error = null, onWallet, onTest }) {
             <li key={title} className="relative flex gap-3 pb-[18px] last:pb-0 [&:not(:last-child)]:before:absolute [&:not(:last-child)]:before:top-[30px] [&:not(:last-child)]:before:bottom-1 [&:not(:last-child)]:before:left-[13px] [&:not(:last-child)]:before:w-px [&:not(:last-child)]:before:bg-line [&:not(:last-child)]:before:content-['']">
               <span className="num grid size-[27px] flex-none place-items-center rounded-full border border-line bg-ground text-[13px]">{i + 1}</span>
               <div>
-                <strong className="block font-semibold">{title}</strong>
+                <strong className="block font-mono font-semibold tracking-[-0.02em]">{title}</strong>
                 <small className="block text-sm text-muted">{detail}</small>
               </div>
             </li>

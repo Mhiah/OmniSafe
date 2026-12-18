@@ -1,5 +1,5 @@
 ---
-title: "OmniSafe web app: move a testnet account into a quantum-safe safe from the browser"
+title: "OmniSafe web app: move a testnet account into a post-quantum safe from the browser"
 brief: "A static, testnet-only page where someone connects a Stellar wallet, makes two ML-DSA-87 keys, moves everything into a new safe with one wallet signature, closes the old account and sees nothing left behind."
 kind: plan
 ---
@@ -170,8 +170,11 @@ The wallet already fits the library: `walletSigner(publicKey, signXdr)` in `scri
     { path: "web/e2e/journey.spec.mjs", change: "added", note: "Playwright: the whole journey on testnet with the test signer." },
     { path: "web/e2e/playwright.config.mjs", change: "added", note: "Serves the built page; no traces, screenshots, videos or page snapshots." },
     { path: ".github/workflows/e2e.yml", change: "added", note: "Runs the journey on demand; release.yml runs it before building." },
-    { path: "vercel.json", change: "added", note: "Static hosting and the security headers, including the CSP." },
-    { path: "package.json", change: "modified", note: "build:web, dev:web, test:web and e2e:web scripts, with pinned dependencies." },
+    { path: "vercel.json", change: "added", note: "Static hosting: the build command, the site/ folder, caching, and the security headers, including the CSP." },
+    { path: "web/build-site.mjs", change: "added", note: "Puts together site/, only the files the page serves." },
+    { path: "web/brand/make-images.mjs", change: "added", note: "Draws the preview image (web/og.png) and the icons (web/favicon.svg, web/apple-touch-icon.png) in the chosen look." },
+    { path: "scripts/check-live.mjs", change: "added", note: "Checks the live site against vercel.json: headers, preview tags and image, icons, caching, HTTPS." },
+    { path: "package.json", change: "modified", note: "build:web, build:site, dev:web, test:web, e2e:web and check:live scripts, with pinned dependencies." },
     { path: "README.md", change: "modified", note: "A web app section with the live link, a real-wallet run and its transaction links." },
   ]}
 />
@@ -202,7 +205,13 @@ The wallet already fits the library: `walletSigner(publicKey, signXdr)` in `scri
 
 <Callout id="decision-look" tone="decision">
 
-**The look is direction A, Ledger: light and exact, like a bank statement.** Off-white ground `#F6F6F3`, white cards `#FFFFFF` with hairline rules `#E1E1DA`, text `#15171A`, muted text `#585D65`, and one deep green `#0D6A4D` for the main action and for "pass" (green text `#0B5C42` on a `#E2F0EA` tint). Warnings are `#7A4F00` on `#FBF1DC`, always with a word. Geist for headings and text, Geist Mono for numbers, addresses and hashes, both served from the site itself. Corners 12 px on cards and 10 px on buttons; headings 34 px and 26 px at weight 600. Every text pair is at least 6.1:1. The three directions were drawn by `web/design/directions.mjs` on screens 1, 4 and 7 at 390 px and 1280 px; B (Vault, dark) and C (Paper, serif) were not chosen. Decided by Mia on 2026-12-17.
+**The look is direction A, Ledger: light and exact, like a bank statement.** Off-white ground `#F6F6F3`, white cards `#FFFFFF` with hairline rules `#E1E1DA`, text `#15171A`, muted text `#585D65`, and one deep green `#0D6A4D` for the main action and for "pass" (green text `#0B5C42` on a `#E2F0EA` tint). Warnings are `#7A4F00` on `#FBF1DC`, always with a word. Geist for headings and text, Geist Mono for numbers, addresses and hashes, both served from the site itself. Corners 12 px on cards and 10 px on buttons; headings 34 px and 26 px at weight 600. Every text pair is at least 6.1:1. The three directions were drawn by `web/design/directions.mjs` on screens 1, 4 and 7 at 390 px and 1280 px; B (Vault, dark) and C (Paper, serif) were not chosen. Decided by Mia on 2026-12-17. **Changed on 2026-12-18 (Mia, style 1, after viperx.site as a reference):** screen headings (h1, h2) are Geist Mono capitals, h1 31 px; buttons, the Connect step titles and the name are Geist Mono in normal case; card titles and pills are small Geist Mono capitals spaced 0.12em; sentences stay Geist. The Connect headline is "Move everything into a post‑quantum safe" (was "Move everything to a quantum-safe safe"), and its opening sentence now says why: Ed25519 keys could be broken by a large quantum computer, ML-DSA-87 keys are built not to be.
+
+</Callout>
+
+<Callout id="decision-logo" tone="decision">
+
+**The logo is the Sliding O:** the O of OmniSafe as two half discs, the right one lighter and lower, sliding into place, on the green square `#0D6A4D`. It is drawn in Framer's manner (flat planes, no outlines, a lighter plane for depth) but not on Framer's shape. It is the tab icon, the home-screen icon, the mark in the link-preview image and the Connect screen header, all from `web/src/logo.js`. The shield (Font Awesome) was turned down, and so were eight other marks over three rounds. Decided by Mia on 2026-12-18.
 
 </Callout>
 
@@ -230,7 +239,7 @@ These rules hold on every screen, and each has a test.
 4. **Screens one at a time, in order. Screens 1 to 8 (Connect, Assets, Keys, Review, Sign, Close, Verify, Use the safe) done; screen 8 was built in three parts (Your safe and Send; Replace the main key; Change the backup key and Recover).** For each screen: build it, run the unit tests, then show old and new previews at both widths. Push only on "push".
 5. **End-to-end test. Done:** `web/e2e/journey.spec.mjs`, Playwright 1.66.0, passed twice in a row on testnet in about a minute each; the End-to-end workflow runs it on demand, and the Release workflow runs it first. Playwright drives the whole journey on testnet with the test signer: a move, a close, nothing left behind, one spend from the safe, and one refused spend with the wrong key. It runs in CI on demand and before each release.
 6. **Security pass. Done, except the live headers (step 7):** the CSP and headers in `vercel.json`, kept equal to the page's own by `web/test/headers.test.mjs`; every bundled package listed with its reason in `web/bundle-packages.json`, checked by the build; the wallets kit loaded only when a wallet is used; the end-to-end test watches storage, hosts and CSP violations; the 29 `npm audit` findings traced (none in the bundle); the backup change and recovery fee explained (rent). Check the CSP headers, list every dependency in the bundle and why it is there, and scan the bundle for storage and console calls in app code.
-7. **Hosting.** Vercel at omnisafe.myacxt.site, which needs Mia's account and a DNS record. Check the metadata and the og image on the live link.
+7. **Hosting. The repo side is ready; not live yet.** `npm run build:site` puts together `site/`, only what is served, and `vercel.json` tells Vercel to build and serve it. The page has its Open Graph and Twitter tags, a 1200 × 630 preview image and its icons, drawn in the Ledger look by `web/brand/make-images.mjs` and checked by `web/test/site.test.mjs`. `npm run check:live` and the e2e (with `E2E_BASE_URL`) check the live site once it is up. Left: Mia's Vercel project and the DNS record for omnisafe.myacxt.site, then both checks on the live link.
 8. **Real-wallet run and README.** Mia does one run with her own wallet on testnet. Its transaction links and its record go into the README, and `npm run verify` gains a check for that record.
 
 <Callout id="risk-wallet" tone="risk">

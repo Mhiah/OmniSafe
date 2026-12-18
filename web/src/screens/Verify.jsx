@@ -52,7 +52,7 @@ export function Verify({ address, accountKind, view, loading, error, hashes, onR
       <Header onBack={null} accountKind={accountKind} address={address} />
 
       <div className="flex flex-col gap-1">
-        <small className="text-sm text-muted">Step 7 of 7</small>
+        <small className="font-mono text-[12px] font-medium uppercase tracking-[.12em] text-muted">Step 7 of 7</small>
         <h2 className="text-h2 font-semibold">Nothing left behind?</h2>
         <p className="text-muted">Read back from testnet just now.</p>
       </div>

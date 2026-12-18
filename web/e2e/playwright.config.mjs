@@ -11,6 +11,9 @@ import { defineConfig, devices } from '@playwright/test';
 
 process.env.PLAYWRIGHT_NO_COPY_PROMPT = '1';
 const PORT = 8791;
+// E2E_BASE_URL=https://omnisafe.myacxt.site runs the same tests against the
+// live site instead of a local copy of what it serves.
+const LIVE = process.env.E2E_BASE_URL;
 
 export default defineConfig({
   testDir: '.',
@@ -21,16 +24,16 @@ export default defineConfig({
   reporter: 'list',
   use: {
     ...devices['Pixel 7'],
-    baseURL: `http://127.0.0.1:${PORT}`,
+    baseURL: LIVE ?? `http://127.0.0.1:${PORT}`,
     actionTimeout: 60_000,
     trace: 'off',
     screenshot: 'off',
     video: 'off',
   },
-  webServer: {
-    // The built page, served as `npm run dev:web` serves it. esbuild's server
-    // stops when its input closes, so it is given one that stays open.
-    command: `npm run build:web && tail -f /dev/null | npx esbuild --servedir=web --serve=127.0.0.1:${PORT}`,
+  webServer: LIVE ? undefined : {
+    // site/, exactly the files Vercel serves (npm run build:site). esbuild's
+    // server stops when its input closes, so it is given one that stays open.
+    command: `npm run build:site && tail -f /dev/null | npx esbuild --servedir=site --serve=127.0.0.1:${PORT}`,
     cwd: '../..',
     url: `http://127.0.0.1:${PORT}`,
     timeout: 120_000,

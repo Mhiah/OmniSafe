@@ -1,0 +1,24 @@
+// Puts together site/, the folder Vercel serves: the page, its built files
+// and its icons, nothing else (no sources, tests or esbuild's metafile).
+// Run after `npm run build:web`; `npm run build:site` does both.
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const web = path.join(root, 'web');
+const site = path.join(root, 'site');
+
+fs.rmSync(site, { recursive: true, force: true });
+fs.mkdirSync(site);
+for (const f of ['index.html', 'favicon.svg', 'apple-touch-icon.png', 'og.png', 'robots.txt']) {
+  fs.copyFileSync(path.join(web, f), path.join(site, f));
+}
+fs.cpSync(path.join(web, 'dist'), path.join(site, 'dist'), {
+  recursive: true,
+  filter: (src) => !src.endsWith('meta.json') && !src.endsWith('.map') && !src.includes(`${path.sep}preview`) && !/compare-.*\.html$/.test(src),
+});
+
+const files = fs.readdirSync(site, { recursive: true }).filter((f) => fs.statSync(path.join(site, f)).isFile());
+const bytes = files.reduce((s, f) => s + fs.statSync(path.join(site, f)).size, 0);
+console.log(`site/: ${files.length} files, ${(bytes / 1024).toFixed(0)} KB`);
+for (const f of files.sort()) console.log(`  ${f}`);

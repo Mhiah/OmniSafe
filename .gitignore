@@ -12,6 +12,9 @@ plans/*/.plan-url
 web/design/directions.html
 web/design/screens/
 web/dist/
+# what Vercel serves, made by npm run build:site
+site/
+.vercel/
 # Playwright's output (npm run e2e:web)
 test-results/
 playwright-report/
