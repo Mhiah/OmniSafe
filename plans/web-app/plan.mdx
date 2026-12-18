@@ -214,7 +214,7 @@ These rules hold on every screen, and each has a test.
   id="key-rules"
   items={[
     { id: "kr-random", label: "Seeds come from crypto.getRandomValues only", note: "A test fails if newKey is called with no randomness source." },
-    { id: "kr-memory", label: "Key material lives in one module in memory", note: "No localStorage, sessionStorage, IndexedDB, cookies or URL. A test spies on all of them through the whole journey." },
+    { id: "kr-memory", label: "Key material lives in one module in memory", note: "No localStorage, sessionStorage, IndexedDB, cookies or URL. A test spies on all of them through the whole journey. One exception, Mia's call on 2026-12-18: once a wallet is used, the wallets kit keeps its own entries in localStorage (which wallet, and the connected public G address); they hold no key, and the README says so." },
     { id: "kr-logs", label: "Nothing secret reaches the console or an error message", note: "Errors carry transaction hashes and public fingerprints only. A test scans console output for seed and word patterns." },
     { id: "kr-wipe", label: "Keys are wiped on reset, on leaving the page and after each safe action", note: "Uint8Array.fill(0) on every seed buffer." },
     { id: "kr-csp", label: "A strict Content-Security-Policy, with no third-party scripts and no analytics", note: "Scripts come from the site only. Only the testnet RPC, Horizon and Friendbot hosts, plus any host a chosen wallet needs, may be contacted. Inline styles are allowed for the wallet kit. Fonts are served from the site itself." },

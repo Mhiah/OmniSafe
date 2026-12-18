@@ -976,7 +976,10 @@ everything the page loads runs next to them. What it may do:
   keys live only in memory and on the user's paper. The wallets kit,
   once loaded, keeps a few entries of its own in `localStorage`: which
   wallet was used and, once connected, the account's public `G…` address.
-  It never sees a key: the safe's keys never pass through it.
+  It never sees a key: the safe's keys never pass through it. Those
+  entries stay after the page is closed, so someone using the same browser
+  could see which account was connected; that address is public on the
+  ledger anyway. A run with the test account stores nothing.
 - **`npm audit`** reports 29 findings (8 high, 9 moderate, 12 low), all in
   packages the wallets kit installs for wallets this page doesn't use (the
   HOT wallet's NEAR and Solana SDKs, Reown AppKit and their dependencies:

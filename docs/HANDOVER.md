@@ -181,10 +181,10 @@
 >   uses no storage, which the e2e checks.
 > - With a wallet, the kit writes `@StellarWalletsKit/usedWalletsIds`,
 >   `selectedModuleId` and empty `hardwareWalletPaths`/`wcSessionPaths`;
->   after a real connect also `activeAddress` (public). That is open for
->   Mia's decision: the plan says no localStorage. The new e2e test, which
->   connects with no wallet installed, allows only `@StellarWalletsKit/…`
->   keys.
+>   after a real connect also `activeAddress` (public). Mia decided on
+>   2026-12-18 to keep them and say so: they hold no key, and the README's
+>   "The page's security" describes them. The new e2e test, which connects
+>   with no wallet installed, allows only `@StellarWalletsKit/…` keys.
 > - The lazy-loaded kit has not been tried with a real Freighter yet (step
 >   8).
 > - The 29 audit findings are all in the kit's unused wallets (HOT/NEAR,
@@ -199,8 +199,8 @@
 > - `npm test` is 125/125. The e2e passed (53 s) with storage `[]`, only the
 >   allowed hosts and no CSP violations.
 >
-> **Next:** Mia's call on the kit's localStorage entries, then plan step 7,
-> hosting (needs her Vercel account and a DNS record).
+> **Next:** plan step 7, hosting (needs Mia's Vercel account and a DNS
+> record); then check the live headers.
 >
 > **Still open:** the web app, the live link, a clean-clone run, an independent
 > review, the submission, the optional video and Lumen Loop page, a license
