@@ -222,8 +222,15 @@
 >   now "Move everything into a post‑quantum safe" (U+2011 hyphen), with an
 >   opening sentence that says why (Ed25519 vs ML-DSA-87). Previews for Mia
 >   are desktop first, sent as PNGs.
+> - Desktop layout, Mia's A (split, 2026-12-18; B, a step rail, was turned
+>   down): from 1024 px each screen is two columns, the title, sentence and
+>   buttons on the left and the details on the right. Screens mark their
+>   parts `s-head`, `s-intro`, `s-body`, `s-act`, `s-foot`; `app.css` places
+>   them, and below 1024 px `s-body` is `display: contents`, so phones keep
+>   the one column (the phone view of Connect was checked pixel for pixel).
+>   `web/test/layout.test.mjs` fails if a screen loses a mark.
 > - `web/test/site.test.mjs` (2 tests) checks the tags, the image size and
->   the Vercel settings. `npm test` is 127/127 (42 + 85).
+>   the Vercel settings. `npm test` is 129/129 (42 + 87) with layout.test.
 > - The e2e now serves `site/`, and with `E2E_BASE_URL` it runs against the
 >   live site instead (the allowed hosts follow). 2/2 passed on `site/`.
 > - `npm run check:live` checks the live headers against `vercel.json`, the

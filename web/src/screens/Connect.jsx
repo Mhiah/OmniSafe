@@ -17,7 +17,7 @@ export const SOURCE_URL = 'https://github.com/Mhiah/OmniSafe';
 export function Connect({ busy = null, error = null, onWallet, onTest }) {
   return (
     <Screen label="Connect">
-      <header className="flex min-h-11 items-center gap-3">
+      <header className="s-head flex min-h-11 items-center gap-3">
         <span className="inline-flex items-center gap-2.5 font-mono text-lg font-semibold tracking-[-0.02em]">
           <Logo />OmniSafe
         </span>
@@ -25,7 +25,7 @@ export function Connect({ busy = null, error = null, onWallet, onTest }) {
         <TestnetPill />
       </header>
 
-      <section className="flex flex-col gap-3.5 pt-3">
+      <section className="s-intro flex flex-col gap-3.5 pt-3">
         {/* U+2011 keeps "post‑quantum" on one line. */}
         <h1 className="text-h1 font-semibold">Move everything into a post‑quantum safe</h1>
         <p className="text-[17px] text-muted">
@@ -33,7 +33,7 @@ export function Connect({ busy = null, error = null, onWallet, onTest }) {
         </p>
       </section>
 
-      <div className="flex flex-col gap-2.5">
+      <div className="s-act flex flex-col gap-2.5">
         <Button primary icon={faWallet} busy={busy === 'wallet'} busyText="Waiting for your wallet…" disabled={busy !== null} onClick={onWallet}>
           Connect wallet
         </Button>
@@ -42,25 +42,27 @@ export function Connect({ busy = null, error = null, onWallet, onTest }) {
         </Button>
       </div>
 
-      {error && <Notice icon={faTriangleExclamation} title="Couldn't connect">{error}</Notice>}
+      <div className="s-body">
+        {error && <Notice icon={faTriangleExclamation} title="Couldn't connect">{error}</Notice>}
 
-      <Card>
-        <CardTitle>What happens</CardTitle>
-        <ol className="m-0 flex list-none flex-col p-0">
-          {STEPS.map(([title, detail], i) => (
-            <li key={title} className="relative flex gap-3 pb-[18px] last:pb-0 [&:not(:last-child)]:before:absolute [&:not(:last-child)]:before:top-[30px] [&:not(:last-child)]:before:bottom-1 [&:not(:last-child)]:before:left-[13px] [&:not(:last-child)]:before:w-px [&:not(:last-child)]:before:bg-line [&:not(:last-child)]:before:content-['']">
-              <span className="num grid size-[27px] flex-none place-items-center rounded-full border border-line bg-ground text-[13px]">{i + 1}</span>
-              <div>
-                <strong className="block font-mono font-semibold tracking-[-0.02em]">{title}</strong>
-                <small className="block text-sm text-muted">{detail}</small>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </Card>
+        <Card>
+          <CardTitle>What happens</CardTitle>
+          <ol className="m-0 flex list-none flex-col p-0">
+            {STEPS.map(([title, detail], i) => (
+              <li key={title} className="relative flex gap-3 pb-[18px] last:pb-0 [&:not(:last-child)]:before:absolute [&:not(:last-child)]:before:top-[30px] [&:not(:last-child)]:before:bottom-1 [&:not(:last-child)]:before:left-[13px] [&:not(:last-child)]:before:w-px [&:not(:last-child)]:before:bg-line [&:not(:last-child)]:before:content-['']">
+                <span className="num grid size-[27px] flex-none place-items-center rounded-full border border-line bg-ground text-[13px]">{i + 1}</span>
+                <div>
+                  <strong className="block font-mono font-semibold tracking-[-0.02em]">{title}</strong>
+                  <small className="block text-sm text-muted">{detail}</small>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      </div>
 
       <span className="flex-1" />
-      <footer className="flex min-h-11 items-center justify-between gap-3 text-sm">
+      <footer className="s-foot flex min-h-11 items-center justify-between gap-3 text-sm">
         <span className="text-muted"><Icon icon={faCircleInfo} className="mr-1.5" />Testnet only. Not audited.</span>
         <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium text-accent-ink no-underline">
           <Icon icon={faCode} className="mr-1.5" />Source

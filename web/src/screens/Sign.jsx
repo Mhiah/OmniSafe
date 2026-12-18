@@ -24,55 +24,57 @@ export function Sign({ address, accountKind, stage, result, info, seconds, fee, 
     <Screen label="Sign the move">
       <Header onBack={canGoBack ? onBack : null} backLabel="Back: the review" accountKind={accountKind} address={address} />
 
-      <div className="flex flex-col gap-1">
+      <div className="s-intro flex flex-col gap-1">
         <small className="font-mono text-[12px] font-medium uppercase tracking-[.12em] text-muted">Step 5 of 7</small>
         <h2 className="text-h2 font-semibold">{title}</h2>
       </div>
 
-      {showProgress(stage, status) && (
-        <Progress stage={stage} status={status} seconds={seconds} info={info} accountKind={accountKind} checked="Checked what the signature allows" />
-      )}
+      <div className="s-body">
+        {showProgress(stage, status) && (
+          <Progress stage={stage} status={status} seconds={seconds} info={info} accountKind={accountKind} checked="Checked what the signature allows" />
+        )}
 
-      {status === 'SUCCESS' && (
-        <Card className="gap-2 border-accent bg-accent-soft">
-          <strong className="flex items-center gap-2 font-semibold text-accent-ink"><Icon icon={faCircleCheck} />Moved, with one signature</strong>
-          <p className="text-sm">Your safe now holds everything the review listed.{fee ? <> The fee charged was <span className="num">{fee}</span> XLM.</> : null} Your keys have been wiped from this page; your paper is now the only copy.</p>
-          <TxLink hash={result.hash} />
-        </Card>
-      )}
+        {status === 'SUCCESS' && (
+          <Card className="gap-2 border-accent bg-accent-soft">
+            <strong className="flex items-center gap-2 font-semibold text-accent-ink"><Icon icon={faCircleCheck} />Moved, with one signature</strong>
+            <p className="text-sm">Your safe now holds everything the review listed.{fee ? <> The fee charged was <span className="num">{fee}</span> XLM.</> : null} Your keys have been wiped from this page; your paper is now the only copy.</p>
+            <TxLink hash={result.hash} />
+          </Card>
+        )}
 
-      {status === 'UNKNOWN' && <NoAnswer hash={result.hash} />}
+        {status === 'UNKNOWN' && <NoAnswer hash={result.hash} />}
 
-      {NOTHING_MOVED[status] && (
-        <Problem icon={faCircleExclamation} title="Nothing moved">
-          <p className="text-sm">{NOTHING_MOVED[status]} You can sign again once the review is worked out afresh.</p>
-          {result.hash && status !== 'NOT_ACCEPTED' && <TxLink hash={result.hash} />}
-        </Problem>
-      )}
+        {NOTHING_MOVED[status] && (
+          <Problem icon={faCircleExclamation} title="Nothing moved">
+            <p className="text-sm">{NOTHING_MOVED[status]} You can sign again once the review is worked out afresh.</p>
+            {result.hash && status !== 'NOT_ACCEPTED' && <TxLink hash={result.hash} />}
+          </Problem>
+        )}
 
-      {status === 'REFUSED' && (
-        <Problem icon={faCircleExclamation} title="Stopped before signing">
-          <p className="text-sm">What testnet would do no longer matches the review, so {signer} wasn't asked. Usually the account changed. Nothing was signed or sent.</p>
-          <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm break-words">
-            {result.problems.map((p) => <li key={p}>{p}</li>)}
-          </ul>
-        </Problem>
-      )}
+        {status === 'REFUSED' && (
+          <Problem icon={faCircleExclamation} title="Stopped before signing">
+            <p className="text-sm">What testnet would do no longer matches the review, so {signer} wasn't asked. Usually the account changed. Nothing was signed or sent.</p>
+            <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm break-words">
+              {result.problems.map((p) => <li key={p}>{p}</li>)}
+            </ul>
+          </Problem>
+        )}
 
-      {status === 'DECLINED' && (
-        <Problem icon={faCircleExclamation} title="Not signed">
-          <p className="text-sm">{result.message ? result.message.charAt(0).toUpperCase() + result.message.slice(1) : `${signer} did not sign. Nothing was sent.`}</p>
-        </Problem>
-      )}
+        {status === 'DECLINED' && (
+          <Problem icon={faCircleExclamation} title="Not signed">
+            <p className="text-sm">{result.message ? result.message.charAt(0).toUpperCase() + result.message.slice(1) : `${signer} did not sign. Nothing was sent.`}</p>
+          </Problem>
+        )}
 
-      {(status === 'NOT_BUILT' || status === 'RESTORE') && (
-        <Problem icon={faCircleExclamation} title="Couldn't prepare the move">
-          <p className="text-sm">{status === 'RESTORE' ? 'Testnet has to restore archived contract data first. Try again in a few minutes.' : 'Testnet did not answer, or could not work out the move. Check your connection and try again.'} Nothing was signed or sent.</p>
-        </Problem>
-      )}
+        {(status === 'NOT_BUILT' || status === 'RESTORE') && (
+          <Problem icon={faCircleExclamation} title="Couldn't prepare the move">
+            <p className="text-sm">{status === 'RESTORE' ? 'Testnet has to restore archived contract data first. Try again in a few minutes.' : 'Testnet did not answer, or could not work out the move. Check your connection and try again.'} Nothing was signed or sent.</p>
+          </Problem>
+        )}
+      </div>
 
       <span className="flex-1" />
-      <div className="flex flex-col gap-2.5">
+      <div className="s-act flex flex-col gap-2.5">
         {status === 'SUCCESS' && <Button primary icon={faArrowRight} onClick={onNext}>Next: close the old account</Button>}
         {status === 'UNKNOWN' && <Button icon={faArrowsRotate} busy={checking} busyText="Asking testnet…" onClick={onCheckAgain}>Check again</Button>}
         {['FAILED', 'EXPIRED', 'NOT_ACCEPTED', 'DECLINED', 'NOT_BUILT', 'RESTORE'].includes(status) && (

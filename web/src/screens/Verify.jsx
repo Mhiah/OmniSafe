@@ -51,61 +51,63 @@ export function Verify({ address, accountKind, view, loading, error, hashes, onR
     <Screen label="Nothing left behind">
       <Header onBack={null} accountKind={accountKind} address={address} />
 
-      <div className="flex flex-col gap-1">
+      <div className="s-intro flex flex-col gap-1">
         <small className="font-mono text-[12px] font-medium uppercase tracking-[.12em] text-muted">Step 7 of 7</small>
         <h2 className="text-h2 font-semibold">Nothing left behind?</h2>
         <p className="text-muted">Read back from testnet just now.</p>
       </div>
 
-      {error && <Notice icon={faCircleExclamation} title="Couldn't read testnet">{error}</Notice>}
-      {loading && !view && <Card><p role="status" className="text-muted">Reading the old address and your safe on testnet…</p></Card>}
+      <div className="s-body">
+        {error && <Notice icon={faCircleExclamation} title="Couldn't read testnet">{error}</Notice>}
+        {loading && !view && <Card><p role="status" className="text-muted">Reading the old address and your safe on testnet…</p></Card>}
 
-      {view && (
-        <div aria-busy={loading || undefined} className={`flex flex-col gap-4 md:gap-6 ${loading ? 'opacity-50' : ''}`}>
-          {view.pass ? (
-            <Card className="flex-row items-center gap-3 border-accent bg-accent-soft">
-              <span className="text-accent"><Icon icon={faCircleCheck} /></span>
-              <strong className="flex-1 font-semibold text-accent-ink">Nothing left behind</strong>
-              <Pill className="border-accent text-accent-ink">Pass</Pill>
-            </Card>
-          ) : (
-            <Problem icon={faTriangleExclamation} title="Something was left behind">
-              <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm break-words">
-                {view.problems.map((p) => <li key={p}>{sentence(p)}.</li>)}
+        {view && (
+          <div aria-busy={loading || undefined} className={`flex flex-col gap-4 md:gap-6 ${loading ? 'opacity-50' : ''}`}>
+            {view.pass ? (
+              <Card className="flex-row items-center gap-3 border-accent bg-accent-soft">
+                <span className="text-accent"><Icon icon={faCircleCheck} /></span>
+                <strong className="flex-1 font-semibold text-accent-ink">Nothing left behind</strong>
+                <Pill className="border-accent text-accent-ink">Pass</Pill>
+              </Card>
+            ) : (
+              <Problem icon={faTriangleExclamation} title="Something was left behind">
+                <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm break-words">
+                  {view.problems.map((p) => <li key={p}>{sentence(p)}.</li>)}
+                </ul>
+              </Problem>
+            )}
+
+            <Card flush>
+              <ul className="m-0 list-none p-0" aria-label="Each asset, before and after">
+                {view.rows.map((r) => <AssetRow key={r.code} row={r} />)}
               </ul>
-            </Problem>
-          )}
+            </Card>
 
-          <Card flush>
-            <ul className="m-0 list-none p-0" aria-label="Each asset, before and after">
-              {view.rows.map((r) => <AssetRow key={r.code} row={r} />)}
-            </ul>
-          </Card>
+            <details className="group rounded-card border border-line bg-card">
+              <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">
+                <span className="flex-1">How every XLM is accounted for</span>
+                <span className="text-muted transition-transform group-open:rotate-90"><Icon icon={faChevronRight} /></span>
+              </summary>
+              <div className="flex flex-col gap-2 px-4 pb-4">
+                <Line label="Moved into the safe" value={view.sum.moved} />
+                <Line label="Fee for the move" value={view.sum.moveFee} />
+                <Line label={<>Sent at the close to <span className="num">{short(view.sum.to, 4, 4)}</span></>} value={view.sum.sentAtClose} />
+                <Line label="Fee for the close" value={view.sum.closeFee} />
+                <Line strong label="Together" value={view.sum.accounted} />
+                <small className="text-sm text-muted">The old account held <span className="num">{view.sum.before}</span> XLM.</small>
+              </div>
+            </details>
 
-          <details className="group rounded-card border border-line bg-card">
-            <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">
-              <span className="flex-1">How every XLM is accounted for</span>
-              <span className="text-muted transition-transform group-open:rotate-90"><Icon icon={faChevronRight} /></span>
-            </summary>
-            <div className="flex flex-col gap-2 px-4 pb-4">
-              <Line label="Moved into the safe" value={view.sum.moved} />
-              <Line label="Fee for the move" value={view.sum.moveFee} />
-              <Line label={<>Sent at the close to <span className="num">{short(view.sum.to, 4, 4)}</span></>} value={view.sum.sentAtClose} />
-              <Line label="Fee for the close" value={view.sum.closeFee} />
-              <Line strong label="Together" value={view.sum.accounted} />
-              <small className="text-sm text-muted">The old account held <span className="num">{view.sum.before}</span> XLM.</small>
+            <div className="flex flex-col">
+              <div className="flex flex-wrap items-center gap-x-2"><span className="w-12 text-sm text-muted">Move</span><TxLink hash={hashes.move} /></div>
+              <div className="flex flex-wrap items-center gap-x-2"><span className="w-12 text-sm text-muted">Close</span><TxLink hash={hashes.close} /></div>
             </div>
-          </details>
-
-          <div className="flex flex-col">
-            <div className="flex flex-wrap items-center gap-x-2"><span className="w-12 text-sm text-muted">Move</span><TxLink hash={hashes.move} /></div>
-            <div className="flex flex-wrap items-center gap-x-2"><span className="w-12 text-sm text-muted">Close</span><TxLink hash={hashes.close} /></div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       <span className="flex-1" />
-      <div className="flex flex-col gap-2.5">
+      <div className="s-act flex flex-col gap-2.5">
         {file && (
           <a href={file.url} download={file.name} className={BTN}>
             <Icon icon={faDownload} /><span>Download the record</span>

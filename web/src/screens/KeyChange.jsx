@@ -106,50 +106,52 @@ export function KeyChange({ kind, safe, accountKind, feeKind, pending, delay, st
     <Screen label={k.title}>
       <Header onBack={!inFlight ? (stopping ? () => { setStopping(false); setWordsWrong(null); } : onBack) : null} backLabel={stopping ? 'Back' : 'Back to your safe'} accountKind={accountKind} address={safe} />
 
-      <div className="flex flex-col gap-1">
+      <div className="s-intro flex flex-col gap-1">
         <h2 className="text-h2 font-semibold">{stopping ? k.stopLabel : k.title}</h2>
         {!inFlight && !pending && <p className="text-muted">{k.lede(d)}</p>}
       </div>
 
-      {!inFlight && pending && (
-        <Card className="gap-2">
-          <strong className="flex items-center gap-2 font-semibold"><Icon icon={faClock} />{k.waiting}</strong>
-          <p className="text-sm">{k.waitingNew} <span className="num">{groups(pending.fingerprint)}</span>.{' '}
-            {pending.ready ? 'The delay has passed: it can be finished now.' : <>It can be finished in {leftText(pending.left)}, from {when(pending.readyAt)}.</>}
-          </p>
-          {!stopping && <p className="text-sm text-muted">{k.warn}</p>}
-        </Card>
-      )}
-
-      {!inFlight && !pending && <KeyCard which={k.slot} store={store} fingerprint={newKey.fingerprint} checked={newKey.checked} onMade={onMade} onChecked={onChecked} about={k.about} />}
-
-      {!inFlight && ((!pending && newKey.checked) || (pending && stopping)) && (
-        <WordsField id={id} inputRef={words} label={pending ? k.stopWords : k.startWords} problem={wordsWrong} onChange={() => setWordsWrong(null)}
-          note="They approve this one action, then are cleared from the page. Nothing is stored." />
-      )}
-
-      <Outcome
-        tx={tx} feeKind={feeKind} what="change" notSent={NOT_MADE}
-        checked={action === k.finish ? 'Checked with testnet' : 'Key checked against the safe'}
-        notBuilt={action === k.finish
-          ? "Testnet turned it down in a dry run, or did not answer. Nothing was signed or sent. Testnet's clock can trail by a few seconds: wait a moment and try again."
-          : 'Testnet turned it down in a dry run, or did not answer. Nothing was signed or sent, and nothing changed.'}
-        success={landed === true ? (
-          <Card className="gap-2 border-accent bg-accent-soft">
-            <strong className="flex items-center gap-2 font-semibold text-accent-ink"><Icon icon={faCircleCheck} />{doneTitle}</strong>
-            <p className="text-sm">{doneText} Read back from testnet. Every key used has been wiped from this page.</p>
-            <TxLink hash={tx.result?.hash} />
+      <div className="s-body">
+        {!inFlight && pending && (
+          <Card className="gap-2">
+            <strong className="flex items-center gap-2 font-semibold"><Icon icon={faClock} />{k.waiting}</strong>
+            <p className="text-sm">{k.waitingNew} <span className="num">{groups(pending.fingerprint)}</span>.{' '}
+              {pending.ready ? 'The delay has passed: it can be finished now.' : <>It can be finished in {leftText(pending.left)}, from {when(pending.readyAt)}.</>}
+            </p>
+            {!stopping && <p className="text-sm text-muted">{k.warn}</p>}
           </Card>
-        ) : landed === false ? (
-          <Problem icon={faCircleExclamation} title="Landed, but the safe doesn't show it">
-            <p className="text-sm">The transaction was included, yet testnet's state doesn't match. Keep every paper and read the safe again.</p>
-            <TxLink hash={tx.result?.hash} />
-          </Problem>
-        ) : <Card><p role="status" className="text-muted">Reading the safe back from testnet…</p></Card>}
-      />
+        )}
+
+        {!inFlight && !pending && <KeyCard which={k.slot} store={store} fingerprint={newKey.fingerprint} checked={newKey.checked} onMade={onMade} onChecked={onChecked} about={k.about} />}
+
+        {!inFlight && ((!pending && newKey.checked) || (pending && stopping)) && (
+          <WordsField id={id} inputRef={words} label={pending ? k.stopWords : k.startWords} problem={wordsWrong} onChange={() => setWordsWrong(null)}
+            note="They approve this one action, then are cleared from the page. Nothing is stored." />
+        )}
+
+        <Outcome
+          tx={tx} feeKind={feeKind} what="change" notSent={NOT_MADE}
+          checked={action === k.finish ? 'Checked with testnet' : 'Key checked against the safe'}
+          notBuilt={action === k.finish
+            ? "Testnet turned it down in a dry run, or did not answer. Nothing was signed or sent. Testnet's clock can trail by a few seconds: wait a moment and try again."
+            : 'Testnet turned it down in a dry run, or did not answer. Nothing was signed or sent, and nothing changed.'}
+          success={landed === true ? (
+            <Card className="gap-2 border-accent bg-accent-soft">
+              <strong className="flex items-center gap-2 font-semibold text-accent-ink"><Icon icon={faCircleCheck} />{doneTitle}</strong>
+              <p className="text-sm">{doneText} Read back from testnet. Every key used has been wiped from this page.</p>
+              <TxLink hash={tx.result?.hash} />
+            </Card>
+          ) : landed === false ? (
+            <Problem icon={faCircleExclamation} title="Landed, but the safe doesn't show it">
+              <p className="text-sm">The transaction was included, yet testnet's state doesn't match. Keep every paper and read the safe again.</p>
+              <TxLink hash={tx.result?.hash} />
+            </Problem>
+          ) : <Card><p role="status" className="text-muted">Reading the safe back from testnet…</p></Card>}
+        />
+      </div>
 
       <span className="flex-1" />
-      <div className="flex flex-col gap-2.5">
+      <div className="s-act flex flex-col gap-2.5">
         {status === 'SUCCESS' && <Button primary icon={faArrowRight} disabled={landed === null || landed === undefined} onClick={() => { setStopping(false); onDone(); }}>Back to your safe</Button>}
         {status === 'UNKNOWN' && <Button icon={faArrowsRotate} busy={tx.checking} busyText="Asking testnet…" onClick={onCheckAgain}>Check again</Button>}
         {RETRY.includes(status) && <Button primary icon={faRotateRight} onClick={onAgain}>Try again</Button>}

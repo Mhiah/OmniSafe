@@ -64,109 +64,111 @@ export function Close({ address, accountKind, view, loading, error, funder, tx, 
     <Screen label="Close the old account">
       <Header onBack={null} accountKind={accountKind} address={address} />
 
-      <div className="flex flex-col gap-1">
+      <div className="s-intro flex flex-col gap-1">
         <small className="font-mono text-[12px] font-medium uppercase tracking-[.12em] text-muted">Step 6 of 7</small>
         <h2 className="text-h2 font-semibold">{title}</h2>
         {!started && <p className="text-muted">Everything has moved into your safe. Closing removes the old account from the ledger: its empty trustlines go, and its last XLM goes to an address you choose.</p>}
       </div>
 
-      {error && <Notice icon={faCircleExclamation} title="Couldn't read the old account">{error}</Notice>}
-      {loading && !view && <Card><p role="status" className="text-muted">Reading the old account on testnet…</p></Card>}
+      <div className="s-body">
+        {error && <Notice icon={faCircleExclamation} title="Couldn't read the old account">{error}</Notice>}
+        {loading && !view && <Card><p role="status" className="text-muted">Reading the old account on testnet…</p></Card>}
 
-      {showProgress(tx.stage, status) && (
-        <Progress stage={tx.stage} status={status} seconds={tx.seconds} info={tx.info} accountKind={accountKind} checked="Read the old account again" />
-      )}
+        {showProgress(tx.stage, status) && (
+          <Progress stage={tx.stage} status={status} seconds={tx.seconds} info={tx.info} accountKind={accountKind} checked="Read the old account again" />
+        )}
 
-      {status === 'SUCCESS' && (
-        <Card className="gap-2 border-accent bg-accent-soft">
-          <strong className="flex items-center gap-2 font-semibold text-accent-ink"><Icon icon={faCircleCheck} />Closed</strong>
-          <p className="text-sm">The old account is gone from the ledger{sent ? <>, and its last <span className="num">{sent.amount}</span> XLM went to <span className="num">{short(sent.to, 6, 6)}</span></> : null}. Next, check that nothing was left behind.</p>
-          <TxLink hash={tx.result.hash} />
-        </Card>
-      )}
+        {status === 'SUCCESS' && (
+          <Card className="gap-2 border-accent bg-accent-soft">
+            <strong className="flex items-center gap-2 font-semibold text-accent-ink"><Icon icon={faCircleCheck} />Closed</strong>
+            <p className="text-sm">The old account is gone from the ledger{sent ? <>, and its last <span className="num">{sent.amount}</span> XLM went to <span className="num">{short(sent.to, 6, 6)}</span></> : null}. Next, check that nothing was left behind.</p>
+            <TxLink hash={tx.result.hash} />
+          </Card>
+        )}
 
-      {status === 'UNKNOWN' && <NoAnswer hash={tx.result.hash} />}
+        {status === 'UNKNOWN' && <NoAnswer hash={tx.result.hash} />}
 
-      {NOT_CLOSED[status] && (
-        <Problem icon={faCircleExclamation} title="Not closed">
-          <p className="text-sm">{NOT_CLOSED[status]} You can try again once the account is read afresh.</p>
-          {tx.result.hash && status !== 'NOT_ACCEPTED' && <TxLink hash={tx.result.hash} />}
-        </Problem>
-      )}
+        {NOT_CLOSED[status] && (
+          <Problem icon={faCircleExclamation} title="Not closed">
+            <p className="text-sm">{NOT_CLOSED[status]} You can try again once the account is read afresh.</p>
+            {tx.result.hash && status !== 'NOT_ACCEPTED' && <TxLink hash={tx.result.hash} />}
+          </Problem>
+        )}
 
-      {status === 'REFUSED' && (
-        <Problem icon={faCircleExclamation} title="Stopped before signing">
-          <p className="text-sm">The old account changed since it was read, so {signer} wasn't asked. Nothing was signed or sent.</p>
-          <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm break-words">
-            {tx.result.problems.map((p) => <li key={p}>{sentence(p)}.</li>)}
-          </ul>
-        </Problem>
-      )}
+        {status === 'REFUSED' && (
+          <Problem icon={faCircleExclamation} title="Stopped before signing">
+            <p className="text-sm">The old account changed since it was read, so {signer} wasn't asked. Nothing was signed or sent.</p>
+            <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm break-words">
+              {tx.result.problems.map((p) => <li key={p}>{sentence(p)}.</li>)}
+            </ul>
+          </Problem>
+        )}
 
-      {status === 'DECLINED' && (
-        <Problem icon={faCircleExclamation} title="Not signed">
-          <p className="text-sm">{tx.result.message ? sentence(tx.result.message) : `${sentence(signer)} did not sign. Nothing was sent.`}</p>
-        </Problem>
-      )}
+        {status === 'DECLINED' && (
+          <Problem icon={faCircleExclamation} title="Not signed">
+            <p className="text-sm">{tx.result.message ? sentence(tx.result.message) : `${sentence(signer)} did not sign. Nothing was sent.`}</p>
+          </Problem>
+        )}
 
-      {status === 'NOT_BUILT' && (
-        <Problem icon={faCircleExclamation} title="Couldn't prepare the close">
-          <p className="text-sm">Testnet did not answer. Check your connection and try again. Nothing was signed or sent.</p>
-        </Problem>
-      )}
+        {status === 'NOT_BUILT' && (
+          <Problem icon={faCircleExclamation} title="Couldn't prepare the close">
+            <p className="text-sm">Testnet did not answer. Check your connection and try again. Nothing was signed or sent.</p>
+          </Problem>
+        )}
 
-      {view && !status && !running && (
-        <>
-          {view.blockers.length > 0 && (
-            <Problem icon={faTriangleExclamation} title={view.blockers.length === 1 ? '1 thing to fix first' : `${view.blockers.length} things to fix first`}>
-              <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm break-words">
-                {view.blockers.map((b) => <li key={b}>{sentence(b)}.</li>)}
-              </ul>
-              <p className="text-sm">Nothing has been signed or sent.</p>
-            </Problem>
-          )}
-
-          {view.canClose && (
-            <>
-              <div className="flex flex-col gap-2">
-                <label htmlFor={fieldId} className="font-semibold">Send the last XLM to</label>
-                <input
-                  id={fieldId}
-                  value={destination}
-                  onChange={(e) => { setDestination(e.target.value); setProblem(null); }}
-                  placeholder="G… or M…"
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                  spellCheck={false}
-                  aria-invalid={problem ? true : undefined}
-                  aria-describedby={problem ? `${fieldId}-problem` : undefined}
-                  className={`num min-h-[52px] w-full rounded-btn border bg-card px-3.5 text-[15px] ${problem ? 'border-warn' : 'border-line'}`}
-                />
-                {problem && <p id={`${fieldId}-problem`} role="alert" className="text-sm text-warn">{sentence(problem)}.</p>}
-                {accountKind === 'test' && funder && (
-                  <Button fit icon={faHandHoldingHeart} onClick={() => { setDestination(funder); setProblem(null); }} aria-label="Give it back to Friendbot, the account that funded this test account" className="self-start">Give it back to Friendbot</Button>
-                )}
-              </div>
-
-              <Card className="gap-1.5">
-                <strong className="flex items-center gap-2 font-semibold"><Icon icon={faCircleInfo} className="text-muted" />Sending to an exchange?</strong>
-                <small className="text-sm text-muted">Use the M… address it gives you: a close can't carry a memo.</small>
-              </Card>
-
-              <Card flush>
-                <ul className="m-0 list-none p-0">
-                  <Row label="Sent to that address" value={`${amountText(view.amount)} XLM`} />
-                  <Row label="Network fee" value={`${amountText(view.fee)} XLM`} />
-                  <Row label="Trustlines removed" value={view.trustlines.length ? view.trustlines.join(', ') : 'None'} note={view.trustlines.length ? 'Empty since the move. Removed in the same transaction.' : null} />
+        {view && !status && !running && (
+          <>
+            {view.blockers.length > 0 && (
+              <Problem icon={faTriangleExclamation} title={view.blockers.length === 1 ? '1 thing to fix first' : `${view.blockers.length} things to fix first`}>
+                <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm break-words">
+                  {view.blockers.map((b) => <li key={b}>{sentence(b)}.</li>)}
                 </ul>
-              </Card>
-            </>
-          )}
-        </>
-      )}
+                <p className="text-sm">Nothing has been signed or sent.</p>
+              </Problem>
+            )}
+
+            {view.canClose && (
+              <>
+                <div className="flex flex-col gap-2">
+                  <label htmlFor={fieldId} className="font-semibold">Send the last XLM to</label>
+                  <input
+                    id={fieldId}
+                    value={destination}
+                    onChange={(e) => { setDestination(e.target.value); setProblem(null); }}
+                    placeholder="G… or M…"
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    aria-invalid={problem ? true : undefined}
+                    aria-describedby={problem ? `${fieldId}-problem` : undefined}
+                    className={`num min-h-[52px] w-full rounded-btn border bg-card px-3.5 text-[15px] ${problem ? 'border-warn' : 'border-line'}`}
+                  />
+                  {problem && <p id={`${fieldId}-problem`} role="alert" className="text-sm text-warn">{sentence(problem)}.</p>}
+                  {accountKind === 'test' && funder && (
+                    <Button fit icon={faHandHoldingHeart} onClick={() => { setDestination(funder); setProblem(null); }} aria-label="Give it back to Friendbot, the account that funded this test account" className="self-start">Give it back to Friendbot</Button>
+                  )}
+                </div>
+
+                <Card className="gap-1.5">
+                  <strong className="flex items-center gap-2 font-semibold"><Icon icon={faCircleInfo} className="text-muted" />Sending to an exchange?</strong>
+                  <small className="text-sm text-muted">Use the M… address it gives you: a close can't carry a memo.</small>
+                </Card>
+
+                <Card flush>
+                  <ul className="m-0 list-none p-0">
+                    <Row label="Sent to that address" value={`${amountText(view.amount)} XLM`} />
+                    <Row label="Network fee" value={`${amountText(view.fee)} XLM`} />
+                    <Row label="Trustlines removed" value={view.trustlines.length ? view.trustlines.join(', ') : 'None'} note={view.trustlines.length ? 'Empty since the move. Removed in the same transaction.' : null} />
+                  </ul>
+                </Card>
+              </>
+            )}
+          </>
+        )}
+      </div>
 
       <span className="flex-1" />
-      <div className="flex flex-col gap-2.5">
+      <div className="s-act flex flex-col gap-2.5">
         {status === 'SUCCESS' && <Button primary icon={faArrowRight} onClick={onNext}>Next: check nothing's left</Button>}
         {status === 'UNKNOWN' && <Button icon={faArrowsRotate} busy={tx.checking} busyText="Asking testnet…" onClick={onCheckAgain}>Check again</Button>}
         {['FAILED', 'EXPIRED', 'NOT_ACCEPTED', 'DECLINED', 'NOT_BUILT', 'REFUSED'].includes(status) && (

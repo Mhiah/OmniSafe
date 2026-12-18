@@ -54,37 +54,39 @@ export function ReplaceMain({ safe, accountKind, feeKind, store, newKey, onMade,
     <Screen label="Replace the main key">
       <Header onBack={!inFlight ? onBack : null} backLabel="Back to your safe" accountKind={accountKind} address={safe} />
 
-      <div className="flex flex-col gap-1">
+      <div className="s-intro flex flex-col gap-1">
         <h2 className="text-h2 font-semibold">Replace the main key</h2>
         {!inFlight && <p className="text-muted">Make a new main key and save its words. Your current main key then approves the change, and its words stop working.</p>}
       </div>
 
-      {!inFlight && <KeyCard which="main" store={store} fingerprint={newKey.fingerprint} checked={newKey.checked} onMade={onMade} onChecked={onChecked} about={NEW_MAIN} />}
+      <div className="s-body">
+        {!inFlight && <KeyCard which="main" store={store} fingerprint={newKey.fingerprint} checked={newKey.checked} onMade={onMade} onChecked={onChecked} about={NEW_MAIN} />}
 
-      {!inFlight && newKey.checked && (
-        <WordsField id={id} inputRef={words} label="Your current main key's 24 words" problem={wordsWrong} onChange={() => setWordsWrong(null)}
-          note="They approve this one change, then are cleared from the page. Nothing is stored." />
-      )}
+        {!inFlight && newKey.checked && (
+          <WordsField id={id} inputRef={words} label="Your current main key's 24 words" problem={wordsWrong} onChange={() => setWordsWrong(null)}
+            note="They approve this one change, then are cleared from the page. Nothing is stored." />
+        )}
 
-      <Outcome
-        tx={tx} feeKind={feeKind} checked="Current main key checked against the safe" what="change" notSent={NOT_MADE}
-        notBuilt="Testnet turned it down in a dry run, or did not answer. Nothing was signed or sent, and the current main key is still in charge."
-        success={confirmed ? (
-          <Card className="gap-2 border-accent bg-accent-soft">
-            <strong className="flex items-center gap-2 font-semibold text-accent-ink"><Icon icon={faCircleCheck} />Main key replaced</strong>
-            <p className="text-sm">Testnet now has the new main key, fingerprint <span className="num">{groups(replaced.fingerprint)}</span>. The old main key's words no longer approve anything: mark that paper as replaced. Both keys have been wiped from this page.</p>
-            <TxLink hash={tx.result?.hash} />
-          </Card>
-        ) : replaced ? (
-          <Problem icon={faCircleExclamation} title="Landed, but the safe shows another main key">
-            <p className="text-sm">The change was included, yet testnet reports main key <span className="num">{replaced.onChain ? groups(replaced.onChain) : 'none'}</span>, not the new one. Keep both papers and read the safe again.</p>
-            <TxLink hash={tx.result?.hash} />
-          </Problem>
-        ) : <Card><p role="status" className="text-muted">Reading the safe's keys back from testnet…</p></Card>}
-      />
+        <Outcome
+          tx={tx} feeKind={feeKind} checked="Current main key checked against the safe" what="change" notSent={NOT_MADE}
+          notBuilt="Testnet turned it down in a dry run, or did not answer. Nothing was signed or sent, and the current main key is still in charge."
+          success={confirmed ? (
+            <Card className="gap-2 border-accent bg-accent-soft">
+              <strong className="flex items-center gap-2 font-semibold text-accent-ink"><Icon icon={faCircleCheck} />Main key replaced</strong>
+              <p className="text-sm">Testnet now has the new main key, fingerprint <span className="num">{groups(replaced.fingerprint)}</span>. The old main key's words no longer approve anything: mark that paper as replaced. Both keys have been wiped from this page.</p>
+              <TxLink hash={tx.result?.hash} />
+            </Card>
+          ) : replaced ? (
+            <Problem icon={faCircleExclamation} title="Landed, but the safe shows another main key">
+              <p className="text-sm">The change was included, yet testnet reports main key <span className="num">{replaced.onChain ? groups(replaced.onChain) : 'none'}</span>, not the new one. Keep both papers and read the safe again.</p>
+              <TxLink hash={tx.result?.hash} />
+            </Problem>
+          ) : <Card><p role="status" className="text-muted">Reading the safe's keys back from testnet…</p></Card>}
+        />
+      </div>
 
       <span className="flex-1" />
-      <div className="flex flex-col gap-2.5">
+      <div className="s-act flex flex-col gap-2.5">
         {status === 'SUCCESS' && <Button primary icon={faArrowRight} disabled={!replaced} onClick={onDone}>Back to your safe</Button>}
         {status === 'UNKNOWN' && <Button icon={faArrowsRotate} busy={tx.checking} busyText="Asking testnet…" onClick={onCheckAgain}>Check again</Button>}
         {RETRY.includes(status) && <Button primary icon={faRotateRight} onClick={onAgain}>Try again</Button>}

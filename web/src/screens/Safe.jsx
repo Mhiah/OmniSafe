@@ -126,79 +126,81 @@ export function Safe({ safe, accountKind, balances, keys, pending, loading, erro
     <Screen label="Your safe">
       <Header onBack={sending && !inFlight ? back : null} backLabel="Back to your safe" accountKind={accountKind} address={safe} />
 
-      <div className="flex flex-col gap-1">
+      <div className="s-intro flex flex-col gap-1">
         <h2 className="text-h2 font-semibold">{sending ? 'Send from your safe' : 'Your safe'}</h2>
         {!sending && !pending?.recovery && <p className="text-muted">Everything from the old account is here, held by your ML-DSA-87 keys.</p>}
       </div>
 
-      {error && <Notice icon={faCircleExclamation} title="Couldn't read your safe">{error}</Notice>}
-      {loading && !balances && <Card><p role="status" className="text-muted">Reading your safe on testnet…</p></Card>}
+      <div className="s-body">
+        {error && <Notice icon={faCircleExclamation} title="Couldn't read your safe">{error}</Notice>}
+        {loading && !balances && <Card><p role="status" className="text-muted">Reading your safe on testnet…</p></Card>}
 
-      {!sending && balances && (
-        <>
-          {pending?.recovery && (
-            <Notice icon={faTriangleExclamation} title="A recovery is waiting">
-              Didn't start it? Stop it with your main key, below.
-            </Notice>
-          )}
-          <Card flush aria-busy={loading || undefined} className={loading ? 'opacity-50' : ''}>
-            <ul className="m-0 list-none p-0" aria-label="What the safe holds">
-              {balances.map((b) => (
-                <li key={b.contract} className="flex items-baseline gap-3 border-b border-line px-4 py-3 last:border-b-0">
-                  <span className="flex-1 font-semibold">{b.code}</span>
-                  <span className="num whitespace-nowrap">{b.text}</span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-          <FeeAccount fee={fee} feeKind={feeKind} suggestion={suggestion} busy={feeBusy} problem={feeProblem} onUseWallet={onUseWallet} onUseTest={onUseTest} />
-          <SafeKeys keys={keys} pending={pending} disabled={!fee || loading || !keys} onReplaceMain={onReplaceMain} onChangeBackup={onChangeBackup} onRecover={onRecover} />
-        </>
-      )}
-
-      {sending && (
-        <Outcome
-          tx={tx} feeKind={feeKind} checked="Main key checked against the safe" what="send" notSent={NOT_SENT}
-          notBuilt="Testnet turned it down in a dry run, or did not answer. Nothing was signed or sent. A G… address must already be on testnet, and for a token other than XLM it must hold a trustline for it."
-          success={(
-            <Card className="gap-2 border-accent bg-accent-soft">
-              <strong className="flex items-center gap-2 font-semibold text-accent-ink"><Icon icon={faCircleCheck} />Sent</strong>
-              {sent && <p className="text-sm"><span className="num">{amountText(sent.amount, sent.asset.decimals)}</span> {sent.asset.code} went to <span className="num">{short(sent.to, 6, 6)}</span>, approved by your main key. The key has been wiped from this page.</p>}
-              <TxLink hash={tx.result?.hash} />
+        {!sending && balances && (
+          <>
+            {pending?.recovery && (
+              <Notice icon={faTriangleExclamation} title="A recovery is waiting">
+                Didn't start it? Stop it with your main key, below.
+              </Notice>
+            )}
+            <Card flush aria-busy={loading || undefined} className={loading ? 'opacity-50' : ''}>
+              <ul className="m-0 list-none p-0" aria-label="What the safe holds">
+                {balances.map((b) => (
+                  <li key={b.contract} className="flex items-baseline gap-3 border-b border-line px-4 py-3 last:border-b-0">
+                    <span className="flex-1 font-semibold">{b.code}</span>
+                    <span className="num whitespace-nowrap">{b.text}</span>
+                  </li>
+                ))}
+              </ul>
             </Card>
-          )}
-        />
-      )}
+            <FeeAccount fee={fee} feeKind={feeKind} suggestion={suggestion} busy={feeBusy} problem={feeProblem} onUseWallet={onUseWallet} onUseTest={onUseTest} />
+            <SafeKeys keys={keys} pending={pending} disabled={!fee || loading || !keys} onReplaceMain={onReplaceMain} onChangeBackup={onChangeBackup} onRecover={onRecover} />
+          </>
+        )}
 
-      {sending && !inFlight && balances && (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <label htmlFor={ids.what} className="font-semibold">What to send</label>
-            <select id={ids.what} value={asset?.contract ?? ''} onChange={(e) => { setContract(e.target.value); setProblem(null); }} className={`${FIELD} border-line`}>
-              {balances.map((b) => <option key={b.contract} value={b.contract}>{b.code}</option>)}
-            </select>
-          </div>
-          <div className="flex flex-col gap-2">
-            <label htmlFor={ids.amount} className="font-semibold">Amount</label>
-            <div className="flex gap-2">
-              <input id={ids.amount} value={amount} onChange={(e) => { setAmount(e.target.value); setProblem(null); }} inputMode="decimal" autoComplete="off" placeholder="0" className={`num min-w-0 flex-1 ${FIELD} border-line`} />
-              <Button fit onClick={() => { setAmount(amountText(asset.balance, asset.decimals).replaceAll(',', '')); setProblem(null); }}>All</Button>
+        {sending && (
+          <Outcome
+            tx={tx} feeKind={feeKind} checked="Main key checked against the safe" what="send" notSent={NOT_SENT}
+            notBuilt="Testnet turned it down in a dry run, or did not answer. Nothing was signed or sent. A G… address must already be on testnet, and for a token other than XLM it must hold a trustline for it."
+            success={(
+              <Card className="gap-2 border-accent bg-accent-soft">
+                <strong className="flex items-center gap-2 font-semibold text-accent-ink"><Icon icon={faCircleCheck} />Sent</strong>
+                {sent && <p className="text-sm"><span className="num">{amountText(sent.amount, sent.asset.decimals)}</span> {sent.asset.code} went to <span className="num">{short(sent.to, 6, 6)}</span>, approved by your main key. The key has been wiped from this page.</p>}
+                <TxLink hash={tx.result?.hash} />
+              </Card>
+            )}
+          />
+        )}
+
+        {sending && !inFlight && balances && (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <label htmlFor={ids.what} className="font-semibold">What to send</label>
+              <select id={ids.what} value={asset?.contract ?? ''} onChange={(e) => { setContract(e.target.value); setProblem(null); }} className={`${FIELD} border-line`}>
+                {balances.map((b) => <option key={b.contract} value={b.contract}>{b.code}</option>)}
+              </select>
             </div>
-            <small className="text-sm text-muted">The safe holds <span className="num">{asset?.text}</span> {asset?.code}.</small>
+            <div className="flex flex-col gap-2">
+              <label htmlFor={ids.amount} className="font-semibold">Amount</label>
+              <div className="flex gap-2">
+                <input id={ids.amount} value={amount} onChange={(e) => { setAmount(e.target.value); setProblem(null); }} inputMode="decimal" autoComplete="off" placeholder="0" className={`num min-w-0 flex-1 ${FIELD} border-line`} />
+                <Button fit onClick={() => { setAmount(amountText(asset.balance, asset.decimals).replaceAll(',', '')); setProblem(null); }}>All</Button>
+              </div>
+              <small className="text-sm text-muted">The safe holds <span className="num">{asset?.text}</span> {asset?.code}.</small>
+            </div>
+            <div className="flex flex-col gap-2">
+              <label htmlFor={ids.to} className="font-semibold">To</label>
+              <input id={ids.to} value={to} onChange={(e) => { setTo(e.target.value); setProblem(null); }} placeholder="G… or C…" autoComplete="off" autoCapitalize="characters" spellCheck={false}
+                aria-invalid={problem ? true : undefined} aria-describedby={problem ? `${ids.to}-problem` : undefined} className={`num ${FIELD} ${problem ? 'border-warn' : 'border-line'}`} />
+              {problem && <p id={`${ids.to}-problem`} role="alert" className="text-sm text-warn">{sentence(problem)}.</p>}
+            </div>
+            <WordsField id={ids.words} inputRef={words} label="Your main key's 24 words" problem={wordsWrong} onChange={() => setWordsWrong(null)}
+              note="They approve this one send, then are cleared from the page. Nothing is stored." />
           </div>
-          <div className="flex flex-col gap-2">
-            <label htmlFor={ids.to} className="font-semibold">To</label>
-            <input id={ids.to} value={to} onChange={(e) => { setTo(e.target.value); setProblem(null); }} placeholder="G… or C…" autoComplete="off" autoCapitalize="characters" spellCheck={false}
-              aria-invalid={problem ? true : undefined} aria-describedby={problem ? `${ids.to}-problem` : undefined} className={`num ${FIELD} ${problem ? 'border-warn' : 'border-line'}`} />
-            {problem && <p id={`${ids.to}-problem`} role="alert" className="text-sm text-warn">{sentence(problem)}.</p>}
-          </div>
-          <WordsField id={ids.words} inputRef={words} label="Your main key's 24 words" problem={wordsWrong} onChange={() => setWordsWrong(null)}
-            note="They approve this one send, then are cleared from the page. Nothing is stored." />
-        </div>
-      )}
+        )}
+      </div>
 
       <span className="flex-1" />
-      <div className="flex flex-col gap-2.5">
+      <div className="s-act flex flex-col gap-2.5">
         {!sending && balances && <Button primary icon={faPaperPlane} disabled={!fee || loading} onClick={() => setMode('send')}>Send</Button>}
         {!sending && (error || balances) && <Button icon={faArrowsRotate} busy={loading} busyText="Reading…" onClick={onRefresh}>Read the safe again</Button>}
         {sending && status === 'SUCCESS' && <Button primary icon={faArrowRight} onClick={() => { onSendMore(); setMode('home'); setAmount(''); setTo(''); }}>Back to your safe</Button>}

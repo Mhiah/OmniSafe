@@ -131,18 +131,20 @@ export function Keys({ store, keys, address, accountKind, blockedReason, onMade,
     <Screen label="Make and save your keys">
       <Header onBack={onBack} backLabel="Back: what your account holds" accountKind={accountKind} address={address} />
 
-      <div className="flex flex-col gap-1">
+      <div className="s-intro flex flex-col gap-1">
         <small className="font-mono text-[12px] font-medium uppercase tracking-[.12em] text-muted">Step 3 of 7</small>
         <h2 className="text-h2 font-semibold">Make and save your keys</h2>
-        <p className="pt-1 text-muted">Your safe answers only to these two quantum-safe keys. They are made in this page and never leave it: the 24 words on your paper are the only copy.</p>
+        <p className="pt-1 text-muted">Your safe answers only to these two post-quantum keys. They are made in this page and never leave it: the 24 words on your paper are the only copy.</p>
       </div>
 
-      {['main', 'backup'].map((k) => (
-        <KeyCard key={k} which={k} store={store} fingerprint={keys[k].fingerprint} checked={keys[k].checked} onMade={onMade} onChecked={onChecked} />
-      ))}
+      <div className="s-body">
+        {['main', 'backup'].map((k) => (
+          <KeyCard key={k} which={k} store={store} fingerprint={keys[k].fingerprint} checked={keys[k].checked} onMade={onMade} onChecked={onChecked} />
+        ))}
+      </div>
 
       <span className="flex-1" />
-      <div className="flex flex-col gap-2.5">
+      <div className="s-act flex flex-col gap-2.5">
         <Button primary icon={faArrowRight} disabled={Boolean(blockedReason)} onClick={onNext} aria-describedby={blockedReason ? 'review-why' : undefined}>
           Next: review the move
         </Button>

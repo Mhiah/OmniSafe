@@ -11,12 +11,17 @@ export function Icon({ icon, label, className = '', spin = false }) {
     : <FontAwesomeIcon icon={icon} spin={spin} className={className} aria-hidden="true" />;
 }
 
-/** The one column every screen sits in: full height, safe-area aware, centred on wide screens. */
+/**
+ * The frame every screen sits in: full height, safe-area aware. On a phone
+ * it is one column. From 1024 px it is two (app.css, Mia's layout A, split):
+ * the title, sentence and buttons on the left, the details on the right.
+ * Each screen marks its parts s-head, s-intro, s-body, s-act and s-foot.
+ */
 export function Screen({ children, label }) {
   return (
     <main
       aria-label={label}
-      className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col gap-5 px-5 pt-[calc(12px+env(safe-area-inset-top))] pb-[calc(20px+env(safe-area-inset-bottom))] md:gap-6 md:pt-10 md:pb-12"
+      className="layout-split mx-auto flex min-h-dvh w-full max-w-[560px] flex-col gap-5 px-5 pt-[calc(12px+env(safe-area-inset-top))] pb-[calc(20px+env(safe-area-inset-bottom))] md:gap-6 md:pt-10 md:pb-12"
     >
       {children}
     </main>
@@ -67,7 +72,7 @@ export function Logo({ size = 28 }) {
  */
 export function Header({ onBack, backLabel, accountKind, address }) {
   return (
-    <header className="flex min-h-11 items-center gap-2">
+    <header className="s-head flex min-h-11 items-center gap-2">
       {onBack && (
         <button type="button" onClick={onBack} aria-label={backLabel} className="-ml-2.5 grid size-11 shrink-0 place-items-center rounded-btn text-lg">
           <Icon icon={faArrowLeft} />
