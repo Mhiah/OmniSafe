@@ -1364,7 +1364,7 @@ Said plainly, so nothing here is mistaken for finished:
 | `deployments/testnet.json` | Deployed contract IDs, Wasm hashes and their transactions |
 | `docs/evidence/` | Saved results of the testnet runs |
 | `docs/MESSAGES.md` | Exact bytes each key signs |
-| `docs/HANDOVER.md` | Project notes from 2026-12-15 (a snapshot; this README is current) |
+| `docs/HANDOVER.md` | Project notes: what was built and decided, and when (this README is current) |
 | `rust-toolchain.toml` | Pins Rust 1.97.0 so the build reproduces the deployed Wasm |
 | `AGENTS.md` | Guide for contributors: build, test and the rules for changes |
 | `LICENSE` | MIT |

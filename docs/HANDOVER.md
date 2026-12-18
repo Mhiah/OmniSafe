@@ -1,6 +1,6 @@
-# OmniSafe: handover
+# OmniSafe: project notes
 
-> **Sections 1 to 12 are a snapshot from 2026-12-15.** The contract IDs,
+> **Sections 1 to 11 are a snapshot from 2026-12-15.** The contract IDs,
 > hashes, numbers and plans in them were true that day and many have changed
 > since. For what is current, read this box, the [README](../README.md) and
 > [`deployments/testnet.json`](../deployments/testnet.json).
@@ -19,13 +19,13 @@
 >   are superseded. Don't use them.
 >
 > **Done on 2026-12-16:**
-> - M1: warn only (Mia's decision). M2: backup changes wait out the delay.
+> - M1: warn only. M2: backup changes wait out the delay.
 > - Every key change (rotate, backup change, recovery, cancels) runs in `npm run demo` on testnet (M6).
 > - Client fixes: exact balance parsing; issuer-approval check (M3); restore handling and a longer lifetime (M4); a definite answer for slow transactions (M5); reads a network hiccup can't break.
 > - H1: Soroban-only tokens are found by reading their contracts, moved, and checked at the old address after the close.
 > - The client is browser-safe, proven by a testnet move from a web page. License MIT. README rewritten.
 >
-> **Added on 2026-12-17 (Mia's nine-point request, each step committed on its own):**
+> **Added on 2026-12-17 (each step committed on its own):**
 > 1. OpenZeppelin check: kept our safe; the reasons and sources are in the README.
 > 2. Invariant test (96 generated accounts, proptest) and fuzz test (600 forged signatures, cross-checked against `fips204`).
 > 3. Scout in CI on every push: 39 first findings, 13 fixed, every remaining one reviewed in `docs/scout/reviewed.json`; CI fails on any new one.
@@ -58,7 +58,7 @@
 > Geist and Geist Mono), recorded in the plan as `decision-look`.
 >
 > Step 4 (screens one at a time) has started: screen 1, Connect, is built
-> and pushed on Mia's "push" (wallet connect through the kit, a Friendbot
+> and pushed (wallet connect through the kit, a Friendbot
 > test account, plain errors; `web/src/wallet.js`, `web/src/test-signer.js`,
 > `web/src/screens/Connect.jsx`). `npm run dev:web` serves it. Screen 2,
 > What your account holds, is pushed too (`web/src/holdings.js`,
@@ -219,8 +219,7 @@
 >   Geist Mono capitals; sentences stay Geist. ViperX itself uses DM Sans
 >   and DM Mono; Mia kept Geist (already served). The Connect headline is
 >   now "Move everything into a post‑quantum safe" (U+2011 hyphen), with an
->   opening sentence that says why (Ed25519 vs ML-DSA-87). Previews for Mia
->   are desktop first, sent as PNGs.
+>   opening sentence that says why (Ed25519 vs ML-DSA-87).
 > - Desktop layout, Mia's A (split, 2026-12-18; B, a step rail, was turned
 >   down): from 1024 px each screen is two columns, the title, sentence and
 >   buttons on the left and the details on the right. Screens mark their
@@ -263,20 +262,14 @@
 >   not the wallets kit; an outside style on `body` reproduces it (our rule is
 >   in a CSS layer, so any unlayered one wins). `body > *` in `app.css` now
 >   sets the font. Mia confirmed it in her Chrome the same day.
-> - A fresh clone of the records repo has no GitHub login in this WSL: push it
->   with the same `credential.helper` as this repo's `.git/config`.
 >
 > **Still open:** a clean-clone run, an independent
-> review, the submission, the optional video and Lumen Loop page, a license
-> for the records repo (it has none; Mia's call), and the smaller gaps (paging
+> review, a license for the records repo (it has none), and the smaller gaps (paging
 > past 200, muxed close, surge fees, `#[should_panic]` reasons, the four
 > untested refusals listed under Coverage in the README).
 
-Written on 2026-12-15 (Lagos time, UTC+1) when the project moved from a Claude
-chat session to Claude Code. It holds everything needed to carry on without
-redoing earlier work. Read this first, then AGENTS.md (commands and rules for
-changes). `.claude/` and `CLAUDE.md`, mentioned below, have been local files
-since 2026-12-18 and are no longer in the repo.
+Sections 1 to 11 were written on 2026-12-15 (Lagos time, UTC+1).
+[AGENTS.md](../AGENTS.md) has the commands and the rules for changes.
 
 This file contains no private keys, passwords, tokens or other secrets. None
 exist in the repo: every testnet account used so far was a throwaway made by a
@@ -313,7 +306,6 @@ Stellar using what shipped in 2026.
   are hidden from other entrants).
 - **Submissions:** opened 2026-12-14 16:00 UTC; deadline **2026-12-29 20:00 UTC**
   (21:00 Lagos). The DoraHacks countdown is the official clock. No late entries.
-- Mia is registered.
 - **Prizes:** $10,000 total, paid in XLM. 1st $3,000, 2nd $2,000, 3rd $1,250,
   4th $1,000, 5th $750, 6th–10th $400 each. One prize per project. Winners pass
   an ID check (Didit) within 14 days and give a Stellar address and a W-8BEN form.
@@ -355,35 +347,16 @@ Stellar using what shipped in 2026.
 
 ---
 
-## 3. How the idea was chosen (don't repeat this work)
+## 3. How the idea was chosen
 
-1. **First idea: an "OmniSafe" multi-customer vault.** One contract held many
-   customers' funds, each with their own ML-DSA-87 key and a W address
-   (CAP-84). Built and pushed in commit `273c55d`, then **dropped** on
-   2026-12-15. By then the public GitHub had many Full Orbit entries pairing
-   ML-DSA with W addresses, and Mia judged that innovation would score low:
-   - BellVault (`Y1chenovo/bellvault-stellar`): admin ML-DSA treasury
-   - Lattis (`cecon123/lattis`)
-   - AegisPQ (`mevlanayalcin/aegispq-stellar`)
-   - OrbitGuard (`dljsanz/orbitguard`)
-   - Veil-30 (`zlx2/veil-30`): per-desk ML-DSA keys with W deposits, the closest match
-2. **Other ideas checked and rejected:** inheritance (29 Stellar repos);
-   "quantum-safe vault" and agent firewalls (crowded); millisecond-deadline
-   escrow (impossible: CAP-88 keeps contract time in whole seconds); signed
-   commitments (Veil-30 does them); invoice settlement (AegisPQ); browser key
-   generators (Stellar's own tours do this). Mia also rejected non-quantum
-   ideas: football solidarity payments, art provenance, degree certificates,
-   land titles.
-3. **Chosen: the migration tool.** The nearest projects:
-   - QuasarPQ (`quasarpq-labs`) has an exposure checker and a WOTS+ wallet, but
-     no migration.
-   - The Stellar PQC Migration Toolkit (`devprom6/stellar-pqc-toolkit`, last
-     updated July) stubbed its migration and never built it.
-   - Nobody has built "move an existing account into an ML-DSA account".
-   - The plain ML-DSA account already exists (Stellar's official example, the
-     Post-quantum tour, Manatee Wallet, Crossmint v3, Lattice-Signer, Starseal,
-     pq-kit, Bellwether). So the hard, visible part has to be **completeness**:
-     moving everything safely.
+1. **First idea: a multi-customer vault.** One contract held many customers'
+   funds, each with their own ML-DSA-87 key and a W address (CAP-84). Built in
+   commit `273c55d`, then dropped on 2026-12-15, because ML-DSA vaults with W
+   addresses were already being built by others.
+2. **Chosen: the migration tool.** Plain ML-DSA accounts already exist,
+   Stellar's official example among them. No tool was found that moves an
+   existing account into one, so the hard part here is completeness: moving
+   everything safely and proving that nothing is left behind.
 
 The repo name **OmniSafe** stayed for the new idea ("all safe").
 
@@ -396,7 +369,7 @@ The repo name **OmniSafe** stayed for the new idea ("all safe").
   - `273c55d` first idea (the multi-customer vault, now replaced)
   - `2363277` change of direction: the safe and mover contracts
   - `5e62a28` testnet demo, client library, fee fix, deployment
-  - `b497a32` dev tooling (Agent-Native skills, CLAUDE.md), JS tests, shared vectors
+  - `b497a32` JS tests, shared vectors, local dev tooling
 - License: MIT, chosen by Mia on 2026-12-16 (`LICENSE`). (On 2026-12-15 there was none yet.)
 
 ### Layout
@@ -412,7 +385,6 @@ The repo name **OmniSafe** stayed for the new idea ("all safe").
 | `deployments/testnet.json` | Deployed contract IDs and their transactions |
 | `docs/evidence/` | Saved results of testnet runs (`step1-facts.json`, `demo-latest.json`) |
 | `docs/MESSAGES.md` | Exact bytes each key signs |
-| `.claude/skills/` | Vendored Agent-Native visual skills (see section 9; local only now) |
 | `README.md`, `AGENTS.md` | Public README, contributor guide |
 
 ---
@@ -426,7 +398,7 @@ The repo name **OmniSafe** stayed for the new idea ("all safe").
   `@noble/post-quantum` 0.8.0 (`ml_dsa87`). Talks to testnet RPC
   (`soroban-testnet.stellar.org`), Horizon (`horizon-testnet.stellar.org`) and
   Friendbot. There is no backend.
-- **Web app:** not built yet. The plan is in section 11.
+- **Web app:** not built yet. The plan is in section 10.
 
 ### Safe contract (`contracts/safe/src/lib.rs`)
 
@@ -599,12 +571,12 @@ From the review on 2026-12-15. There are no critical findings.
 - **M1: no minimum recovery delay.** Both contracts accept `recovery_delay = 0`,
   which would let the backup key take over instantly with no cancel window.
   Proposed fix: the mover enforces a minimum (a contract change, so it needs a
-  redeploy). **Waiting on Mia's decision.**
+  redeploy). Decided later: warn only.
 - **M2: main-key theft defeats recovery.** `rotate` and `change_backup` are
   instant with the main key, so a thief can swap both keys and cancel any
   recovery. That's normal for a single-key wallet, but the README must say so.
-  Option: a time-lock on `change_backup` (a contract change). **Waiting on
-  Mia's decision.**
+  Option: a time-lock on `change_backup` (a contract change). Done on
+  2026-12-16.
 - **M3: regulated assets likely block the move (untested).** For assets that
   need the issuer's authorization, the safe may not be allowed to receive
   them, and the whole move fails (atomically, so nothing is lost).
@@ -651,129 +623,26 @@ From the review on 2026-12-15. There are no critical findings.
 - **A clean-clone run** the way a judge would do it.
 - **An independent review.** All evidence so far comes from the builder's own
   runs, so a separate reviewer should score the project against the judging
-  criteria and the top rivals.
+  criteria.
 - ~~**The license.**~~ Done 2026-12-16: MIT (`LICENSE`).
-- **The optional wide-format demo video.**
 - **The DoraHacks submission.**
-- **Claiming a Lumen Loop page** (lumenloop.com) after building.
 
 ---
 
 ## 9. Dev tooling
 
-- **Stellar CLI 30.0.1.** In the old cloud session it was installed from the
-  official release
-  (`https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz`),
-  with Mia's approval. `soroban-sdk` 30 refuses to build Wasm without the
+- **Stellar CLI 30.0.1**, from the official release
+  (`https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz`).
+  `soroban-sdk` 30 refuses to build Wasm without the
   Stellar CLI. Don't fake `STELLAR_CLI_VERSION` to get around this.
 - **Network access** a fresh environment needs: `static.rust-lang.org`
   (the `wasm32v1-none` target), `soroban-testnet.stellar.org`,
   `friendbot.stellar.org`, `horizon-testnet.stellar.org`, plus crates.io,
   npm and GitHub.
-- **Agent-Native skills** in `.claude/skills/`: `visualize-repo`,
-  `visual-plan`, `visual-recap`. Copied from Mia's fork
-  https://github.com/Mhiah/agent-native at commit `fe338f0f`, MIT license
-  included. They are identical except `@agent-native/core` is pinned to
-  **0.242.0**, which has no install scripts. Details and exclusions are in
-  `.claude/skills/SOURCES.md`.
-  - `.claude/settings.json` sets `AGENT_NATIVE_PLANS_MODE=local-files`, so
-    plans stay in the repo. There are no hooks.
-  - Not installed: the fork's hooks, its marketplace plugins (hosted MCP with
-    auto-update), and `visual-edit`, which may be added only once the app
-    exists, and only on demo-data screens.
-  - Don't migrate OmniSafe into the Agent-Native framework or copy its monorepo rules.
 
 ---
 
-## 10. Mia's instructions and preferences
-
-Follow all of these. Most are standing preferences from earlier work.
-
-### Working style
-
-- **She decides what to build.** Don't tell her the "right size" or decide for
-  her. Give options with risks stated plainly and let her choose.
-- **Plans are ordered steps only.** No day counts, deadlines or timelines.
-- **Build ideas must be new.** Nothing similar to or based on her past builds.
-  When asked for hackathon ideas:
-  1. Gather visible submissions, the sponsor's examples and past winners, and
-     show them as taken.
-  2. Drop the idea any AI would give.
-  3. Start from a real problem most entrants wouldn't know.
-  4. Search GitHub, DoraHacks and showcases for close matches, with links.
-  5. State each idea's risk plainly.
-  6. Re-check for clashes during the build.
-
-  For this hackathon she wants the quantum feature (ML-DSA, CAP-87) to be the
-  product itself, not an add-on.
-- **Win on execution:**
-  1. Read the closest rivals' code and beat each on at least one criterion.
-  2. Solve the first hard judge question in code.
-  3. Prove it at scale, with the test plan written first.
-  4. Use the sponsor's tech in ways others don't.
-  5. Make every claim checkable (each number links to a transaction).
-  6. Add fuzz/invariant tests, a security scan, and a README that opens with
-     the main result.
-  7. Have a separate reviewer score it before submitting, then fix the weakest score.
-- **The demo is very important.** "Nothing left behind" must be impossible to
-  miss:
-  - the full asset list before;
-  - one signed action from the old wallet;
-  - every asset arriving, with leftover XLM handled openly;
-  - a rejected spend with the wrong key;
-  - an automatic, logged completeness check, shown in the UI and the one-command demo.
-- **Check facts; say where they come from.** Separate what was read in a
-  source from your own judgment. Don't claim something exists or doesn't
-  exist beyond what was searched.
-- **Never claim a feature works** without a passing test or a real testnet run.
-- When she pastes analysis from another AI, check it against the sources
-  before agreeing.
-
-### Repos, commits, docs
-
-- **Commit as Mhiah** (`192190660+Mhiah@users.noreply.github.com`), never as
-  Claude. No `Co-Authored-By`, no "Generated with Claude" footers, no session
-  links. Check `git log --format='%an <%ae> / %cn'` before every push.
-- **Push each change as it's done**, without asking. If the change is visual,
-  show a preview first and push only when she says "push". Don't batch pushes
-  to the end.
-- **Write a full, proper README** in her usual style: explain the idea itself
-  in words (don't stand a link in for the explanation) and include everything
-  a README should have.
-- **Describe her as a builder or developer** (solo developer based in Lagos,
-  Nigeria), never as a writer.
-
-### UI and design
-
-- **Fonts, colours and UI** for the web app follow Jackson's UI Skills
-  Collection (the PDF Mia shared on 2026-12-17), not Fine-log. Its written
-  guidance only: its scripts aren't run. The rules are listed in
-  `plans/web-app/plan.mdx`.
-- **Before any website or UI change,** show a preview image first and wait for
-  her go-ahead. Send each screen as its own image, showing the old and new
-  versions side by side.
-- **When she asks for a website change,** do it, then list what was done. Show
-  pictures only if needed.
-
-### Other
-
-- **Videos:** use the wide 16:9 format, never phone-shaped. Voiceovers use the
-  Eivory voice on AI33. Don't ask which voice.
-- **Phone results:** when she's on her phone, give results in chat with links,
-  not as spreadsheets or files she can't open.
-- **New setup:** when walking her through wallet or account setup she hasn't
-  done before, give one step at a time and say exactly where to click.
-- **Copyable answers:** form answers she'll copy each go in their own copy box
-  (code block).
-- **Reference material:** she sends repos, posts and videos to study. Study
-  each one and apply what helps.
-- **Ajo/esusu:** don't suggest savings-circle ideas unless she raises them.
-- **Secrets:** never print, log or commit seeds, secret keys, backup codes or
-  `S...` keys. Testnet only.
-
----
-
-## 11. Plan for the web app (agreed direction, not yet built)
+## 10. Plan for the web app (as agreed on 2026-12-15, since built)
 
 - **Stack:** a static single-page app. Reuse `scripts/lib/omnisafe.mjs` after
   making it browser-safe. There is no backend.
@@ -805,16 +674,15 @@ Rules:
 - Testnet only, clearly labelled.
 - Tests: client unit tests, plus browser end-to-end tests on testnet using a
   clearly labelled testnet-only signer (wallet extensions can't run in CI).
-- Show previews of each screen, old and new, and push only on "push".
 - Host on Vercel at `omnisafe.myacxt.site`.
 
 ---
 
-## 12. Exact next steps
+## 11. Next steps, as of 2026-12-15
 
-1. **Get Mia's decision** on M1 (a minimum recovery delay in the mover) and M2
+1. **Decide** on M1 (a minimum recovery delay in the mover) and M2
    (a time-lock on `change_backup`). Both change contracts and need a
-   redeploy. Ask; don't assume.
+   redeploy.
 2. **Set up the environment.** Install Rust with `wasm32v1-none`, Stellar CLI
    30.0.1 and Node 22.12 or later, then run `npm install`.
 3. **Run the baseline** and confirm it matches section 7:
@@ -832,10 +700,9 @@ Rules:
    their transaction hashes.
 6. **Make the client browser-safe** (Web Crypto, no `node:crypto` or `Buffer`
    dependence), and keep `npm test` green.
-7. **Build the web app** (section 11), screen by screen, with previews before each push.
+7. **Build the web app** (section 10), screen by screen.
 8. **Deploy the live link,** do a clean-clone run, and update the README with
    the final evidence. (License: done, MIT.)
-9. **Get an independent review** against the judging criteria and the top
-   rivals, then fix the weakest score.
-10. **Submit on DoraHacks** before 2026-12-29 20:00 UTC. Optional: the wide
-    demo video and the Lumen Loop page.
+9. **Get an independent review** against the judging criteria, then fix the
+   weakest score.
+10. **Submit on DoraHacks** before 2026-12-29 20:00 UTC.
