@@ -5,7 +5,9 @@
 [![Scout](https://github.com/Mhiah/OmniSafe/actions/workflows/scout.yml/badge.svg)](https://github.com/Mhiah/OmniSafe/actions/workflows/scout.yml)
 [![Coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FMhiah%2FOmniSafe%2Fmain%2Fdocs%2Fcoverage.json&query=%24.lines&suffix=%25&label=contract%20coverage)](https://github.com/Mhiah/OmniSafe/actions/workflows/coverage.yml)
 
-**Move everything in an existing Stellar account into a quantum-safe account, in one signature.**
+**Move everything in an existing Stellar account into a post-quantum account, in one signature.**
+
+**Try it: [omnisafe.myacxt.site](https://omnisafe.myacxt.site)** (testnet; the test account it offers needs no wallet).
 
 **The result:** on testnet, an existing account holding XLM, two classic
 tokens and a token that lives only on Soroban signed **once**. Everything it
@@ -26,6 +28,7 @@ None of these needs a Stellar account, a wallet or a key.
 
 | What you'll see | Time | Where |
 | --- | --- | --- |
+| The whole journey, in your browser | a few minutes | [omnisafe.myacxt.site](https://omnisafe.myacxt.site), then **Try it with a test account** |
 | The move: one signature, and four assets land in the safe | 1 min | [Move transaction](https://stellar.expert/explorer/testnet/tx/82caf0ec8cb4bbc19c0794ba0d85ca457c5c704f3f9933c3005a53805be6dcd1) on stellar.expert, then [the result](#the-result-on-testnet) |
 | Proof nothing was left behind, asset by asset | 1 min | A [migration record](https://github.com/Mhiah/omnisafe-records/blob/main/records/2026-12/2026-12-17T17-11-48Z-CBIM75RR.json) in [Mhiah/omnisafe-records](https://github.com/Mhiah/omnisafe-records) |
 | The code on testnet is this repo's code, built and signed by GitHub | 2 min | [Verified build](#verified-build) and [release v0.1.0](https://github.com/Mhiah/OmniSafe/releases/tag/v0.1.0) |
@@ -41,7 +44,9 @@ None of these needs a Stellar account, a wallet or a key.
 > key change on the new account, runs end to end with one command
 > (`npm run demo`), and every step is checked automatically. The same client
 > library also runs in a web page, where it has made a real move on testnet
-> ([Run it in a browser](#run-it-in-a-browser)). The web app is not built yet. This README only claims what runs today; see
+> ([Run it in a browser](#run-it-in-a-browser)). The web app is live at
+> [omnisafe.myacxt.site](https://omnisafe.myacxt.site) ([The live site](#the-live-site)).
+> This README only claims what runs today; see
 > [What's not done yet](#whats-not-done-yet).
 
 ## Contents
@@ -834,8 +839,8 @@ npm install
 npm test                 # 129 offline tests
 ```
 
-The web app is being built screen by screen (plan in
-[`plans/web-app/plan.mdx`](plans/web-app/plan.mdx)); so far, screen 1,
+The web app was built screen by screen (plan in
+[`plans/web-app/plan.mdx`](plans/web-app/plan.mdx)): screen 1,
 Connect; screen 2, What your account holds; screen 3, Make and save your
 keys (each key's 24 words stay hidden until asked for, leave the page once
 the user says they are written down, and are checked by typing three back);
@@ -992,8 +997,8 @@ everything the page loads runs next to them. What it may do:
 
 ### The live site
 
-The web app is a static site hosted on Vercel, at
-`omnisafe.myacxt.site` once its DNS record is set (not live yet).
+The web app is a static site hosted on Vercel, live at
+[omnisafe.myacxt.site](https://omnisafe.myacxt.site) since 2026-12-18.
 [`vercel.json`](vercel.json) tells Vercel to run `npm ci` and
 `npm run build:site`, which builds the page and puts together `site/`: the
 page, its built files, its icons and its link-preview image, and nothing
@@ -1017,6 +1022,12 @@ Two checks run against the live site:
 npm run check:live                                   # headers, preview tags and image, icons, caching, HTTPS, nothing extra served
 E2E_BASE_URL=https://omnisafe.myacxt.site npm run e2e:web   # the whole journey, on the live site
 ```
+
+Both passed on 2026-12-18. The journey on the live site made a
+[move](https://stellar.expert/explorer/testnet/tx/6c9d2471416f01eaccad5bb4f8e048fc6dc7d5a2fb12b3850e102bafd6780609),
+a [close](https://stellar.expert/explorer/testnet/tx/70bdfd64ec55b8e8c04211ebca7ff9f81830e68b45c1b8b0eddc722823c4f2aa)
+and a [send from the safe](https://stellar.expert/explorer/testnet/tx/679c8cc04a2415d66d3507c606e1a09f841c7b8ccc5781dd1a0a14f0ffa7b141),
+with the page's own test account.
 
 ### Run the whole move on testnet
 
@@ -1222,14 +1233,10 @@ Everything above can be checked without trusting this README.
 
 Said plainly, so nothing here is mistaken for finished:
 
-- **The web app.** Not built. Planned: connect a wallet, list assets, make and
-  back up both keys in the browser, review, sign the move, close the old
-  account, verify, then use the safe. Everything it will do runs today in the
-  demo and the client library, which also runs in a browser.
-- **A live link.** None yet.
-- **A real wallet extension.** The browser proof signs with a testnet-only
-  signer through the same interface a wallet gives; signing with an actual
-  wallet extension comes with the web app.
+- **The finished web app with a real wallet extension.** Freighter signed one
+  real move on testnet from an early test page
+  ([ccdb28…](https://stellar.expert/explorer/testnet/tx/ccdb2878d4e7b34c0dcf2df5b40ccef923463a2d4b9fe7b7f3b2c5b7b0ed3d8d)),
+  but the finished app has only been run end to end with its own test account.
 - **Restoring an expired deployment has only been tested offline.** If the
   shared code or the mover's record ever expires, the client sends the restore
   the network asks for before the call, and then continues
@@ -1237,8 +1244,9 @@ Said plainly, so nothing here is mistaken for finished:
   testnet can be made to expire within the hackathon, so this path is checked
   against a simulated network response only.
 - **Smaller gaps:** offers and unclaimed balances are read up to 200 with no
-  paging; closing into an exchange's muxed (`M...`) address with its memo isn't
-  supported yet; the fee doesn't adjust when the network is busy; two contract
+  paging; the web app accepts an exchange's muxed (`M...`) address for the
+  close, but that has only been tested offline, and it can't send from the safe
+  to one; the fee doesn't adjust when the network is busy; two contract
   tests check that creation fails but not the exact reason.
 - **An independent review.** All evidence so far is from the builder's own runs.
 
@@ -1293,7 +1301,7 @@ Said plainly, so nothing here is mistaken for finished:
 | `scripts/test/` | Offline JavaScript tests and the message vectors shared with the Rust tests |
 | `scripts/browser/` | The browser proof page (`npm run browser-proof`) |
 | `web/spike/` | The wallet spike: a real wallet signs the move through Stellar Wallets Kit 2.8.0 (`npm run spike`; results in `docs/evidence/wallet-spike.json`) |
-| `web/index.html`, `web/src/` | The web app (React, Radix and Tailwind, built by esbuild): step flow, keys, wallet connection, and the screens built so far (`npm run dev:web`) |
+| `web/index.html`, `web/src/` | The web app (React, Radix and Tailwind, built by esbuild): step flow, keys, wallet connection and every screen (`npm run dev:web`) |
 | `web/test/` | Offline tests of the web app's flow, keys and wallet code |
 | `web/design/` | Draws the three design directions shown to Mia; she chose A, Ledger |
 | `plans/web-app/` | The web app plan: screens, design rules, build order and decisions |

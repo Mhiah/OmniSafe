@@ -41,8 +41,8 @@
 > Coverage workflow); `npm run verify` rechecks the README's claims with no
 > keys (15 of 15 on 2026-12-17).
 >
-> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 127/127 (42 client,
-> 85 web app; 2026-12-18), `npm run e2e:web` 2/2 on testnet (2026-12-18), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
+> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 129/129 (42 client,
+> 87 web app; 2026-12-18), `npm run e2e:web` 2/2 on testnet (2026-12-18), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
 > replay 3/3, wallet spike 7/7 with Freighter and 7/7 with the test signer,
 > Scout 26 findings all reviewed, `npm run verify` 15/15, CI green.
 >
@@ -199,7 +199,7 @@
 > - `npm test` is 125/125. The e2e passed (53 s) with storage `[]`, only the
 >   allowed hosts and no CSP violations.
 >
-> **Plan step 7, hosting: the repo side is ready, the site is not live yet.**
+> **Plan step 7, hosting, is done: live at https://omnisafe.myacxt.site since 2026-12-18.**
 > - `npm run build:site` builds the page, then `web/build-site.mjs` copies
 >   into `site/` (gitignored) only what is served: index.html, the icons,
 >   og.png, robots.txt and `web/dist` without `meta.json`. `vercel.json`
@@ -237,12 +237,15 @@
 >   preview tags and image, the icons, caching, HTTP to HTTPS, and that
 >   sources and the metafile are not served.
 > - The Build workflow now runs `build:site`.
-> - **Next:** Mia makes the Vercel project from the GitHub repo and adds the
->   domain; DNS gets a CNAME `omnisafe` → the target Vercel shows. Then run
->   `check:live` and the e2e against the live site, and put the link in the
->   README.
+> - The Vercel project is Mia's `omni-safe-rpc-snapshot`, root directory
+>   `./`; it rebuilds on every push to main. `omni-safe.vercel.app` is
+>   somebody else's site. A domain Vercel calls valid can still answer
+>   DEPLOYMENT_NOT_FOUND until it is attached to this project's Production.
+> - On the live site: `check:live` passes every check, and the e2e 2/2 (move
+>   `6c9d2471…`, close `70bdfd64…`, send `679c8cc0…`).
+> - **Next:** plan step 8, Mia's run with her own wallet on the live site.
 >
-> **Still open:** the web app, the live link, a clean-clone run, an independent
+> **Still open:** the real-wallet run (step 8), a clean-clone run, an independent
 > review, the submission, the optional video and Lumen Loop page, a license
 > for the records repo (it has none; Mia's call), and the smaller gaps (paging
 > past 200, muxed close, surge fees, `#[should_panic]` reasons, the four
@@ -621,9 +624,8 @@ From the review on 2026-12-15. There are no critical findings.
 
 ### Not started
 
-- **The web app.** Plan in section 11.
-- **The live link** at `omnisafe.myacxt.site`. Mia hosts on Vercel and puts
-  projects on subdomains of her domain `myacxt.site`.
+- ~~**The web app.**~~ Done 2026-12-18, except the real-wallet run.
+- ~~**The live link.**~~ Done 2026-12-18: `omnisafe.myacxt.site`, on Vercel.
 - **A clean-clone run** the way a judge would do it.
 - **An independent review.** All evidence so far comes from the builder's own
   runs, so a separate reviewer should score the project against the judging
