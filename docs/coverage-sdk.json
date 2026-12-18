@@ -1,0 +1,93 @@
+{
+  "about": "Line coverage of the Rust SDK and CLI code by cargo test, measured with cargo-llvm-cov (test files excluded). Checked by .github/workflows/coverage.yml.",
+  "lines": 95.2,
+  "functions": 92,
+  "regions": 91.4,
+  "files": {
+    "crates/omnisafe-cli/src/lib.rs": {
+      "lines": 87,
+      "covered": 87,
+      "of": 100
+    },
+    "crates/omnisafe-cli/src/main.rs": {
+      "lines": 100,
+      "covered": 22,
+      "of": 22
+    },
+    "crates/omnisafe-sdk/src/address.rs": {
+      "lines": 97.4,
+      "covered": 112,
+      "of": 115
+    },
+    "crates/omnisafe-sdk/src/amount.rs": {
+      "lines": 93.2,
+      "covered": 41,
+      "of": 44
+    },
+    "crates/omnisafe-sdk/src/chain.rs": {
+      "lines": 94.4,
+      "covered": 67,
+      "of": 71
+    },
+    "crates/omnisafe-sdk/src/client.rs": {
+      "lines": 95.4,
+      "covered": 146,
+      "of": 153
+    },
+    "crates/omnisafe-sdk/src/crypto.rs": {
+      "lines": 85.7,
+      "covered": 18,
+      "of": 21
+    },
+    "crates/omnisafe-sdk/src/deployment.rs": {
+      "lines": 100,
+      "covered": 30,
+      "of": 30
+    },
+    "crates/omnisafe-sdk/src/error.rs": {
+      "lines": 100,
+      "covered": 17,
+      "of": 17
+    },
+    "crates/omnisafe-sdk/src/holdings.rs": {
+      "lines": 97,
+      "covered": 130,
+      "of": 134
+    },
+    "crates/omnisafe-sdk/src/messages.rs": {
+      "lines": 100,
+      "covered": 28,
+      "of": 28
+    },
+    "crates/omnisafe-sdk/src/movement.rs": {
+      "lines": 96.4,
+      "covered": 160,
+      "of": 166
+    },
+    "crates/omnisafe-sdk/src/network.rs": {
+      "lines": 100,
+      "covered": 3,
+      "of": 3
+    },
+    "crates/omnisafe-sdk/src/record.rs": {
+      "lines": 100,
+      "covered": 57,
+      "of": 57
+    },
+    "crates/omnisafe-sdk/src/report.rs": {
+      "lines": 100,
+      "covered": 15,
+      "of": 15
+    },
+    "crates/omnisafe-sdk/src/safe.rs": {
+      "lines": 89.1,
+      "covered": 49,
+      "of": 55
+    },
+    "crates/omnisafe-sdk/src/verify.rs": {
+      "lines": 95.1,
+      "covered": 195,
+      "of": 205
+    }
+  }
+}

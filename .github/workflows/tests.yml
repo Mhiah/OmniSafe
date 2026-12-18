@@ -1,5 +1,6 @@
 # Every offline test: the contracts (including the "nothing left behind"
-# invariant and the forged-signature fuzz test) and the JavaScript client.
+# invariant and the forged-signature fuzz test), the Rust SDK and command line
+# (on testnet's saved answers), and the JavaScript client.
 # No keys, no secrets, nothing sent to the network.
 name: Tests
 

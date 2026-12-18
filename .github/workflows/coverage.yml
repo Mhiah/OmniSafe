@@ -2,7 +2,8 @@
 # Test files (test.rs, fuzz.rs, invariant.rs, replay.rs) are left out, so the
 # number is coverage of the contracts themselves. The badge reads
 # docs/coverage.json, and this job fails if that file no longer matches what
-# the tests measure. No keys, no secrets, nothing sent to the network.
+# the tests measure. The Rust SDK and CLI (crates/) are measured on their own,
+# in docs/coverage-sdk.json, so neither number hides the other. No keys, no secrets, nothing sent to the network.
 name: Coverage
 
 on:
@@ -31,6 +32,10 @@ jobs:
       # The mover's tests deploy the built safe, so build first.
       - run: stellar contract build
       - name: Measure
-        run: cargo llvm-cov --workspace --ignore-filename-regex "$COVERAGE_IGNORE" --json --summary-only --output-path cov.json
+        run: cargo llvm-cov --workspace --exclude omnisafe-sdk --exclude omnisafe-cli --ignore-filename-regex "$COVERAGE_IGNORE" --json --summary-only --output-path cov.json
       - name: Check docs/coverage.json is current
         run: node scripts/coverage-check.mjs cov.json
+      - name: Measure the Rust SDK and CLI
+        run: cargo llvm-cov -p omnisafe-sdk -p omnisafe-cli --ignore-filename-regex 'contracts/|/tests/' --json --summary-only --output-path sdk.json
+      - name: Check docs/coverage-sdk.json is current
+        run: node scripts/coverage-check.mjs sdk.json --sdk

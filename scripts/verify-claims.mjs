@@ -75,7 +75,7 @@ if (quick) {
 } else {
   const cargo = runAll('cargo', ['test']);
   const counts = [...cargo.out.matchAll(/test result: ok\. (\d+) passed; (\d+) failed/g)].map((m) => Number(m[1]));
-  check('cargo test: every contract test passes', cargo.ok && !/test result: FAILED/.test(cargo.out), `${counts.reduce((a, b) => a + b, 0)} passed`);
+  check('cargo test: every contract, SDK and command-line test passes', cargo.ok && !/test result: FAILED/.test(cargo.out), `${counts.reduce((a, b) => a + b, 0)} passed`);
   const npm = runAll('npm', ['test']);
   const pass = Number(npm.out.match(/^# pass (\d+)/m)?.[1] ?? 0);
   const fail = Number(npm.out.match(/^# fail (\d+)/m)?.[1] ?? 1);
@@ -153,6 +153,26 @@ for (const p of paths) {
   check(`${p.split('/').pop()}: old account closed, nothing at the old address, move on-chain`, problems.length === 0,
     problems.join('; ') || `${soroban.map((a) => a.code).join(', ') || 'no Soroban-only token'} read at the old address: 0`);
 }
+});
+
+// ------------------------------------------------------- 6. the Rust checker
+// Sections 3 to 5 share code with the client that made the moves. These two
+// don't: crates/omnisafe-sdk is separate Rust code, and also rechecks amounts,
+// fees and signatures.
+await part('6. A separate checker, written in Rust, agrees', async () => {
+// Its own requests are asked again when they get no answer (exit status 2 after that).
+const omnisafe = (...args) => {
+  const r = spawnSync('cargo', ['run', '--quiet', '--locked', '-p', 'omnisafe-cli', '--', ...args, '--json'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
+  if (r.status !== 0 && r.status !== 1) throw new Error(`omnisafe ${args.join(' ')}: ${(r.stderr || 'could not run').trim().split('\n').pop()}`);
+  return JSON.parse(r.stdout);
+};
+const bad = (checks) => checks.filter((c) => !c.pass).map((c) => `${c.claim}: ${c.detail}`).join('; ');
+const s = omnisafe('status');
+check('omnisafe status: testnet runs the published contracts', s.pass, bad(s.checks) || `${s.checks.length} checks`);
+const v = omnisafe('verify-record', '--all');
+const all = v.reports.flatMap((r) => r.checks);
+check('omnisafe verify-record --all: every amount, fee and signature in every record matches the chain', v.pass,
+  bad(all) || `${v.reports.length} records, ${all.length} checks`);
 });
 
 // ---------------------------------------------------------------- summary

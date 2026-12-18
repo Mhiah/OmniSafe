@@ -1,0 +1,21 @@
+[package]
+name = "omnisafe-cli"
+description = "Read-only command line for OmniSafe on Stellar testnet: inspect accounts, plan and check moves, check the deployment, verify migration records."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[lib]
+name = "omnisafe_cli"
+
+[[bin]]
+name = "omnisafe"
+path = "src/main.rs"
+
+[dependencies]
+omnisafe-sdk = { path = "../omnisafe-sdk" }
+clap = { version = "4.6", features = ["derive"] }
+serde_json = "1"
+stellar-xdr = { version = "=30.0.0", features = ["base64"] }

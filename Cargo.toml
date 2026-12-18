@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["contracts/safe", "contracts/mover", "contracts/demo-token"]
+members = ["contracts/safe", "contracts/mover", "contracts/demo-token", "crates/omnisafe-sdk", "crates/omnisafe-cli"]
 
 [workspace.package]
 version = "0.1.0"

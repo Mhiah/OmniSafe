@@ -1,0 +1,33 @@
+[package]
+name = "omnisafe-sdk"
+description = "Read-only Rust SDK for OmniSafe: reads accounts and safes on Stellar testnet, checks a move before it is signed, and rechecks a finished move from the chain."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[dependencies]
+# The same XDR and address libraries the contracts' soroban-sdk 30.0.0 uses.
+stellar-xdr = { version = "=30.0.0", features = ["base64"] }
+stellar-strkey = "=1.0.0"
+# RustCrypto ML-DSA, the library the Soroban host itself checks signatures with.
+# Verification only: nothing in this crate signs or makes keys.
+ml-dsa = { version = "0.1.2", default-features = false, features = ["alloc"] }
+ed25519-dalek = { version = "2.2", default-features = false, features = ["alloc"] }
+sha2 = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "1"
+ureq = "2.10"
+
+[dev-dependencies]
+# Runs the real contracts, on a real account's saved ledger state, against the SDK.
+soroban-sdk = { workspace = true, features = ["testutils"] }
+omnisafe-safe = { path = "../../contracts/safe" }
+omnisafe-mover = { path = "../../contracts/mover" }
+# Reads that saved ledger state. The version soroban-sdk 30.0.0 uses.
+soroban-ledger-snapshot = "=30.0.0"
+# An independent ML-DSA implementation to compare answers with.
+fips204 = { version = "=0.5.1", default-features = false, features = ["ml-dsa-87"] }
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
