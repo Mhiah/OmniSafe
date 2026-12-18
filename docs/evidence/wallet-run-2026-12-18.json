@@ -1,0 +1,37 @@
+{
+  "what": "The web app at https://omnisafe.myacxt.site used by hand, start to finish, by the builder with their own Freighter wallet on testnet",
+  "date": "2026-12-18",
+  "oldAccount": "GA6MHMY3WIBQFUJ5RYCJKZB7QOD6CTU7Z2YT42QM5MEKYTADJXFICEVM",
+  "safe": "CD3IYV6A4GD2T4OS77WRSMYQ53GBJ7Q3CZGLG2CTJDI3X7GSEQZN7FV2",
+  "record": "https://github.com/Mhiah/omnisafe-records/blob/main/records/2026-12/2026-12-18T19-11-22Z-CD3IYV6A.json",
+  "steps": [
+    {
+      "step": "move",
+      "status": "SUCCESS",
+      "hash": "ee4e7d1ba7d6ce7cfb960a3b8817805b527106eaa9a969c56a9e185cad75bbc2",
+      "url": "https://stellar.expert/explorer/testnet/tx/ee4e7d1ba7d6ce7cfb960a3b8817805b527106eaa9a969c56a9e185cad75bbc2",
+      "movedXlm": "9998.2444065",
+      "feeXlm": "0.6483904"
+    },
+    {
+      "step": "close",
+      "status": "SUCCESS",
+      "hash": "d315c5194c944bbd7fb0ff3b1fc0a60f6f782a2d7dd11142505fe98148576b9f",
+      "url": "https://stellar.expert/explorer/testnet/tx/d315c5194c944bbd7fb0ff3b1fc0a60f6f782a2d7dd11142505fe98148576b9f",
+      "sentXlm": "1.1071931",
+      "feeXlm": "0.0000100"
+    },
+    {
+      "step": "send 1 XLM from the safe, approved by the main key from its 24 written words",
+      "status": "SUCCESS",
+      "hash": "d621dc0d905e39f57e655418203148b927ce1c5ff457324f89f5153ff0e52273",
+      "url": "https://stellar.expert/explorer/testnet/tx/d621dc0d905e39f57e655418203148b927ce1c5ff457324f89f5153ff0e52273",
+      "feeXlm": "0.0026876"
+    }
+  ],
+  "found": [
+    "Freighter showed the newly funded account as empty and warned \"INSUFFICIENT FUNDS FOR FEE\", while testnet held 10,000 XLM for it. Closing the warning let the move be signed. Cause not confirmed.",
+    "The signing time limit (2 minutes) is set from the device's clock. This device ran about 1 minute slow, which leaves about half of it.",
+    "Body text did not show in Geist in this Chrome, though the site serves the font files. Cause not known yet."
+  ]
+}

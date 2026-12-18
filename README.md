@@ -30,6 +30,7 @@ None of these needs a Stellar account, a wallet or a key.
 | --- | --- | --- |
 | The whole journey, in your browser | a few minutes | [omnisafe.myacxt.site](https://omnisafe.myacxt.site), then **Try it with a test account** |
 | The move: one signature, and four assets land in the safe | 1 min | [Move transaction](https://stellar.expert/explorer/testnet/tx/82caf0ec8cb4bbc19c0794ba0d85ca457c5c704f3f9933c3005a53805be6dcd1) on stellar.expert, then [the result](#the-result-on-testnet) |
+| The same journey made by hand with a real wallet (Freighter) | 1 min | [The web app with a real wallet](#the-web-app-with-a-real-wallet) |
 | Proof nothing was left behind, asset by asset | 1 min | A [migration record](https://github.com/Mhiah/omnisafe-records/blob/main/records/2026-12/2026-12-17T17-11-48Z-CBIM75RR.json) in [Mhiah/omnisafe-records](https://github.com/Mhiah/omnisafe-records) |
 | The code on testnet is this repo's code, built and signed by GitHub | 2 min | [Verified build](#verified-build) and [release v0.1.0](https://github.com/Mhiah/OmniSafe/releases/tag/v0.1.0) |
 | What this README says about the code and testnet, rechecked on your machine | about 2 min, plus a first build | `npm run verify` ([Recheck the claims in one command](#recheck-the-claims-in-one-command)) |
@@ -53,6 +54,7 @@ None of these needs a Stellar account, a wallet or a key.
 
 - [For judges, start here](#for-judges-start-here)
 - [The result, on testnet](#the-result-on-testnet)
+  - [The web app with a real wallet](#the-web-app-with-a-real-wallet)
   - [Migration records](#migration-records)
 - [The problem](#the-problem)
 - [Who it's for](#who-its-for)
@@ -133,6 +135,24 @@ fails, and saves every result and hash. This run's file is
 Earlier runs, on the contracts deployed before v0.1.0, are kept beside it in
 `docs/evidence/`.
 
+### The web app with a real wallet
+
+On 2026-12-18 the builder used the [live site](https://omnisafe.myacxt.site)
+by hand, start to finish, with their own Freighter wallet on testnet: a fresh
+account of 10,000 XLM, both keys' 24 words written on paper.
+
+| Step | What happened | Transaction |
+| --- | --- | --- |
+| Move | Freighter signed once, and 9,998.2444065 XLM moved into a new safe, [`CD3IYV6A…`](https://stellar.expert/explorer/testnet/contract/CD3IYV6A4GD2T4OS77WRSMYQ53GBJ7Q3CZGLG2CTJDI3X7GSEQZN7FV2). Fee 0.6483904 XLM. | [ee4e7d…](https://stellar.expert/explorer/testnet/tx/ee4e7d1ba7d6ce7cfb960a3b8817805b527106eaa9a969c56a9e185cad75bbc2) |
+| Close | The old account was deleted, and its last 1.1071931 XLM went to another account in the same wallet. | [d315c5…](https://stellar.expert/explorer/testnet/tx/d315c5194c944bbd7fb0ff3b1fc0a60f6f782a2d7dd11142505fe98148576b9f) |
+| Check | The page read testnet again and found nothing left behind: moved, sent and fees add up to exactly 10,000 XLM. | [record](https://github.com/Mhiah/omnisafe-records/blob/main/records/2026-12/2026-12-18T19-11-22Z-CD3IYV6A.json) |
+| Send | 1 XLM left the safe, approved by the main key typed back in from paper. Freighter signed only to pay the 0.0026876 XLM fee. | [d621dc…](https://stellar.expert/explorer/testnet/tx/d621dc0d905e39f57e655418203148b927ce1c5ff457324f89f5153ff0e52273) |
+
+It held XLM only; the demo above covers other tokens. The run also showed
+problems our tests had not, listed in [What's not done yet](#whats-not-done-yet)
+and kept in
+[`docs/evidence/wallet-run-2026-12-18.json`](docs/evidence/wallet-run-2026-12-18.json).
+
 ### Migration records
 
 Every demo migration also writes a **migration record**, and
@@ -163,6 +183,11 @@ nothing left behind, 24 of 24 checks, run from commit `71db86e` with
 [`CDG23MUM…`](https://github.com/Mhiah/omnisafe-records/blob/main/records/2026-12/2026-12-17T16-09-03Z-CDG23MUM.json),
 also passed, but ran while the record code itself was not yet committed, so it
 says `dirty: true`.
+
+The web app offers the same record to download after a move. It names the
+web app as its source instead of a commit. The one from the
+[real-wallet run](#the-web-app-with-a-real-wallet) is
+[`CD3IYV6A…`](https://github.com/Mhiah/omnisafe-records/blob/main/records/2026-12/2026-12-18T19-11-22Z-CD3IYV6A.json).
 
 ## The problem
 
@@ -1139,7 +1164,7 @@ npm run verify              # or: npm run verify -- --quick, to skip the test su
 It needs the [requirements](#requirements) above, and exits with an error if
 any claim fails. If testnet drops a connection, it asks again (up to 4
 times); a check that still can't run counts as a failure. Its output on
-2026-12-17, in 114 seconds with the contracts already built:
+2026-12-18, which takes about 2 minutes with the contracts already built:
 
 ```text
 1. The code in this repo is the deployed code
@@ -1156,18 +1181,19 @@ times); a check that still can't run counts as a failure. Its output on
    PASS  a safe it created runs the safe hash (CBIM75RRPRLRTK2A3QTWA2NY3GZNYXR33PMRQDBE63OMFJQZ6EETVQGC)
    PASS  GitHub's attestation for the mover names release v0.1.0, built by release.yml from Mhiah/OmniSafe (cec39f2)
    PASS  GitHub's attestation for the safe code names release v0.1.0, built by release.yml from Mhiah/OmniSafe (cec39f2)
-   PASS  the mover and the safe code are live on testnet (not archived) (180 days left, 180 days left, 180 days left)
+   PASS  the mover and the safe code are live on testnet (not archived) (179 days left, 179 days left, 179 days left)
 
 4. Every transaction linked in the README and the evidence happened, as described
-   PASS  all 49 transactions exist on testnet (33 linked in the README, the rest in docs/evidence and deployments) (49 found on Horizon)
+   PASS  all 67 transactions exist on testnet (51 linked in the README, the rest in docs/evidence and deployments) (67 found on Horizon)
    PASS  each succeeded or was refused exactly as the evidence says (refused spends failed on-chain, everything else succeeded)
 
 5. Every migration record in Mhiah/omnisafe-records still holds on-chain
-   PASS  the records repo lists records (2 records)
+   PASS  the records repo lists records (3 records)
+   PASS  2026-12-18T19-11-22Z-CD3IYV6A.json: old account closed, nothing at the old address, move on-chain (no Soroban-only token read at the old address: 0)
    PASS  2026-12-17T17-11-48Z-CBIM75RR.json: old account closed, nothing at the old address, move on-chain (DSOR read at the old address: 0)
    PASS  2026-12-17T16-09-03Z-CDG23MUM.json: old account closed, nothing at the old address, move on-chain (DSOR read at the old address: 0)
 
-15 of 15 claims rechecked and true.
+16 of 16 claims rechecked and true.
 ```
 
 What it doesn't recheck, said plainly:
@@ -1233,10 +1259,16 @@ Everything above can be checked without trusting this README.
 
 Said plainly, so nothing here is mistaken for finished:
 
-- **The finished web app with a real wallet extension.** Freighter signed one
-  real move on testnet from an early test page
-  ([ccdb28…](https://stellar.expert/explorer/testnet/tx/ccdb2878d4e7b34c0dcf2df5b40ccef923463a2d4b9fe7b7f3b2c5b7b0ed3d8d)),
-  but the finished app has only been run end to end with its own test account.
+- **Three things the [real-wallet run](#the-web-app-with-a-real-wallet) found,
+  not fixed yet.** Freighter can show a newly funded account as empty and warn
+  "INSUFFICIENT FUNDS FOR FEE" when the account has plenty; closing the warning
+  let the move be signed, but the app doesn't explain it, and the cause isn't
+  confirmed. The 2 minutes allowed for signing are counted on the device's
+  clock, so a slow clock shortens them (too late means nothing moves, and it
+  can be signed again). And on that computer the page's sentences did not show
+  in their own font.
+- **Other wallets.** Freighter is the only wallet extension tried, on one
+  computer.
 - **Restoring an expired deployment has only been tested offline.** If the
   shared code or the mover's record ever expires, the client sends the restore
   the network asks for before the call, and then continues

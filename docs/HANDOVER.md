@@ -32,19 +32,19 @@
 > 4. Formal verification: skipped, because no Soroban tool models `ml_dsa_87_verify`; explained in the README.
 > 5. Replay of a real testnet account's ledger state (`tools/rpc-snapshot`, `contracts/mover/src/replay.rs`).
 > 6. Verified build: SEP-55 `source_repo` meta, the Release workflow with GitHub attestation, `deploy-release.mjs`, and the v0.1.0 redeploy (which also shipped the Scout fixes).
-> 7. Migration records: every demo move writes one; `npm run demo:publish` pushes it to [Mhiah/omnisafe-records](https://github.com/Mhiah/omnisafe-records) (2 records).
+> 7. Migration records: every demo move writes one; `npm run demo:publish` pushes it to [Mhiah/omnisafe-records](https://github.com/Mhiah/omnisafe-records) (3 records; the third is Mia's real-wallet run).
 > 8. `tools/rpc-snapshot`, built because `stellar snapshot create` 30.0.1 leaves out accounts, trustlines and code; reproduced in `docs/upstream/`, not reported upstream.
 > 9. The nine points as a standing rule in `CLAUDE.md`.
 >
 > Then: the README opens with the result and a "For judges, start here" table;
 > badges for Build, Tests, Scout and coverage (92.7% of contract lines,
 > Coverage workflow); `npm run verify` rechecks the README's claims with no
-> keys (15 of 15 on 2026-12-17).
+> keys (16 of 16 on 2026-12-18).
 >
 > **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 129/129 (42 client,
 > 87 web app; 2026-12-18), `npm run e2e:web` 2/2 on testnet (2026-12-18), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
 > replay 3/3, wallet spike 7/7 with Freighter and 7/7 with the test signer,
-> Scout 26 findings all reviewed, `npm run verify` 15/15, CI green.
+> Scout 26 findings all reviewed, `npm run verify` 16/16 (2026-12-18), CI green.
 >
 > **Web app:** the plan is `plans/web-app/plan.mdx`, with all four decisions
 > made by Mia on 2026-12-17: fees for safe spends from another wallet account
@@ -83,7 +83,7 @@
 > second one; keys wiped once the move lands. On testnet a test account
 > moved in `130e9a56…`, and a run with testnet's reply thrown away in the
 > page (`8256c6bc…`) showed "No answer yet", then found the move by itself.
-> Signing with Freighter on this screen is still to do (plan step 8).
+> Signing with Freighter on this screen was done in plan step 8.
 > Screen 6, Close the old account, is pushed too (`web/src/close.js`,
 > `web/src/screens/Close.jsx`, and `prepareClassic`, `accountExists` and
 > `funderOf` in the client): the account read again, its last XLM to an
@@ -185,8 +185,7 @@
 >   2026-12-18 to keep them and say so: they hold no key, and the README's
 >   "The page's security" describes them. The new e2e test, which connects
 >   with no wallet installed, allows only `@StellarWalletsKit/…` keys.
-> - The lazy-loaded kit has not been tried with a real Freighter yet (step
->   8).
+> - The lazy-loaded kit works with a real Freighter (step 8, 2026-12-18).
 > - The 29 audit findings are all in the kit's unused wallets (HOT/NEAR,
 >   Solana, Reown, zod, elliptic, secp256k1, jayson, stream-json, uuid,
 >   semver), and none is in the bundle.
@@ -243,9 +242,25 @@
 >   DEPLOYMENT_NOT_FOUND until it is attached to this project's Production.
 > - On the live site: `check:live` passes every check, and the e2e 2/2 (move
 >   `6c9d2471…`, close `70bdfd64…`, send `679c8cc0…`).
-> - **Next:** plan step 8, Mia's run with her own wallet on the live site.
 >
-> **Still open:** the real-wallet run (step 8), a clean-clone run, an independent
+> **Plan step 8, the real-wallet run, is done (2026-12-18).** Mia used the
+> live site by hand with her own Freighter: move `ee4e7d1b…`, close
+> `d315c519…`, nothing left behind, then 1 XLM sent from the safe with the
+> main key's paper words, `d621dc0d…`. Safe `CD3IYV6A…`. Evidence:
+> `docs/evidence/wallet-run-2026-12-18.json`, which `npm run verify` reads;
+> the record is in the records repo (Mia agreed to publish it: the wallet
+> holds no real money).
+> - **To fix:** (1) Freighter showed the new account as empty and warned it
+>   couldn't pay the fee. Its v1 balance service and Horizon both had 10,000
+>   XLM; its newer v2 balance service is the suspect, unconfirmed. "Got it"
+>   passes the warning. The app should say so. (2) `build()` sets the
+>   2-minute limit from the device's clock; Mia's was about 62 s slow. Use
+>   the network's time (`networkTime`). (3) Body text not in Geist in her
+>   Chrome, though every font file is served; cause unknown.
+> - A fresh clone of the records repo has no GitHub login in this WSL: push it
+>   with the same `credential.helper` as this repo's `.git/config`.
+>
+> **Still open:** the three fixes above, a clean-clone run, an independent
 > review, the submission, the optional video and Lumen Loop page, a license
 > for the records repo (it has none; Mia's call), and the smaller gaps (paging
 > past 200, muxed close, surge fees, `#[should_panic]` reasons, the four
