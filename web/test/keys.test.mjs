@@ -233,9 +233,11 @@ test('a key error never carries the words or the seed', () => {
 });
 
 test('the web app code never uses storage, cookies, the console or the network for keys', () => {
-  for (const f of ['keys.js', 'flow.js', 'wallet.js', 'test-signer.js', 'holdings.js', 'review.js', 'sign.js', 'close.js', 'verify.js', 'safe.js', 'useOneTransaction.js', 'App.jsx',
-    'screens/Keys.jsx', 'screens/Review.jsx', 'screens/Sign.jsx', 'screens/Close.jsx', 'screens/tx.jsx', 'screens/Verify.jsx', 'screens/Safe.jsx',
-    'screens/safe-parts.jsx', 'screens/ReplaceMain.jsx', 'screens/KeyChange.jsx']) {
+  // Every script file under web/src, found here, so a new one can't be left out.
+  const files = fs.readdirSync(fileURLToPath(new URL('../src/', import.meta.url)), { recursive: true })
+    .map(String).filter((f) => /\.(js|jsx|mjs)$/.test(f)).map((f) => f.replaceAll('\\', '/'));
+  assert.ok(files.length >= 20 && files.includes('App.jsx') && files.includes('screens/KeyChange.jsx'), `found ${files.length} files under web/src`);
+  for (const f of files) {
     const src = fs.readFileSync(fileURLToPath(new URL(`../src/${f}`, import.meta.url)), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
     for (const banned of ['localStorage', 'sessionStorage', 'indexedDB', 'document.cookie', 'console.', 'fetch(', 'XMLHttpRequest', 'navigator.sendBeacon', 'location.hash', 'history.']) {
       assert.ok(!src.includes(banned), `${f} must not use ${banned}`);

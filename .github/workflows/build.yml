@@ -43,3 +43,7 @@ jobs:
       - run: npm ci
       - name: Browser bundle builds
         run: npm run build:browser
+      # Also fails if the bundle holds a package web/bundle-packages.json does
+      # not list with its reason, or if wallet-only code loads with the page.
+      - name: Web app builds, with only its listed packages
+        run: npm run build:web

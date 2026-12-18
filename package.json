@@ -17,7 +17,7 @@
     "build:spike": "esbuild web/spike/spike.mjs --bundle --format=esm --platform=browser --target=es2022 --outdir=web/spike/dist --metafile=web/spike/dist/meta.json && node web/spike/bundle-report.mjs web/spike/dist/meta.json",
     "spike": "npm run build:spike && esbuild --servedir=web/spike --serve=127.0.0.1:8788",
     "test:web": "node --test web/test/*.test.mjs",
-    "build:web": "tailwindcss -i web/src/app.css -o web/dist/app.css --minify && esbuild web/src/main.jsx --bundle --format=esm --platform=browser --target=es2022 --jsx=automatic --loader:.woff2=file --loader:.woff=file --asset-names=assets/[name]-[hash] --outdir=web/dist --minify --metafile=web/dist/meta.json && node web/spike/bundle-report.mjs web/dist/meta.json",
+    "build:web": "tailwindcss -i web/src/app.css -o web/dist/app.css --minify && esbuild web/src/main.jsx --bundle --format=esm --platform=browser --target=es2022 --jsx=automatic --loader:.woff2=file --loader:.woff=file --asset-names=assets/[name]-[hash] --splitting --chunk-names=chunks/[name]-[hash] --outdir=web/dist --minify --metafile=web/dist/meta.json && node web/check-bundle.mjs web/dist/meta.json",
     "e2e:web": "playwright test -c web/e2e/playwright.config.mjs",
     "dev:web":"npm run build:web && tail -f /dev/null | esbuild --servedir=web --serve=127.0.0.1:8790"
   },

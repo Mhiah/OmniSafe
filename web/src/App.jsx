@@ -2,8 +2,6 @@
 // The signer (wallet or test account) lives in a ref, never in the flow
 // state, so the state stays plain data.
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { StellarWalletsKit } from '@creit.tech/stellar-wallets-kit/sdk';
-import { VarialModule, VARIAL_ID } from '@creit.tech/stellar-wallets-kit/modules/freighter';
 import { Networks } from '@stellar/stellar-sdk';
 import {
   TxError, accountExists, chargedFee, checkApprovals, checkMigrateAuth, closeOps, fingerprint, fund, funderOf, inventory, lookUpTransaction, migrateOp,
@@ -35,13 +33,22 @@ import {
 } from './safe.js';
 import { baseAccount } from './close.js';
 
-let kitReady = false;
+// The wallets kit is loaded only when a wallet is used: on loading, it reads
+// and writes its own localStorage entries, and a run with the test account
+// should use no browser storage at all.
+let kitLoading = null;
 function kit() {
-  if (!kitReady) {
+  kitLoading ??= Promise.all([
+    import('@creit.tech/stellar-wallets-kit/sdk'),
+    import('@creit.tech/stellar-wallets-kit/modules/freighter'),
+  ]).then(([{ StellarWalletsKit }, { VarialModule, VARIAL_ID }]) => {
     StellarWalletsKit.init({ modules: [new VarialModule()], selectedWalletId: VARIAL_ID, network: Networks.TESTNET });
-    kitReady = true;
-  }
-  return StellarWalletsKit;
+    return StellarWalletsKit;
+  }, () => {
+    kitLoading = null;
+    throw new WalletError('the wallet code did not load. Check your connection and try again.');
+  });
+  return kitLoading;
 }
 
 const plain = (e) => (e instanceof WalletError ? e.message : 'something went wrong while connecting. Nothing was sent; try again.');
@@ -558,7 +565,7 @@ export function App({ keyStore }) {
   }
 
   if (state.step === 'connect') {
-    return <Connect busy={busy} error={error} onWallet={() => connectWith('wallet', () => connectWallet(kit()))} onTest={() => connectWith('test', () => createTestAccount())} />;
+    return <Connect busy={busy} error={error} onWallet={() => connectWith('wallet', () => kit().then(connectWallet))} onTest={() => connectWith('test', () => createTestAccount())} />;
   }
 
   if (state.step === 'assets') {
@@ -751,7 +758,7 @@ export function App({ keyStore }) {
       suggestion={kind === 'wallet' ? closedTo : null}
       tx={spendTx}
       sent={spent}
-      onUseWallet={() => chooseFeeAccount(() => connectWallet(kit()))}
+      onUseWallet={() => chooseFeeAccount(() => kit().then(connectWallet))}
       onUseTest={() => chooseFeeAccount(() => createTestAccount())}
       onRefresh={readSafe}
       onSend={sendFromSafe}

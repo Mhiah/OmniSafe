@@ -43,7 +43,7 @@ JavaScript client tests (offline, no network):
 
 ```bash
 npm install
-npm test     # 122 tests (42 client, 80 web app)
+npm test     # 125 tests (42 client, 83 web app)
 npm run e2e:web  # the web app's journey on testnet, in headless Chromium (about a minute; needs `npx playwright install --with-deps --only-shell chromium` once)
 ```
 

@@ -41,8 +41,8 @@
 > Coverage workflow); `npm run verify` rechecks the README's claims with no
 > keys (15 of 15 on 2026-12-17).
 >
-> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 122/122 (42 client,
-> 80 web app), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
+> **Results on 2026-12-17:** `cargo test` 42/42, `npm test` 125/125 (42 client,
+> 83 web app; 2026-12-18), `npm run e2e:web` 2/2 on testnet (2026-12-18), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
 > replay 3/3, wallet spike 7/7 with Freighter and 7/7 with the test signer,
 > Scout 26 findings all reviewed, `npm run verify` 15/15, CI green.
 >
@@ -165,11 +165,42 @@
 > - In WSL, Chromium needed `libnss3` and `libasound2t64`, installed with
 >   `wsl -u root apt-get`.
 >
-> **Next:** plan step 6, the security pass (CSP, the bundle's
-> dependencies, the 29 `npm audit` findings, storage and console calls,
-> and the high fee for starting a backup change or recovery). `npm audit` lists 29 findings, all from the
-> wallets kit's other wallet modules (NEAR, Solana, Reown), the same before
-> and after Radix; to look at in step 6.
+> **Plan step 6, the security pass, is done except the live headers (step 7).**
+> - `vercel.json` holds the CSP plus `frame-ancestors 'none'`,
+>   `upgrade-insecure-requests`, HSTS, nosniff, X-Frame-Options, no
+>   referrer, COOP, CORP and a Permissions-Policy.
+>   `web/test/headers.test.mjs` (3 tests) keeps it equal to the
+>   `web/index.html` CSP and strict.
+> - `web/bundle-packages.json` lists all 55 bundled packages with reasons.
+>   `web/check-bundle.mjs` runs at the end of `build:web`, and the Build
+>   workflow now runs it. It fails on an unlisted package or on wallet-only
+>   code loading with the page.
+> - The wallets kit is now a dynamic `import()` in `App.jsx`, with esbuild
+>   `--splitting` and chunks in `web/dist/chunks/`, because on import it
+>   reads and writes its own localStorage entries. The test-account path now
+>   uses no storage, which the e2e checks.
+> - With a wallet, the kit writes `@StellarWalletsKit/usedWalletsIds`,
+>   `selectedModuleId` and empty `hardwareWalletPaths`/`wcSessionPaths`;
+>   after a real connect also `activeAddress` (public). That is open for
+>   Mia's decision: the plan says no localStorage. The new e2e test, which
+>   connects with no wallet installed, allows only `@StellarWalletsKit/…`
+>   keys.
+> - The lazy-loaded kit has not been tried with a real Freighter yet (step
+>   8).
+> - The 29 audit findings are all in the kit's unused wallets (HOT/NEAR,
+>   Solana, Reown, zod, elliptic, secp256k1, jayson, stream-json, uuid,
+>   semver), and none is in the bundle.
+> - The fee for starting a backup change or recovery is rent: about 76
+>   bytes added to the instance, times the 150-day `BUMP_TO`. RPC breakdown:
+>   rent 932,710 of 988,660 stroops. Not a bug, and a contract change would
+>   be needed to avoid it.
+> - The source scan in `keys.test.mjs` now finds every `web/src` file
+>   itself.
+> - `npm test` is 125/125. The e2e passed (53 s) with storage `[]`, only the
+>   allowed hosts and no CSP violations.
+>
+> **Next:** Mia's call on the kit's localStorage entries, then plan step 7,
+> hosting (needs her Vercel account and a DNS record).
 >
 > **Still open:** the web app, the live link, a clean-clone run, an independent
 > review, the submission, the optional video and Lumen Loop page, a license

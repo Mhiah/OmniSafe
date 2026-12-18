@@ -47,9 +47,60 @@ async function safeXlm(page) {
   return BigInt(whole) * 10_000_000n + BigInt(frac.padEnd(7, '0'));
 }
 
+// The only hosts the page may contact (the CSP's connect-src allows no others).
+const ALLOWED_HOSTS = new Set(['127.0.0.1:8791', 'soroban-testnet.stellar.org', 'horizon-testnet.stellar.org', 'friendbot.stellar.org']);
+
+/**
+ * Installed before the page's own scripts: records every use of browser
+ * storage (localStorage, sessionStorage, IndexedDB, cookies, the Cache API)
+ * by name only, never by value, and every Content-Security-Policy violation.
+ */
+function watchStorage() {
+  const used = [];
+  window.__storageUsed = used;
+  window.__cspViolations = [];
+  document.addEventListener('securitypolicyviolation', (e) => window.__cspViolations.push(`${e.violatedDirective} ${e.blockedURI}`));
+  const area = (s) => (s === window.localStorage ? 'localStorage' : 'sessionStorage');
+  for (const m of ['setItem', 'getItem', 'removeItem', 'clear', 'key']) {
+    const orig = Storage.prototype[m];
+    Storage.prototype[m] = function (...a) { used.push(`${area(this)}.${m}(${m === 'setItem' || m === 'getItem' || m === 'removeItem' ? a[0] : ''})`); return orig.apply(this, a); };
+  }
+  const idb = IDBFactory.prototype.open;
+  IDBFactory.prototype.open = function (name, ...a) { used.push(`indexedDB.open(${name})`); return idb.call(this, name, ...a); };
+  const cookie = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+  Object.defineProperty(Document.prototype, 'cookie', {
+    get() { used.push('document.cookie read'); return cookie.get.call(this); },
+    set(v) { used.push('document.cookie set'); cookie.set.call(this, v); },
+  });
+  if (window.caches) {
+    const open = CacheStorage.prototype.open;
+    CacheStorage.prototype.open = function (...a) { used.push('caches.open'); return open.apply(this, a); };
+  }
+}
+
+test('connect wallet with no wallet installed: the wallet code loads within the CSP, stores only its own public entries, and the page says what is missing', async ({ page }) => {
+  const hosts = new Set();
+  page.on('request', (r) => hosts.add(new URL(r.url()).host));
+  await page.addInitScript(watchStorage);
+  await page.goto('/');
+  expect(await page.evaluate(() => window.__storageUsed), 'nothing is stored before a wallet is used').toEqual([]);
+  await page.getByRole('button', { name: 'Connect wallet', exact: true }).click();
+  const problem = page.getByRole('alert');
+  await expect(problem).toBeVisible({ timeout: 30_000 });
+  const storage = await page.evaluate(() => window.__storageUsed);
+  const csp = await page.evaluate(() => window.__cspViolations);
+  console.log(`page says: ${(await problem.innerText()).replace(/\s+/g, ' ')}\nstorage used: ${JSON.stringify(storage)}\nhosts: ${[...hosts].join(', ')}\nCSP violations: ${JSON.stringify(csp)}`);
+  expect(storage.filter((s) => !/^localStorage\.\w+\(@StellarWalletsKit\/\w+\)$/.test(s)), 'only the wallets kit\'s own localStorage entries').toEqual([]);
+  expect([...hosts].filter((h) => !ALLOWED_HOSTS.has(h)), 'no host outside the allowed list').toEqual([]);
+  expect(csp, 'no Content-Security-Policy violation').toEqual([]);
+});
+
 test('the whole journey on testnet: move, close, nothing left behind, one refused send, one send', async ({ page }) => {
   const saved = {};
   const button = (name) => page.getByRole('button', { name, exact: true });
+  const hosts = new Set();
+  page.on('request', (r) => hosts.add(new URL(r.url()).host));
+  await page.addInitScript(watchStorage);
   try {
     await page.goto('/');
 
@@ -153,6 +204,15 @@ test('the whole journey on testnet: move, close, nothing left behind, one refuse
       const txs = await horizon.transactions().forAccount(spend.source_account).limit(20).call();
       const sent = txs.records.filter((t) => t.source_account === spend.source_account);
       expect(sent.map((t) => t.hash), 'the refused send never reached testnet').toEqual([spend.hash]);
+    });
+
+    await test.step('the page stored nothing, contacted only testnet, and broke no CSP rule', async () => {
+      const storage = await page.evaluate(() => window.__storageUsed);
+      const csp = await page.evaluate(() => window.__cspViolations);
+      console.log(`storage used: ${JSON.stringify(storage)}\nhosts: ${[...hosts].join(', ')}\nCSP violations: ${JSON.stringify(csp)}`);
+      expect(storage, 'no browser storage was used').toEqual([]);
+      expect([...hosts].filter((h) => !ALLOWED_HOSTS.has(h)), 'no host outside the allowed list').toEqual([]);
+      expect(csp, 'no Content-Security-Policy violation').toEqual([]);
     });
 
     test.info().annotations.push(

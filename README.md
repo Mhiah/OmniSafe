@@ -603,7 +603,7 @@ every push and fails if the number in
 [`docs/coverage.json`](docs/coverage.json), which the badge shows, no longer
 matches.
 
-`npm test` runs 122 offline tests: 42 of the JavaScript client and 80 of the web app's step flow, key handling, wallet connection, holdings view, review, signing, close, check and safe (`npm run test:web` runs only those 80). The client tests cover:
+`npm test` runs 125 offline tests: 42 of the JavaScript client and 83 of the web app's step flow, key handling, wallet connection, holdings view, review, signing, close, check, safe and security headers (`npm run test:web` runs only those 83). The client tests cover:
 - ML-DSA-87 key and signature sizes, the `omnisafe/v1` context, a flipped bit failing, and the signed messages (setup, rotate, backup change and its cancel) matching the same vectors the Rust tests check.
 - The safe's `rotate` call (`rotateOp`, used to replace the main key) carries exactly the new key and its signature, which is valid at the safe's current nonce and at no other. The backup change and recovery calls (start, stop, finish) carry exactly the keys and signatures the safe checks, at its nonce: a stop is signed over the waiting key's fingerprint, and a recovery by both the backup key and the new key; a call that should ask no approval is refused if it asks the fee account for one.
 - Balances parse exactly, including the largest possible classic balance, which floating point would round.
@@ -620,7 +620,7 @@ matches.
 
 The web app tests (`web/test/`) cover:
 - The step flow (`web/src/flow.js`): no screen opens before the one before it is done; a blocker in the holdings keeps the keys screen closed; Review opens only once both backups are checked; making a key again, or changing the recovery delay, undoes the review; the recovery delay defaults to 7 days, gets a warning under 1 day, and refuses anything under 60 seconds; once the move is sent, the keys, the delay and the earlier screens are locked; an unknown result keeps the same transaction, so a second one is never signed; an expired or failed move unlocks signing again; the close destination must be a G or M address other than the old account; the state holds only fingerprints, never a seed.
-- Key handling (`web/src/keys.js`): a 32-byte seed is exactly 24 BIP39 words and back (standard vectors and random seeds); typed words ignore spaces and capitals but refuse a wrong count, an unknown word or a bad checksum, without repeating the words in the error; keys come from `crypto.getRandomValues`, and a missing, short or all-zero source is refused; the check asks for three different random positions spread over all 24 words, and passes only with all three right; keys are wiped after use (also on an error), when replaced, and when the page is left; working out the move borrows both keys without wiping them, and only once both backups are checked; a new main key is lent only once its backup is checked, and kept for another try until it is wiped; nothing writes to the console; and the web app's key, flow, wallet and holdings code, the page itself (`App.jsx`) and the keys, review, signing, close, check and safe screens never use storage, cookies, the console or the network.
+- Key handling (`web/src/keys.js`): a 32-byte seed is exactly 24 BIP39 words and back (standard vectors and random seeds); typed words ignore spaces and capitals but refuse a wrong count, an unknown word or a bad checksum, without repeating the words in the error; keys come from `crypto.getRandomValues`, and a missing, short or all-zero source is refused; the check asks for three different random positions spread over all 24 words, and passes only with all three right; keys are wiped after use (also on an error), when replaced, and when the page is left; working out the move borrows both keys without wiping them, and only once both backups are checked; a new main key is lent only once its backup is checked, and kept for another try until it is wiped; nothing writes to the console; and no file under `web/src` (the test finds them itself, so a new one can't be left out) uses storage, cookies, the console or the network.
 - Wallet connection (`web/src/wallet.js`, `web/src/test-signer.js`, against a stand-in wallet): a wallet on testnet signs exactly the transaction it is given, once, for testnet; a wallet on another network is refused with the network named; a wallet that hands back a different transaction is refused, so nothing is sent; a refusal, a missing wallet and a bad address each give a plain sentence; the test account is funded once by Friendbot and signs without its secret ever being reachable; and a failed funding leaves no test account.
 - The holdings view (`web/src/holdings.js`, screen 2): amounts are exact and grouped, with every decimal place, up to the largest classic balance; each holding is listed with its kind, XLM first; blockers from the account and from token issuers are both shown and stop the move, while clawback only warns; an account not yet on testnet says so and can't continue; holding only XLM is an empty state, not an error; what goes to the step flow is plain data; and a token contract ID to add must be a `C...` address that isn't XLM or already listed.
 - The review (`web/src/review.js`, screen 4): every token moves in full and the XLM above the reserve, the most the fee can be and a little for the close; what the one signature must authorize is exactly the amounts shown; an account that changed since it was last read says so; too little XLM to pay the fee and keep the reserve blocks signing and says how much more is needed, and so does having nothing to move; new account or issuer blockers stop signing while clawback only warns; and every recovery delay offered reads plainly and is one the step flow accepts.
@@ -628,6 +628,7 @@ The web app tests (`web/test/`) cover:
 - The close (`web/src/close.js`, screen 6): it sends all the old account's XLM less the fee (the base fee for each trustline removed and for the merge), and removes every trustline while Soroban tokens, which have none, are left out; a token that arrived since the move, an account blocker or too little XLM for the fee stops it; an account already gone can't be closed again; the last XLM goes only to a G or M address that exists on testnet and isn't the old account (an M address is checked by the account behind it, and a refused address is never looked up); and the close transaction sets each trustline to zero, then merges into the address given, an exchange's M address kept whole.
 - The check (`web/src/verify.js`, screen 7), built on the same [migration record](#migration-records) as `npm run demo`: a complete move and close says nothing was left behind, with every XLM accounted for; one unit of a Soroban token at the old address, an old account still open (its classic tokens then read, not assumed), a token short in the safe, or XLM off by one stroop each says no, in a plain sentence; and the record to download holds public data only and refuses a secret key or a bad hash.
 - The safe (`web/src/safe.js`, screen 8): its balances are exact, XLM first; fees are paid by a G account that is neither the closed old account nor the safe; a send is exact, never more than the safe holds, with the token's decimal places, to a G or C address other than the safe (an M address is refused for now); and typed words are matched to the safe's keys by fingerprint, so the backup key's words, or any other key's, are refused before anything is signed; and only the current main key's words replace the main key, with a new key that is neither of the safe's keys; each time-locked change is started and stopped only by its own key (a backup change by the main key, stopped by the backup key; a recovery by the backup key, stopped by the main key); a change counts as done only when testnet's state, read back, shows it; and a waiting change is ready only a few seconds after its time, with the time left said in words.
+- The security headers (`web/test/headers.test.mjs`): the Content-Security-Policy in `web/index.html` and the one `vercel.json` sends are the same, the header adding only what a page can't set itself (no framing, HTTPS only); scripts come from the site only, with no inline scripts or eval; the page may contact only the testnet RPC, Horizon and Friendbot; fonts come from the site; and the other headers (HSTS, no sniffing, no framing, no referrer, camera, microphone, location, payment and USB off) are sent.
 
 `npm run demo` runs 24 checks on testnet, all listed in
 [the result](#the-result-on-testnet)'s evidence file, including that the
@@ -829,7 +830,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 42 tests, about 2 minutes
 npm install
-npm test                 # 122 offline tests
+npm test                 # 125 offline tests
 ```
 
 The web app is being built screen by screen (plan in
@@ -890,7 +891,15 @@ and then the lost main key's words were refused for a send while the
 recovered key's sent 1 XLM
 ([8c6741…](https://stellar.expert/explorer/testnet/tx/8c6741ed9b97bc7c4bb5e56fbaeec170aabc59556e8e8ea92151b3fa61d54f53)).
 Starting a backup change or a recovery cost 0.09 to 0.1 XLM in fees there,
-about 17 times a main key replacement; why is not looked into yet.
+about 17 times a main key replacement. Almost all of it is rent (0.093 XLM
+of the 0.099 for a backup change, from the fee breakdown testnet's RPC
+gives). Starting a change adds the waiting key's fingerprint and its time to
+the safe's record, about 76 bytes, and every call keeps that record alive
+for 150 days, so 150 days of rent on the new bytes is paid at once.
+Replacing the main key leaves the record the same size, and stopping or
+finishing a change makes it smaller (no rent is refunded), so those cost
+little. Avoiding it would need a contract change, which is out of scope for
+v0.1.0.
 To run it locally on testnet:
 
 ```bash
@@ -913,6 +922,14 @@ the page, whether:
 - the fee account sent the one send and nothing else, so the refused send
   never reached testnet.
 
+Throughout, it also checks that the page used no browser storage at all (no
+localStorage, sessionStorage, IndexedDB, cookies or cache), contacted no
+host but the site, the testnet RPC, Horizon and Friendbot, and broke no
+Content-Security-Policy rule. A second, short test presses Connect wallet
+with no wallet installed: the wallet code loads within the CSP, the page
+says "No wallet was found", and only the wallets kit's own entries are
+written (see [The page's security](#the-pages-security)).
+
 The keys are throwaway testnet keys. Their words are typed into the page
 without appearing in step names or logs, and the test saves no traces,
 screenshots, videos or page snapshots. It took 52 to 54 seconds in each of
@@ -927,6 +944,47 @@ workflow) and before every release, not on every push.
 npx playwright install --with-deps --only-shell chromium   # once
 npm run e2e:web          # about a minute
 ```
+
+### The page's security
+
+Everything runs in one static page, with the keys in its memory, so
+everything the page loads runs next to them. What it may do:
+
+- **Content-Security-Policy.** Scripts come only from the site itself:
+  no inline scripts, no eval, nothing from another host. The page may
+  contact only the testnet RPC, Horizon and Friendbot. Fonts are served by
+  the site. Inline styles are allowed, because the wallets kit writes its
+  styles at run time and the dialog sets some on the page. The same policy
+  is in [`web/index.html`](web/index.html) and in
+  [`vercel.json`](vercel.json). The live site's header also forbids framing
+  and plain HTTP, and sends HSTS, `nosniff`, no referrer, and camera,
+  microphone, location, payment and USB off. `npm test` checks the two
+  policies agree and stay this strict.
+- **What is in the bundle.** Every package the page loads is listed in
+  [`web/bundle-packages.json`](web/bundle-packages.json) with the reason it
+  is there. `npm run build:web` lists them with their sizes (about 1.27 MB
+  loaded with the page, 45 packages) and fails if one appears that isn't
+  listed. The Build workflow runs that on every push.
+- **The wallet code loads only when a wallet is used.** The wallets kit
+  and its Freighter module (about 110 KB, 10 packages) are fetched when
+  Connect wallet is pressed, never on the test-account path. (The Stellar
+  SDK's contract client, about 48 KB more, is also split off, and the app
+  never calls it.) The build
+  fails if any of it loads with the page.
+- **Storage.** The app's own code uses no storage, cookies, console or
+  network calls of its own (a test scans every file in `web/src`), and
+  keys live only in memory and on the user's paper. The wallets kit,
+  once loaded, keeps a few entries of its own in `localStorage`: which
+  wallet was used and, once connected, the account's public `G…` address.
+  It never sees a key: the safe's keys never pass through it.
+- **`npm audit`** reports 29 findings (8 high, 9 moderate, 12 low), all in
+  packages the wallets kit installs for wallets this page doesn't use (the
+  HOT wallet's NEAR and Solana SDKs, Reown AppKit and their dependencies:
+  `zod`, `elliptic`, `secp256k1`, `jayson`, `stream-json`, `uuid`, and an old
+  `semver`). None of them is in the bundle. The only flagged packages that
+  are, the kit itself and `@stellar/freighter-api`, are flagged for what
+  they depend on, and the bundled code includes none of that. The fix npm
+  offers is to go back to wallets kit 1.9.5, a major version older.
 
 ### Run the whole move on testnet
 
@@ -1048,7 +1106,7 @@ times); a check that still can't run counts as a failure. Its output on
 
 2. The tests pass
    PASS  cargo test: every contract test passes (42 passed)
-   PASS  npm test: every client test passes (122 passed)
+   PASS  npm test: every client test passes (125 passed)
 
 3. Testnet runs exactly that code, built and attested by GitHub
    PASS  the deployed mover has the mover hash (CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A)
@@ -1240,7 +1298,9 @@ Said plainly, so nothing here is mistaken for finished:
 - [`@noble/post-quantum`](https://www.npmjs.com/package/@noble/post-quantum) 0.8.0 (ML-DSA-87 keys and signatures in JavaScript)
 - [`@noble/hashes`](https://www.npmjs.com/package/@noble/hashes) 2.5.0 (SHA-256 in JavaScript, in Node.js and the browser)
 - [`@stellar/stellar-sdk`](https://www.npmjs.com/package/@stellar/stellar-sdk) 17.5.0, Node.js 22
-- [esbuild](https://esbuild.github.io) 0.28.2 (development only: bundles the browser proof)
+- [esbuild](https://esbuild.github.io) 0.28.2 (development only: bundles the browser proof and the web app)
+- [Playwright](https://playwright.dev) 1.66.0 (development only: the web app's end-to-end test)
+- The web app's own packages, each with the reason it is there: [`web/bundle-packages.json`](web/bundle-packages.json)
 
 ## Author and license
 
