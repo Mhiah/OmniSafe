@@ -120,18 +120,25 @@ async function signWith(signer, tx) {
  * read made before anything is signed or sent, so it is asked again (up to
  * `tries` times) when testnet RPC momentarily says "Account not found" for an
  * account that exists, or gives no answer at all. Any other answer is not
- * retried, and an account that really doesn't exist still fails, after the
- * last try.
+ * retried.
+ *
+ * RPC has denied an existing account for longer than those tries take
+ * (2026-12-19), so after the last one Horizon is asked too. If Horizon says
+ * there is no such account either, this fails. Otherwise RPC is asked for
+ * about a minute more.
  */
 export async function sourceAccount(publicKey, tries = 4) {
+  let most = tries;
   for (let i = 1; ; i++) {
     try {
       return await rpcServer.getAccount(publicKey);
     } catch (e) {
       const notFound = /Account not found/.test(e?.message ?? '');
       const noAnswer = e?.isAxiosError === true && !e.response;
-      if (!(notFound || noAnswer) || i >= tries) throw e;
-      await clock.sleep(1_500 * i);
+      if (!(notFound || noAnswer)) throw e;
+      if (notFound && i === tries && await accountExists(publicKey).catch(() => true)) most = tries + 10;
+      if (i >= most) throw e;
+      await clock.sleep(Math.min(1_500 * i, 6_000));
     }
   }
 }
@@ -151,8 +158,14 @@ async function timeLimit() {
   return (closed > 0 ? closed : Math.floor(clock.now() / 1000)) + TIME_LIMIT;
 }
 
+/** The source account, then the time limit: waiting for the first must not use up the second. */
+async function sourceAndLimit(publicKey) {
+  const acct = await sourceAccount(publicKey);
+  return [acct, await timeLimit()];
+}
+
 async function build(source, op) {
-  const [acct, maxTime] = await Promise.all([sourceAccount(source), timeLimit()]);
+  const [acct, maxTime] = await sourceAndLimit(source);
   return new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
     .addOperation(op).setTimebounds(0, maxTime).build();
 }
@@ -331,7 +344,7 @@ export async function simulateReady(signer, makeRaw) {
 
 /** Sends the restore a simulation asked for (its `restorePreamble`). Anyone can pay for it. */
 export async function restoreEntries(signer, preamble) {
-  const [acct, maxTime] = await Promise.all([sourceAccount(signer.publicKey()), timeLimit()]);
+  const [acct, maxTime] = await sourceAndLimit(signer.publicKey());
   const data = preamble.transactionData instanceof SorobanDataBuilder ? preamble.transactionData.build() : preamble.transactionData;
   const tx = await signWith(signer, new TransactionBuilder(acct, {
     fee: (BigInt(BASE_FEE) + BigInt(preamble.minResourceFee)).toString(),
@@ -345,7 +358,7 @@ export async function restoreEntries(signer, preamble) {
 /** Classic (non-contract) operations in one transaction, signed by `signer`. */
 /** An unsigned classic transaction from `source` carrying `ops`, for a wallet to sign: { tx }. Nothing is signed or sent. */
 export async function prepareClassic(source, ops) {
-  const [acct, maxTime] = await Promise.all([sourceAccount(source), timeLimit()]);
+  const [acct, maxTime] = await sourceAndLimit(source);
   let b = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase }).setTimebounds(0, maxTime);
   ops.forEach((o) => (b = b.addOperation(o)));
   return { tx: b.build() };
@@ -472,7 +485,7 @@ export async function ledgersLeft(keys) {
  */
 export async function extendEntries(signer, keys, ledgers) {
   const extendTo = ledgers ?? (await maxEntryTtl()) - 1;
-  const [acct, maxTime] = await Promise.all([sourceAccount(signer.publicKey()), timeLimit()]);
+  const [acct, maxTime] = await sourceAndLimit(signer.publicKey());
   const raw = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
     .setSorobanData(new SorobanDataBuilder().setReadOnly(keys).build())
     .addOperation(Operation.extendFootprintTtl({ extendTo }))

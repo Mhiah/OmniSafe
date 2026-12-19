@@ -4,7 +4,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { Account, Address, Contract, Keypair, Networks, Operation, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
 import {
-  NULL_ACCOUNT, TIME_LIMIT, TxError, codeKey, instanceKey, ledgersLeft, lookUpTransaction, newKey, prepareCall, prepareClassic, prepareSafeCall, read, rpcServer, safeTransferOp,
+  NULL_ACCOUNT, TIME_LIMIT, TxError, codeKey, horizon, instanceKey, ledgersLeft, lookUpTransaction, newKey, prepareCall, prepareClassic, prepareSafeCall, read, rpcServer, safeTransferOp,
   sendAndWait, simulateReady, sourceAccount, tokenBalance, useClock, useRpcServer, walletSigner, xlmToken,
 } from '../lib/omnisafe.mjs';
 
@@ -218,7 +218,35 @@ test('read-only checks fetch no account, so a momentary "Account not found" cann
   assert.equal(fake.sent.length, 0, 'nothing is sent');
 });
 
-test('building a transaction asks again after a momentary "Account not found", and nothing is sent meanwhile', async () => {
+test('an account RPC denies for a while, but Horizon has, is waited for, and the time to sign starts after the wait', async (t) => {
+  const pk = Keypair.random().publicKey();
+  const clock = fakeClock();
+  useClock(clock);
+  const fake = fakeServer();
+  let asked = 0, horizonAsked = 0, deny = 9;
+  const order = [];
+  // What testnet RPC answered for 9 seconds and more for a funded account (2026-12-19).
+  fake.getAccount = async (p) => { asked++; if (asked <= deny) throw new Error(`Account not found: ${p}`); order.push('account'); return new Account(p, '100'); };
+  const latest = fake.getLatestLedger;
+  fake.getLatestLedger = async (...a) => { order.push('limit'); return latest.apply(fake, a); };
+  useRpcServer(fake);
+  t.mock.method(horizon, 'loadAccount', async () => { horizonAsked++; return {}; });
+  assert.equal((await sourceAccount(pk)).accountId(), pk);
+  assert.deepEqual([asked, horizonAsked], [10, 1], 'RPC is asked until it answers, Horizon once');
+
+  asked = 0; order.length = 0;
+  await prepareClassic(pk, [Operation.bumpSequence({ bumpTo: '0' })]);
+  assert.deepEqual(order, ['account', 'limit']);
+  assert.equal(fake.sent.length, 0, 'nothing is signed or sent while asking');
+
+  // It doesn't ask forever, and Horizon being down is not a "no".
+  asked = 0; deny = Infinity;
+  t.mock.method(horizon, 'loadAccount', async () => { throw new Error('fetch failed'); });
+  await assert.rejects(sourceAccount(pk), /Account not found/);
+  assert.equal(asked, 14);
+});
+
+test('building a transaction asks again after a momentary "Account not found", and nothing is sent meanwhile', async (t) => {
   const pk = Keypair.random().publicKey();
   const clock = fakeClock();
   useClock(clock);
@@ -232,8 +260,9 @@ test('building a transaction asks again after a momentary "Account not found", a
   assert.equal(asked, 3);
   assert.equal(fake.sent.length, 0, 'nothing is signed or sent while asking');
 
-  // An account that really doesn't exist still fails, after 4 tries.
+  // An account that Horizon doesn't have either still fails, after 4 tries.
   asked = 0;
+  t.mock.method(horizon, 'loadAccount', async () => { throw Object.assign(new Error('Not Found'), { response: { status: 404 } }); });
   fake.getAccount = async (p) => { asked++; throw new Error(`Account not found: ${p}`); };
   await assert.rejects(sourceAccount(pk), /Account not found/);
   assert.equal(asked, 4);
