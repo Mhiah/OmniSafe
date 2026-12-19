@@ -32,17 +32,21 @@ export const baseAccount = (d) => (d.startsWith('M') ? StrKey.encodeEd25519Publi
 /**
  * Why the last XLM can't go to `destination`, or null if it can: the flow's
  * address rules, then whether that account exists on testnet (a close into
- * an account that doesn't exist fails). `exists(G)` is accountExists.
+ * an account that doesn't exist fails), then whether it asks for a memo,
+ * which the close doesn't carry. An M... address needs none (SEP-29).
+ * `exists(G)` is accountExists and `needsMemo(G)` is memoRequired.
  */
-export async function destinationCheck(destination, oldAccount, exists) {
+export async function destinationCheck(destination, oldAccount, exists, needsMemo) {
   const d = String(destination ?? '').trim();
   const problem = closeDestinationProblem(d, oldAccount);
   if (problem) return problem;
-  let found;
+  let found, memo;
   try {
     found = await exists(baseAccount(d));
+    memo = found && !d.startsWith('M') && await needsMemo(d);
   } catch {
     return 'testnet did not answer, so the address could not be checked. Try again';
   }
-  return found ? null : 'that account does not exist on testnet, so it can\'t receive the XLM. Check the address, or fund that account first';
+  if (!found) return 'that account does not exist on testnet, so it can\'t receive the XLM. Check the address, or fund that account first';
+  return memo ? 'that address asks for a memo, which OmniSafe doesn\'t add, so the XLM could be lost. Use an address from your own wallet' : null;
 }

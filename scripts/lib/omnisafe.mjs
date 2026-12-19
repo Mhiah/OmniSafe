@@ -375,6 +375,17 @@ export async function accountExists(publicKey) {
   }
 }
 
+/**
+ * Whether the account `publicKey` asks for a memo on every payment and
+ * account merge it receives (SEP-29: a data entry `config.memo_required` set
+ * to "1"), as exchanges may. One read from Horizon. The stock check lives in
+ * Horizon's submit call, which this library doesn't use.
+ */
+export async function memoRequired(publicKey) {
+  const acct = await horizon.loadAccount(publicKey);
+  return acct.data_attr?.['config.memo_required'] === 'MQ=='; // "1" in base64
+}
+
 /** The account that created `publicKey` (for a test account, Friendbot's), or null. One read from Horizon. */
 export async function funderOf(publicKey) {
   const page = await horizon.operations().forAccount(publicKey).order('asc').limit(1).call();

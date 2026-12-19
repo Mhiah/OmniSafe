@@ -55,7 +55,7 @@ export const KINDS = {
     stopBody: 'Your main key approves stopping it. The main key stays as it is, and the new key never takes over.',
     waiting: 'Recovery waiting',
     waitingNew: 'New main key',
-    warn: "If you didn't start this, someone has your backup key's words: stop it with your main key before it's ready, then change the backup key.",
+    warn: "If you didn't start this, someone has your backup key's words: stop it with your main key before it's ready, then send everything to another account you control. Changing the backup key isn't enough: they can block that.",
     done: {
       startRecovery: ['Recovery started', 'It can be finished once the recovery delay has passed. The main key can stop it until then.'],
       cancelRecovery: ['Recovery stopped', 'The main key stays as it was.'],

@@ -4,7 +4,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { Account, Address, Contract, Keypair, Networks, Operation, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
 import {
-  NULL_ACCOUNT, TIME_LIMIT, TxError, codeKey, horizon, instanceKey, ledgersLeft, lookUpTransaction, newKey, prepareCall, prepareClassic, prepareSafeCall, read, rpcServer, safeTransferOp,
+  NULL_ACCOUNT, TIME_LIMIT, TxError, codeKey, horizon, instanceKey, ledgersLeft, lookUpTransaction, memoRequired, newKey, prepareCall, prepareClassic, prepareSafeCall, read, rpcServer, safeTransferOp,
   sendAndWait, simulateReady, sourceAccount, tokenBalance, useClock, useRpcServer, walletSigner, xlmToken,
 } from '../lib/omnisafe.mjs';
 
@@ -216,6 +216,18 @@ test('read-only checks fetch no account, so a momentary "Account not found" cann
   assert.equal(fake.simulated[0].source, reader, 'the reader is shown as the source');
   assert.equal(fake.simulated[1].source, NULL_ACCOUNT, 'with no reader, the SDK\'s placeholder account');
   assert.equal(fake.sent.length, 0, 'nothing is sent');
+});
+
+test('an account asks for a memo only with SEP-29\'s data entry set to "1"', async (t) => {
+  const pk = Keypair.random().publicKey();
+  let data;
+  t.mock.method(horizon, 'loadAccount', async () => ({ data_attr: data }));
+  for (const [d, want] of [[{ 'config.memo_required': 'MQ==' }, true], [{ 'config.memo_required': 'MA==' }, false], [{ other: 'MQ==' }, false], [undefined, false]]) {
+    data = d;
+    assert.equal(await memoRequired(pk), want, JSON.stringify(d));
+  }
+  t.mock.method(horizon, 'loadAccount', async () => { throw new Error('offline'); });
+  await assert.rejects(memoRequired(pk), /offline/, 'no answer is never taken as "no memo needed"');
 });
 
 test('an account RPC denies for a while, but Horizon has, is waited for, and the time to sign starts after the wait', async (t) => {

@@ -45,8 +45,9 @@ test('an account that is gone can\'t be closed again', () => {
 test('the last XLM goes only to an account that exists, and never back to the old one', async () => {
   const asked = [];
   const exists = async (g) => { asked.push(g); return g === OTHER; };
-  assert.equal(await destinationCheck(OTHER, OLD, exists), null);
-  assert.equal(await destinationCheck(` ${OTHER} `, OLD, exists), null, 'spaces around a pasted address are fine');
+  const noMemo = async () => false;
+  assert.equal(await destinationCheck(OTHER, OLD, exists, noMemo), null);
+  assert.equal(await destinationCheck(` ${OTHER} `, OLD, exists, noMemo), null, 'spaces around a pasted address are fine');
   assert.equal(await destinationCheck(muxedOf(OTHER, 9), OLD, exists), null);
   assert.equal(asked.at(-1), OTHER, 'an M address is checked by the account behind it');
   assert.match(await destinationCheck(Keypair.random().publicKey(), OLD, exists), /does not exist on testnet/);
@@ -59,6 +60,19 @@ test('the last XLM goes only to an account that exists, and never back to the ol
   assert.equal(asked.length, before, 'a refused address is not looked up');
   assert.match(await destinationCheck(OTHER, OLD, async () => { throw new Error('offline'); }), /did not answer/);
   assert.equal(baseAccount(muxedOf(OTHER, 1)), OTHER);
+});
+
+test('an address that asks for a memo is refused, unless it is an M address, which needs none', async () => {
+  const exists = async () => true;
+  const asked = [];
+  const needsMemo = async (g) => { asked.push(g); return g === OTHER; };
+  assert.match(await destinationCheck(OTHER, OLD, exists, needsMemo), /asks for a memo.*could be lost/);
+  assert.equal(await destinationCheck(Keypair.random().publicKey(), OLD, exists, needsMemo), null);
+  const before = asked.length;
+  assert.equal(await destinationCheck(muxedOf(OTHER, 9), OLD, exists, needsMemo), null);
+  assert.equal(asked.length, before, 'an M address is not asked about');
+  assert.match(await destinationCheck(OTHER, OLD, exists, async () => { throw new Error('offline'); }), /did not answer/, 'no answer is not a yes');
+  assert.match(await destinationCheck(OTHER, OLD, async () => false, needsMemo), /does not exist on testnet/);
 });
 
 test('the close transaction: each trustline to zero, then the merge, to a G or M address', () => {

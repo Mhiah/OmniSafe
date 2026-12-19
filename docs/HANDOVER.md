@@ -46,8 +46,8 @@
 > client, which recheck every amount, fee and signature in a record. 67 tests,
 > 95.2% of lines. Before and after, decisions and limits: [RUST-SDK.md](RUST-SDK.md).
 >
-> **Results on 2026-12-17:** `cargo test` 109/109 (42 contracts, 67 SDK and command line; 2026-12-18), `npm test` 134/134 (46 client,
-> 88 web app; 2026-12-18), `npm run e2e:web` 2/2 on testnet (2026-12-18), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
+> **Results on 2026-12-17:** `cargo test` 109/109 (42 contracts, 67 SDK and command line; 2026-12-18), `npm test` 136/136 (47 client,
+> 89 web app; 2026-12-18), `npm run e2e:web` 2/2 on testnet (2026-12-18), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
 > replay 3/3, wallet spike 7/7 with Freighter and 7/7 with the test signer,
 > Scout 29 findings all reviewed (3 are "soroban-sdk 30.1.0 is out", accepted for that version only), `npm run verify` 18/18 (2026-12-18), CI green.
 >

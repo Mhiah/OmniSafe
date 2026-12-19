@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { Networks } from '@stellar/stellar-sdk';
 import {
-  TxError, accountExists, chargedFee, checkApprovals, checkMigrateAuth, closeOps, fingerprint, fund, funderOf, inventory, lookUpTransaction, migrateOp,
+  TxError, accountExists, chargedFee, checkApprovals, checkMigrateAuth, closeOps, fingerprint, fund, funderOf, inventory, lookUpTransaction, memoRequired, migrateOp,
   planXlm, prepareCall, prepareClassic, prepareSafeCall, rotateOp, safeAddressFor, safeState, safeTransferOp, sendAndWait, toHex, tokenBalance, xlmToken,
   cancelBackupChangeOp, cancelRecoveryOp, finishBackupChangeOp, finishRecoveryOp, networkTime, noApprovalAsked, startBackupChangeOp, startRecoveryOp,
 } from '../../scripts/lib/omnisafe.mjs';
@@ -669,7 +669,7 @@ export function App({ keyStore }) {
         funder={closing.funder}
         tx={closeTx}
         sent={closing.sent}
-        onCheck={(destination) => destinationCheck(destination, state.address, accountExists)}
+        onCheck={(destination) => destinationCheck(destination, state.address, accountExists, memoRequired)}
         onConfirm={closeIt}
         onRefresh={readAgain}
         onRetry={readAgain}

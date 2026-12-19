@@ -72,8 +72,8 @@ export function blockedBy(state, step) {
 
 /**
  * Why `destination` can't receive the old account's last XLM when it closes,
- * or null if it can. A close (account merge) can't carry a memo, so an
- * exchange needs its M... address.
+ * or null if it can. OmniSafe adds no memo to the close, so an address that
+ * needs one is refused later (destinationCheck), unless it is an M... address.
  */
 export function closeDestinationProblem(destination, oldAccount) {
   const d = String(destination ?? '').trim();

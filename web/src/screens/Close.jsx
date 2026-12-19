@@ -151,7 +151,7 @@ export function Close({ address, accountKind, view, loading, error, funder, tx, 
 
                 <Card className="gap-1.5">
                   <strong className="flex items-center gap-2 font-semibold"><Icon icon={faCircleInfo} className="text-muted" />Sending to an exchange?</strong>
-                  <small className="text-sm text-muted">Use the M… address it gives you: a close can't carry a memo.</small>
+                  <small className="text-sm text-muted">It's safer to use an address from your own wallet. Closing an account is not a normal payment, so an exchange may not credit it, and OmniSafe doesn't add a memo.</small>
                 </Card>
 
                 <Card flush>
