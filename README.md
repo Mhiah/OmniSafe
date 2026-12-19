@@ -40,7 +40,7 @@ None of these needs a Stellar account, a wallet or a key.
 | Tests, security scan and coverage, run by GitHub on every push | 1 min | The badges above |
 | A wrong key refused on-chain | 1 min | [Refused spend](https://stellar.expert/explorer/testnet/tx/4755dc8b8fef88b789849a34185fe2c749a009ca56708dcd95dabc8df2c40f9b) (`WrongKey`, #1) |
 | Why this isn't built on OpenZeppelin, and why there is no formal proof | 3 min | [Why our own safe](#why-our-own-safe-not-openzeppelins-smart-account), [Formal verification](#formal-verification-not-done-and-why) |
-| The whole run again, with your own fresh transactions | about 20 min | `npm run demo` ([How to run](#how-to-run)); it makes its own throwaway testnet accounts |
+| The whole run again, with your own fresh transactions | about 8 min, plus a first build | `npm run demo` ([How to run](#how-to-run)); it makes its own throwaway testnet accounts |
 
 > **Status:** both contracts are deployed on testnet from
 > [release v0.1.0](https://github.com/Mhiah/OmniSafe/releases/tag/v0.1.0),
@@ -912,6 +912,13 @@ byte: `stellar contract build` prints the same Wasm hashes as
 `deployments/testnet.json` (safe `7a420eb1…`, mover `eec90f21…`). See
 [Verify it yourself](#verify-it-yourself).
 
+On 2026-12-19 the commands in this README were followed from a fresh clone, with
+empty cargo and npm caches, on Ubuntu with the tools above already installed:
+the build gave the deployed hashes, and every test, `npm run verify`, the demo,
+the browser proof and the end-to-end test passed. The first try of the demo
+stopped when testnet RPC denied an existing account; the client now waits that
+out ([What the tests prove](#what-the-tests-prove)).
+
 **Environment variables: none.** No secrets, API keys or `.env` file are
 needed. The demo makes throwaway testnet accounts and funds them from
 Friendbot.
@@ -1142,7 +1149,7 @@ and exits with an error if any check fails. It also writes the run's
 [`Mhiah/omnisafe-records`](https://github.com/Mhiah/omnisafe-records); that
 needs push rights to the repo, so for a run of your own use `npm run demo`, or
 set `OMNISAFE_RECORDS_REMOTE` to a repo of yours.
-It takes a few minutes, mostly the two 60-second waits.
+It takes about 8 minutes, two of them the 60-second waits.
 
 It uses the contracts already deployed on testnet (`deployments/testnet.json`).
 If your build of the safe differs, or testnet has been reset, it deploys your
