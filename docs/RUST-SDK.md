@@ -68,6 +68,7 @@ soroban-sdk's test tools; one of them is also used by the new crates.
 
 ## What it doesn't prove
 
+- Scout scans contracts, so it doesn't cover this code. Its tests do.
 - It trusts Horizon and RPC to say truthfully which transactions succeeded and
   what an account holds now. It recomputes hashes and signatures, so they
   can't invent a move.

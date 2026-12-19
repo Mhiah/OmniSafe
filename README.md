@@ -763,8 +763,8 @@ out on 2026-12-18, one per contract: "use the latest version of Soroban".
 | Accepted: soroban-sdk 30.0.0, not 30.1.0 | 3 | Nothing 30.1.0 changed is used by these contracts, and no security advisory covers 30.0.0, which the deployed v0.1.0 was built with. The review counts for 30.1.0 only, so the next version fails CI until it is read too. |
 
 CI fails on any finding not in that list (`scripts/scout-check.mjs`), so a new
-one can't go by unread. Scout is a scanner, not an audit: OmniSafe is still
-not audited.
+one can't go by unread. Scout scans the three contracts only, not the Rust SDK
+and command line. It is a scanner, not an audit: OmniSafe is still not audited.
 
 ## Formal verification: not done, and why
 
