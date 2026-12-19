@@ -16,8 +16,11 @@ tokens and a token that lives only on Soroban signed **once**. Everything it
 held moved into a new safe controlled only by ML-DSA-87 keys
 ([move](https://stellar.expert/explorer/testnet/tx/82caf0ec8cb4bbc19c0794ba0d85ca457c5c704f3f9933c3005a53805be6dcd1)),
 the old account was closed, and a check on-chain found **nothing left
-behind**, down to the last stroop of XLM. Every move writes a public
-[migration record](https://github.com/Mhiah/omnisafe-records) of it, and
+behind**, down to the last stroop of XLM. Closing is a second signature, and
+its last 1 to 2 XLM goes to a `G...` address the owner picks. The demo writes a
+[migration record](#migration-records) of its move and the web app offers one
+to download; the ones we published are in
+[omnisafe-records](https://github.com/Mhiah/omnisafe-records).
 `npm run verify` rechecks what this README says about the code and testnet,
 with no keys and no account.
 
@@ -219,12 +222,13 @@ key guarding the money is public from the day the account is made. That's safe
 today. A large enough quantum computer could turn a public key into the private
 key and sign for the account.
 
-Stellar's [Quantum Preparedness Plan](https://stellar.org/blog/foundation-news/introducing-the-quantum-preparedness-plan)
-lets every `G...` account add a quantum-safe signer in 2027, through a later
-protocol change. Until then, the only way to put money that already exists
-behind a quantum-safe key is to move it into a contract account that checks
+Stellar plans to fix this for existing accounts. Its
+[latest update](https://stellar.org/blog/foundation-news/stellars-quantum-preparedness-update)
+aims for Q1 2027: a `G...` account will be able to add a quantum-safe signer
+without changing its address or moving its balance. Until that ships, the only
+way to put money that already exists behind a quantum-safe key is to move it into a contract account that checks
 ML-DSA signatures, which Protocol 30 (CAP-87) made possible. Doing that by hand
-means making an ML-DSA key (no normal wallet makes one), deploying a contract
+means making an ML-DSA key (few wallets make one yet), deploying a contract
 account, moving every asset one by one while keeping XLM back for fees, and
 closing the old account. Miss a step and money stays behind on the exposed key.
 
@@ -234,19 +238,31 @@ closing the old account. Miss a step and money stays behind on the exposed key.
   or other tokens held for years in an account whose public key has been
   visible since it was made. They want that money behind a quantum-safe key
   without learning how contract accounts work.
-- **Teams holding a treasury or cold wallet on Stellar.** Projects, DAOs and
-  businesses with an account that holds value and is rarely touched. They need
-  the move to be complete and checkable, and need a recovery plan that a
-  stolen key can't quietly defeat.
+- **Anyone who has to show that a move was complete.** For example a small
+  project or business whose account has one key and is rarely touched. Accounts
+  with several signers are not supported: the move stops until the extra
+  signers are removed, and a safe has a single spending key.
 - **Wallet and tool builders.** The client library (`scripts/lib/omnisafe.mjs`)
   and the published message formats (`docs/MESSAGES.md`) let another wallet
   offer "move this account to a quantum-safe one" without designing it again.
 
-**Why they would use it now rather than wait.** Protocol 30 makes ML-DSA
-contract accounts possible today; the plan for quantum-safe signers on `G...`
-accounts is a later protocol change. Moving funds by hand takes many separate
-steps, each signed with the old key, and it is easy to leave something behind.
-OmniSafe makes it one signature and proves on-chain that nothing was left.
+**Why not just wait for Q1 2027?** For many people waiting is the right answer.
+No quantum computer can break an Ed25519 key today, Stellar's plan says an
+account [doesn't need to migrate](https://stellar.org/blog/foundation-news/introducing-the-quantum-preparedness-plan)
+to become quantum-safe, and adding a signer should be simpler than moving.
+Stellar also says the [timing can change](https://developers.stellar.org/docs/build/quantum-readiness).
+OmniSafe is for owners who want one of these:
+
+- **ML-DSA-87 on their money now**, instead of when that upgrade arrives.
+- **A contract account anyway**, with a backup key whose recovery waits and can
+  be cancelled. Stellar's plan itself expects enterprise wallets to move to
+  quantum-safe contract accounts in 2026.
+- **An old account emptied and closed for good**, with a check that nothing was
+  left in it. That stays useful after the upgrade.
+
+The cost is real: the safe has a new address (`C...`), so it has to be updated
+everywhere the old one is used, and
+[some services don't support `C...` addresses yet](https://developers.stellar.org/docs/build/quantum-readiness).
 
 **Who it is not for yet.** Anyone moving real money: it is not audited and runs
 on testnet only. Anyone who needs a hardware wallet: most wallets and devices
@@ -328,7 +344,10 @@ What each key can do with a safe, as the contract enforces it:
   ([`docs/MESSAGES.md`](docs/MESSAGES.md)). The nonce moves on with every
   change, so a signed message works once.
 - **A stolen backup key** can start a recovery, but the owner's main key
-  cancels it during the wait.
+  cancels it during the wait. The thief can start another, and can also cancel
+  every attempt to replace the backup key, because the backup key's veto is
+  what protects the owner from a stolen main key. So the way out is to cancel
+  the recovery and then send everything to another account the owner controls.
 - **A stolen main key** can spend at once; nothing in a single-key account can
   prevent that. What it can't do any more is quietly swap the backup key: the
   change waits, and the owner's backup key cancels it. The owner can also use
@@ -402,7 +421,8 @@ ML-DSA-87 signature by the owner's main key, made with the context string
 
 - **Keys proven at creation.** Both keys sign a setup message before the safe
   exists, so a mistyped key can't lock the money away. Main and backup must
-  differ.
+  differ at creation (see [Known limits](#known-limits) for the one way they
+  could later match).
 - **Rotation.** The main key can replace itself at once. The new key must sign too.
 - **Backup change, with a wait.** The main key can replace the backup key, but
   the change only takes effect after the same waiting period as a recovery,
@@ -441,24 +461,37 @@ Its admin can mint freely; it is not for real value.
 
 Plain ML-DSA contract accounts already exist on Stellar, including Stellar's
 own example ([`stellar/soroban-examples/ml_dsa_account`](https://github.com/stellar/soroban-examples/tree/main/ml_dsa_account)).
-An ML-DSA account on its own is not the new part. What OmniSafe adds is the
-**move**: taking an account that already exists and putting *everything* in it
-behind ML-DSA-87, with one signature from the old key, and proving on-chain
-that nothing was left behind, including tokens Horizon can't see.
+An ML-DSA account on its own is not the new part, and neither is moving funds
+into one: other projects do that too, and one of them also does it in a single
+transaction. We found no other tool that does all of this:
 
-The closest projects we found, and what their own repositories say they do
-(checked on 2026-12-16):
+- moves the **full balance** of every classic token and of each Soroban-only
+  token the owner lists, plus all the XLM Stellar lets an open account give up,
+  with **one signature**, after checking that the
+  signature allows nothing else;
+- then **closes** the old account;
+- then **checks on-chain that nothing was left**, and writes a record of it
+  that anyone can recheck.
+
+The closest projects we found, and what their own repositories say they do (the
+first five checked on 2026-12-19, the rest on 2026-12-16):
 
 | Project | What it does | Moves an existing account? |
 | --- | --- | --- |
+| [Lattice Will](https://github.com/Afar88/lattice-will) | ML-DSA-65 vault with heirs | Yes, in one transaction: its factory creates the vault and moves a list of assets into it. Its app passes XLM and USDC. Its README describes no step that closes the old account. |
+| [STEQ Wallet](https://github.com/muammeryldrm42/STEQ-WALLET) | ML-DSA-87 wallet, live on mainnet | Yes, from the old wallet's recovery words. Each asset is its own transaction, and the old account stays open with up to 4 XLM to pay fees. Changing the vault's key later can close it. |
+| [Lifeboat](https://github.com/codemagician1949/lifeboat) | Account with guardians; ML-DSA-65 keys guard rescue and rule changes | Yes, XLM and USDC, one transfer each. The old account keeps its minimum reserve. |
+| [Turq](https://github.com/isaacnewton123/turq-wallet) | ML-DSA-65 wallet with a quantum-exposure audit of `G...` accounts | Its README says the audit then guides a move into its contract account. |
+| [LumenWipe](https://github.com/LumenWipe/lumenwipe) | Empties and closes any Stellar account, including offers and DeFi positions | Not into a quantum-safe account: it converts tokens to XLM and merges into a wallet or exchange address. |
 | [Stellar PQC Migration Toolkit](https://github.com/devprom6/stellar-pqc-toolkit) | Exposure scanner for `G...` accounts; plans for simulation and migration | No. Its own `PROJECT_STATUS.md` lists the migration orchestrator, the migration registry contract and the migration wizard as stubbed, and the code raises "not implemented". |
 | [QuasarPQ](https://github.com/quasarpq-labs) | Quantum-exposure scanner and a hash-based (Merkle WOTS+) contract account | We found no step that moves an existing account's assets into it. It uses WOTS+, not ML-DSA. |
 | [BellVault](https://github.com/Y1chenovo/bellvault-stellar), [Lattis](https://github.com/cecon123/lattis), [AegisPQ](https://github.com/mevlanayalcin/aegispq-stellar), [Veil-30](https://github.com/zlx2/veil-30), [OrbitGuard](https://github.com/dljsanz/orbitguard) | ML-DSA treasuries, vaults and agent accounts, several with CAP-84 deposit addresses | Their descriptions are about new vaults and accounts, not moving an existing one. |
 
 How we searched: GitHub and a web search for Stellar ML-DSA, post-quantum and
-migration projects on 2026-12-15, repeated on 2026-12-16. GitHub's search
-returned very few results for these terms, so this list may be incomplete. It
-shows what we found, not proof that nothing else exists. Crossmint has a
+migration projects on 2026-12-15, repeated on 2026-12-16 and 2026-12-19. New
+projects appeared between those searches and more may since, so this list may be
+incomplete. It shows what we found, not proof that nothing else exists. We read
+what these projects publish; we did not run them. Crossmint has a
 [guide on post-quantum wallet migration](https://www.crossmint.com/learn/post-quantum-wallet-migration)
 (an article, dated 8 Dec 2026), not a tool.
 
@@ -482,9 +515,12 @@ We kept our own safe, for these reasons:
   capped at 256 bytes (`MAX_EXTERNAL_KEY_SIZE` in
   [`smart_account/mod.rs`](https://github.com/OpenZeppelin/stellar-contracts/blob/main/packages/accounts/src/smart_account/mod.rs));
   an ML-DSA-87 public key is 2,592 bytes. It would have to be stored as a
-  hash, with the full key sent in every signature, a workaround of our own.
-  Either way we would write the ML-DSA-87 check ourselves, as
-  a verifier contract, and that check is the part that matters here. The audits
+  hash, with the full key sent in every signature.
+  [pq-kit](https://github.com/iamsenpaimarie/pq-kit) (unaudited) does this on
+  testnet, and a [request for an ML-DSA verifier](https://github.com/OpenZeppelin/stellar-contracts/issues/1014)
+  in the library itself has been open since 2026-12-04. Today the ML-DSA-87
+  check would still be our own or a third party's verifier contract, and that
+  check is the part that matters here. The audits
   ([`audits/`](https://github.com/OpenZeppelin/stellar-contracts/tree/main/audits),
   smart accounts reviewed in v0.5.0 to v0.8.0) would not cover it.
 - **The safe must never accept a quantum-vulnerable key.** A `G...` address is
@@ -1385,6 +1421,11 @@ Said plainly, so nothing here is mistaken for finished:
   ([Keeping the deployment alive](#keeping-the-deployment-alive)). Nothing on
   testnet can be made to expire within the hackathon, so this path is checked
   against a simulated network response only.
+- **Coming back to a safe in the web app.** The page keeps the safe only while it
+  is open. After a reload or a closed tab it can't open that safe again, finish
+  a recovery that was waiting, or close an old account that was already moved.
+  Nothing is lost: the safe is on-chain and its keys are the two sets of 24
+  words. Only the client library can use it until the app can.
 - **Smaller gaps:** offers and unclaimed balances are read up to 200 with no
   paging; the web app accepts an exchange's muxed (`M...`) address for the
   close, but that has only been tested offline, and it can't send from the safe
@@ -1414,6 +1455,16 @@ Said plainly, so nothing here is mistaken for finished:
   can't approve the safe itself; it tells the owner which issuer must approve
   which address, and moves nothing until then
   ([details](#tokens-that-need-the-issuers-approval)).
+- **Some accounts must be tidied up first.** OmniSafe lists what stops a move and
+  signs nothing until it is gone: open trade offers, liquidity pool shares,
+  unclaimed balances, data entries, extra signers (so multisig accounts), and
+  reserves the account sponsors for others.
+- **Paying fees needs a `G...` account.** A contract account can't pay network
+  fees, so every spend from the safe is sent by some `G...` account.
+- **The main and backup keys can end up the same, if the owner signs for it.**
+  The safe refuses it at creation and in each change it starts, but a recovery
+  and a backup change to the same new key, both waiting at once, can both
+  finish. The new key has to sign both. Use different words for each key.
 - **The main key has full control of spending.** Whoever holds it can spend
   at once and rotate it at once, like any single-key wallet. The wait on
   backup changes keeps the backup key in the owner's hands, but it does not

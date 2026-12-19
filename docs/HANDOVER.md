@@ -289,7 +289,7 @@ contract account that can only be spent from with an **ML-DSA-87** post-quantum
 signature. The old wallet signs **once**. A `G...` address is the account's
 Ed25519 public key, so the key guarding the money is public from day one. A
 large enough quantum computer could derive the private key from it. Stellar
-adds quantum-safe signers to `G...` accounts in Q1 2027. Until then, the only
+plans to let `G...` accounts add quantum-safe signers in Q1 2027, keeping their address. Until then, the only
 way to put existing money behind a quantum-safe key is to move it into a
 contract account that checks ML-DSA, which Protocol 30 (CAP-87) made possible.
 The demo's centrepiece is proving that **nothing is left behind**.
@@ -403,7 +403,7 @@ The repo name **OmniSafe** stayed for the new idea ("all safe").
   `@noble/post-quantum` 0.8.0 (`ml_dsa87`). Talks to testnet RPC
   (`soroban-testnet.stellar.org`), Horizon (`horizon-testnet.stellar.org`) and
   Friendbot. There is no backend.
-- **Web app:** not built yet. The plan is in section 10.
+- **Web app:** live at https://omnisafe.myacxt.site (section 10 has the plan it was built from).
 
 ### Safe contract (`contracts/safe/src/lib.rs`)
 
@@ -417,9 +417,11 @@ The repo name **OmniSafe** stayed for the new idea ("all safe").
   `omnisafe/v1`. A wrong key returns `Error::WrongKey` (#1); a bad signature
   traps.
 - **Key changes:**
-  - `rotate(new_key, new_sig)` and `change_backup(new_key, new_sig)` need the
-    safe's own auth (the main key) and a signature from the new key. Both are
-    instant. `rotate` also clears any pending recovery.
+  - `rotate(new_key, new_sig)` needs the safe's own auth (the main key) and a
+    signature from the new key. It is instant and clears any pending recovery.
+  - `start_backup_change(new_key, new_sig)` needs the same two signatures and
+    waits out the recovery delay. `cancel_backup_change` needs the current
+    backup key; anyone can call `finish_backup_change` after the wait.
   - `start_recovery(new_key, new_sig, backup_key, backup_sig)`: the backup key
     and the new key both sign. It sets a `ready_at` time.
   - `cancel_recovery()` needs the main key.
@@ -493,7 +495,7 @@ Also checked in the Stellar docs and specs:
 - The SDKs, the CLI and most wallets don't create ML-DSA keys yet.
 - Only the account's own authorization is post-quantum. The transaction
   envelope is still Ed25519.
-- Classic G accounts get quantum-safe signers in Q1 2027.
+- Classic G accounts are planned to get quantum-safe signers in Q1 2027 (the timing can change).
 
 ---
 
