@@ -60,7 +60,7 @@
 > with no scripts, and the app moved to `/app/` (`web/app/index.html`).
 > `web/test/landing.test.mjs` checks its links, colours and figures against
 > the evidence and the README. Its pictures of the app are from one real move
-> (`ae6f6ec9…`, `f259328e…`); retake them if those screens change.
+> (`c8b9f79b…`, `48c43b2d…`); retake them if those screens change.
 >
 > **Web app:** the plan is `plans/web-app/plan.mdx`, with all four decisions
 > made by Mia on 2026-12-17: fees for safe spends from another wallet account

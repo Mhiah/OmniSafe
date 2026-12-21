@@ -6,7 +6,7 @@
   <!-- This page explains OmniSafe and links to the app at app/. It runs no scripts and asks nothing of any network. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#F6F6F3">
+  <meta name="theme-color" content="#F9FAFA">
   <title>OmniSafe: move a testnet account into a post-quantum safe</title>
   <meta name="description" content="Move everything in a Stellar testnet account into an ML-DSA-87 safe with one wallet signature, close the old account, and check nothing was left behind. Testnet only. Not audited.">
   <link rel="canonical" href="https://omnisafe.myacxt.site/">
@@ -111,7 +111,7 @@
   </div>
 </section>
 
-<section id="safe" class="card">
+<section id="safe">
   <div class="wrap split">
     <div class="intro">
       <p class="label">The safe</p>
@@ -135,7 +135,7 @@
         <p class="label">How it works</p>
         <h2>From an exposed account to an empty, closed one</h2>
       </div>
-      <p class="muted lead">These are pictures of the app itself during one real testnet move, made on 21 December 2026 with a test account. The <a href="https://stellar.expert/explorer/testnet/tx/ae6f6ec90a1791a20bb630c66cbe3f3d2b60aaef090e187813545c587abe5ad9">move</a> and the <a href="https://stellar.expert/explorer/testnet/tx/f259328e2f98d2f0587e8ba7968192bdb902192d1bdb947dd3198403e2154813">close</a> are both on testnet.</p>
+      <p class="muted lead">These are pictures of the app itself during one real testnet move, made on 21 December 2026 with a test account. The <a href="https://stellar.expert/explorer/testnet/tx/c8b9f79bd6301b5512c79556cda63397286717bac50da46d372814da2bd3291f">move</a> and the <a href="https://stellar.expert/explorer/testnet/tx/48c43b2db8b70b1141a6684e8887244d5e5c31da20d6b1efc5428e93f3296d3e">close</a> are both on testnet.</p>
     </div>
     <ol class="walk">
       <li>
@@ -166,10 +166,10 @@
           <p>The app reads your account again and shows the safe's address, each amount that will move and the most the fee can be. It also asks how long the backup key must wait. That starts at 7 days.</p>
           <dl>
             <div><dt>The address comes first</dt><dd>Your safe's address is known before the safe exists, so a token's issuer can approve it in advance if the token needs that.</dd></div>
-            <div><dt>The fee can't surprise you</dt><dd>If it could go above the most you were shown, the app stops before signing. This move cost 1.25 XLM of the 1.44 shown.</dd></div>
+            <div><dt>The fee can't surprise you</dt><dd>If it could go above the most you were shown, the app stops before signing. This move cost 1.26 XLM of the 1.44 shown.</dd></div>
           </dl>
         </div>
-        <img src="./images/review.webp" width="1186" height="1078" loading="lazy" alt="The app's review: the new safe's address, four amounts moving into it, a network fee of at most 1.4380509 XLM, and 2.01 XLM that stays for the close">
+        <img src="./images/review.webp" width="1186" height="1078" loading="lazy" alt="The app's review: the new safe's address, four amounts moving into it, a network fee of at most 1.4432121 XLM, and 2.01 XLM that stays for the close">
       </li>
       <li>
         <div class="walk-text">
@@ -191,7 +191,7 @@
             <div><dt>If you closed the page too early</dt><dd>Connect the same account again. The app sees that it already moved and picks up here.</dd></div>
           </dl>
         </div>
-        <img src="./images/close.webp" width="1186" height="916" loading="lazy" alt="The app's close screen: where the last 2.1973352 XLM goes, a 0.00003 XLM fee, and two empty trustlines removed in the same transaction">
+        <img src="./images/close.webp" width="1186" height="916" loading="lazy" alt="The app's close screen: where the last 2.1980084 XLM goes, a 0.00003 XLM fee, and two empty trustlines removed in the same transaction">
       </li>
       <li>
         <div class="walk-text">
@@ -219,7 +219,7 @@
   </div>
 </section>
 
-<section id="signature" class="green">
+<section id="signature">
   <div class="wrap split">
     <div class="intro">
       <p class="label">One signature</p>
@@ -278,7 +278,7 @@
   </div>
 </section>
 
-<section id="keys" class="card">
+<section id="keys">
   <div class="wrap split">
     <div class="intro">
       <p class="label">The keys</p>
@@ -326,7 +326,7 @@
   </div>
 </section>
 
-<section id="proof" class="card">
+<section id="proof">
   <div class="wrap">
     <div class="split">
       <div class="intro">
@@ -364,7 +364,7 @@
   </div>
 </section>
 
-<section id="who" class="card">
+<section id="who">
   <div class="wrap">
     <div class="intro">
       <p class="label">Who it's for</p>
@@ -399,7 +399,7 @@
   </div>
 </section>
 
-<section id="questions" class="card">
+<section id="questions">
   <div class="wrap split">
     <div class="intro">
       <p class="label">Questions</p>
@@ -408,7 +408,7 @@
     <div>
       <details open><summary>Do I need a wallet?</summary><p>No. The app can make a test account with XLM and three test tokens, and take you through the whole move with real testnet transactions. To use your own account, install Freighter and set it to testnet.</p></details>
       <details><summary>Should I just wait for Stellar's own fix?</summary><p>For many people, yes. Stellar says an account won't have to move to become quantum-safe. OmniSafe is for owners who want ML-DSA-87 on their money now, who want a backup key and a recovery they can cancel, or who want an old account emptied and closed for good.</p></details>
-      <details><summary>What does a move cost?</summary><p>The full move cost 0.76 XLM in the run at the top of this page and 1.25 XLM in the one pictured below it. The network sets the price at the time, and the app shows you the most it can be before you sign. Sending from the safe cost 0.0027 XLM.</p></details>
+      <details><summary>What does a move cost?</summary><p>The full move cost 0.76 XLM in the run at the top of this page and 1.26 XLM in the one pictured below it. The network sets the price at the time, and the app shows you the most it can be before you sign. Sending from the safe cost 0.0027 XLM.</p></details>
       <details><summary>Why can't the last XLM go into the safe?</summary><p>An open Stellar account must keep at least 1 XLM, plus 0.5 XLM for each token it holds. When it closes, Stellar can send that only to another G address, never to a contract.</p></details>
       <details><summary>What if I close the page halfway?</summary><p>Before you sign, nothing has happened. After the move, connect the same account again to close it, or open the safe from its address. The page's own test account is the exception: it can't be closed later, because its key was only ever in the page.</p></details>
       <details><summary>What if I lose my main key?</summary><p>Open your safe, choose Recover, and make a new main key. Your backup key's 24 words start the change, and the new key takes over after the wait you chose. If somebody else started it, your main key can stop it during the wait.</p></details>
@@ -453,7 +453,7 @@ npm run demo</pre>
   </div>
 </section>
 
-<section class="last card">
+<section class="last">
   <div class="wrap">
     <div>
       <h2>Move a test account now</h2>

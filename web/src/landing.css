@@ -7,7 +7,7 @@
 @import "@fontsource-variable/geist-mono";
 
 :root {
-  --color-ground: #F6F6F3;
+  --color-ground: #F9FAFA;
   --color-card: #FFFFFF;
   --color-ink: #15171A;
   --color-muted: #585D65;
@@ -119,7 +119,7 @@ img, svg { display: block; }
 @keyframes arrive { from { opacity: 0; } }
 
 /* Figures in a row */
-.facts { border-top: 1px solid var(--color-line); background: var(--color-card); }
+.facts { border-top: 1px solid var(--color-line); }
 .facts dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .facts dl > div { padding: 40px 28px; border-left: 1px solid var(--color-line); }
 .facts dl > div:first-child { padding-left: 0; border-left: 0; }
@@ -128,9 +128,9 @@ img, svg { display: block; }
 .facts dt b { display: block; font-size: 56px; font-weight: 600; line-height: 1; letter-spacing: -0.05em; margin-bottom: 10px; }
 .facts dd { margin-top: 8px; text-wrap: pretty; font-size: 15px; color: var(--color-muted); }
 
-/* Sections: the heading on the left stays in view while its details pass. */
+/* Sections: the heading on the left stays in view while its details pass. All
+   share the page's one background (Mia, 2026-12-21); a line divides them. */
 section { border-top: 1px solid var(--color-line); padding: 104px 0; }
-section.card { background: var(--color-card); }
 .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--gap); align-items: start; }
 .intro { display: flex; flex-direction: column; gap: 18px; }
 .split > .intro { position: sticky; top: 108px; }
@@ -158,17 +158,16 @@ section.card { background: var(--color-card); }
 .walk dd { color: var(--color-muted); }
 .walk img { width: 100%; height: auto; max-width: 640px; margin-left: auto; }
 
-/* The one signature: the page's single dark section */
-section.green { background: var(--color-accent); color: var(--color-on-accent); border-top: 0; }
-.green .label, .green .intro p, .green p { color: var(--color-on-accent); }
-.green a { color: var(--color-on-accent); }
-.green :focus-visible { outline-color: var(--color-on-accent); }
-.calls { overflow-x: auto; padding: 26px 28px; border-radius: var(--radius-card); background: var(--color-accent-ink); font-family: var(--font-mono); font-size: 15px; line-height: 1.9; font-variant-numeric: tabular-nums; }
+/* The two boxes of code: what the one signature covered, and the commands */
+.calls, pre.shell { overflow-x: auto; padding: 24px 28px; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-card); font-family: var(--font-mono); }
+.calls { font-size: 15px; line-height: 1.9; font-variant-numeric: tabular-nums; }
+pre.shell { font-size: 14.5px; line-height: 1.75; }
+pre.shell i { font-style: normal; color: var(--color-muted); }
 .refuse { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; margin-top: 12px; }
-.refuse li { padding: 13px 0; border-top: 1px solid rgb(255 255 255 / .28); }
+.refuse li { padding: 13px 0; border-top: 1px solid var(--color-line); }
 .refuse li:nth-child(-n+2) { border-top: 0; }
-.green h3 { margin-top: 36px; }
-.green .after { margin-top: 24px; }
+#signature h3 { margin-top: 36px; }
+#signature .after { margin-top: 24px; color: var(--color-muted); }
 
 /* Tables */
 .table { overflow-x: auto; }
@@ -204,8 +203,6 @@ summary:hover { color: var(--color-accent-ink); }
 details p { padding: 0 48px 24px 0; color: var(--color-muted); }
 
 /* Check it yourself */
-pre.shell { overflow-x: auto; padding: 24px 28px; border-radius: var(--radius-card); background: var(--color-ink); color: var(--color-ground); font-family: var(--font-mono); font-size: 14.5px; line-height: 1.75; }
-pre.shell i { font-style: normal; color: #A9AFB8; }
 .links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; margin-top: 28px; }
 .links a { display: flex; align-items: center; min-height: 48px; border-top: 1px solid var(--color-line); font-weight: 500; }
 
@@ -251,7 +248,7 @@ footer nav a { display: inline-flex; align-items: center; min-height: 44px; }
   .move figcaption { flex-direction: column; gap: 6px; padding: 12px 16px; }
   .rows > *, .grid, .grid.three, .refuse, .links { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .grid, .grid.three { gap: 28px; }
-  .refuse li:nth-child(2) { border-top: 1px solid rgb(255 255 255 / .28); }
+  .refuse li:nth-child(2) { border-top: 1px solid var(--color-line); }
   .refuse, .links { gap: 0; }
   .facts dt b { font-size: min(44px, 10.5vw); }
   .sum { padding: 4px 16px; }

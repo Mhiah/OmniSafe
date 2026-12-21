@@ -12,7 +12,7 @@ import { logoSvg } from '../src/logo.js';
 const web = new URL('../', import.meta.url);
 const font = (f) => `data:font/woff2;base64,${fs.readFileSync(new URL(`../../node_modules/@fontsource-variable/${f}`, import.meta.url)).toString('base64')}`;
 
-const C = { ground: '#F6F6F3', card: '#FFFFFF', ink: '#15171A', muted: '#585D65', line: '#E1E1DA', accent: '#0D6A4D', accentInk: '#0B5C42', warnSoft: '#FBF1DC', warn: '#7A4F00' };
+const C = { ground: '#F9FAFA', card: '#FFFFFF', ink: '#15171A', muted: '#585D65', line: '#E1E1DA', accent: '#0D6A4D', accentInk: '#0B5C42', warnSoft: '#FBF1DC', warn: '#7A4F00' };
 
 // The tab icon: the logo as it is in the page header, on its rounded square.
 fs.writeFileSync(new URL('favicon.svg', web), `${logoSvg()}\n`);
