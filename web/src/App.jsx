@@ -7,6 +7,7 @@ import {
   TxError, accountExists, chargedFee, checkApprovals, checkMigrateAuth, closeOps, fingerprint, fund, funderOf, inventory, lookUpTransaction, memoRequired, migrateOp,
   planXlm, prepareCall, prepareClassic, prepareSafeCall, rotateOp, safeAddressFor, safeState, safeTransferOp, sendAndWait, toHex, tokenBalance, xlmToken,
   cancelBackupChangeOp, cancelRecoveryOp, finishBackupChangeOp, finishRecoveryOp, networkTime, noApprovalAsked, startBackupChangeOp, startRecoveryOp,
+  migratedEvents, operationsOf, sorobanToken, wasmHashOf,
 } from '../../scripts/lib/omnisafe.mjs';
 import { createKeyStore, wipeOnLeave, withKeyFromWords } from './keys.js';
 import dep from '../../deployments/testnet.json' with { type: 'json' };
@@ -15,6 +16,8 @@ import { connectWallet, WalletError } from './wallet.js';
 import { createTestAccount } from './test-signer.js';
 import { amountText, contractIdProblem, holdingsView } from './holdings.js';
 import { Connect } from './screens/Connect.jsx';
+import { Open } from './screens/Open.jsx';
+import { OpenError, findSafe } from './open.js';
 import { Assets } from './screens/Assets.jsx';
 import { Keys } from './screens/Keys.jsx';
 import { Review } from './screens/Review.jsx';
@@ -87,7 +90,19 @@ const NO_SAFE = { balances: null, keys: null, state: null, loading: false, error
 const refused = (problem) => new TxError('refused to sign', { problems: [problem] });
 const NO_NEW_KEY = { fingerprint: null, checked: false };
 const hexOf = (b) => (b ? toHex(b) : null);
-const NO_FEE = { address: null, busy: false, problem: null };
+const NO_FEE = { address: null, kind: null, busy: null, problem: null };
+const NO_OPENING = { asked: false, busy: false, problem: null };
+
+/** What findSafe (open.js) reads from testnet. */
+const SAFE_FINDER = {
+  mover: dep.mover,
+  safeWasmHash: dep.safeWasmHash,
+  safeAddressFor: (owner) => safeAddressFor(dep.mover, owner),
+  wasmHashOf,
+  operations: operationsOf,
+  migratedEvents: (safe) => migratedEvents(dep.mover, safe),
+  accountExists,
+};
 
 /**
  * Everything screen 7 shows, read from testnet after the close: the old
@@ -143,6 +158,11 @@ export function App({ keyStore }) {
   const moveSigned = useRef(null); // { startedAt, before, xlmAmount, safe }: what the move was signed for
   const [verify, setVerify] = useState(NO_VERIFY);
   const verifyRead = useRef(0);
+  // The safe on screen 8, just moved into or opened again: { safe, tokens
+  // ({ code, contract, decimals }), oldAccount (if known to be closed) }.
+  const home = useRef(null);
+  const [opening, setOpening] = useState(NO_OPENING);
+  const [opened, setOpened] = useState(null); // what Safe.jsx says of a safe made earlier
   // Screen 8: the safe's balances, the account that pays its fees (a G...
   // account: the old one is closed, and the safe can't pay), and one send at a time.
   const [safeHold, setSafeHold] = useState(NO_SAFE);
@@ -326,13 +346,44 @@ export function App({ keyStore }) {
     if (state.step === 'verify' && !verify.view && !verify.loading && !verify.error) readVerify();
   }, [state.step, verify, readVerify]);
 
+  /** Opens a safe made earlier, from its address or the old account's. Reads only. */
+  async function openSafe(typed) {
+    setOpening({ asked: true, busy: true, problem: null });
+    try {
+      const found = await findSafe(typed, SAFE_FINDER);
+      const read = await Promise.all((found.tokens ?? []).map((t) => sorobanToken(t, found.safe).catch(() => null)));
+      const tokens = read.filter(Boolean).map(({ code, contract, decimals }) => ({ code, contract, decimals }));
+      home.current = { safe: found.safe, tokens, oldAccount: found.oldOpen === false ? found.owner : null };
+      setOpened({ owner: found.owner, oldOpen: found.oldOpen === true, listed: found.tokens !== null, unread: read.length - tokens.length });
+      dispatch({ type: 'opened', safe: found.safe });
+      setOpening(NO_OPENING);
+    } catch (e) {
+      setOpening({ asked: true, busy: false, problem: e instanceof OpenError ? e.message : 'testnet did not answer, or answered with an error. Check your connection and try again' });
+    }
+  }
+
+  /** Lists one more token on screen 8. Returns why it can't be, or null. Reads only. */
+  async function addSafeToken(id) {
+    if (id === xlmToken()) return 'XLM is already listed';
+    const problem = contractIdProblem(id, home.current.tokens.map((t) => t.contract));
+    if (problem) return problem;
+    try {
+      const { code, contract, decimals } = await sorobanToken(id, home.current.safe);
+      home.current = { ...home.current, tokens: [...home.current.tokens, { code, contract, decimals }] };
+    } catch {
+      return 'that contract could not be read as a token on testnet (it needs symbol, decimals and balance)';
+    }
+    readSafe();
+    return null;
+  }
+
   /** What the safe holds now: XLM and each token that moved in. Reads only. */
   const readSafe = useCallback(async () => {
     const run = ++safeRead.current;
     setSafeHold((s) => ({ ...s, loading: true, error: null }));
     try {
-      const { safe, before } = moveSigned.current;
-      const assets = [{ code: 'XLM', contract: xlmToken(), decimals: 7 }, ...before.tokens.map((t) => ({ code: t.code, contract: t.contract, decimals: t.decimals }))];
+      const { safe, tokens } = home.current;
+      const assets = [{ code: 'XLM', contract: xlmToken(), decimals: 7 }, ...tokens];
       const reader = feeAccount.current?.address;
       const [rows, st, net] = await Promise.all([
         Promise.all(assets.map(async (a) => ({ ...a, balance: await tokenBalance(a.contract, safe, reader) }))),
@@ -353,27 +404,26 @@ export function App({ keyStore }) {
     if (state.step === 'safe' && !safeHold.balances && !safeHold.loading && !safeHold.error) readSafe();
   }, [state.step, safeHold, readSafe]);
 
-  /** The account that pays the safe's fees: a new Friendbot account for a test run, else the wallet's account now. */
-  async function chooseFeeAccount(make) {
-    const kind = account.current?.kind;
-    setFee({ ...NO_FEE, busy: true });
+  /** The account that pays the safe's fees: a new Friendbot account ('test'), or the wallet's account now ('wallet'). */
+  async function chooseFeeAccount(kind, make) {
+    setFee({ ...NO_FEE, busy: kind });
     try {
       const acct = await make();
-      const problem = feeAccountProblem(acct.address, { oldAccount: state.address, safe: moveSigned.current.safe })
+      const problem = feeAccountProblem(acct.address, { oldAccount: home.current.oldAccount, safe: home.current.safe })
         ?? (await accountExists(acct.address) ? null : 'that account is not on testnet yet. Fund it, or switch your wallet to another account');
       if (problem) {
         setFee({ ...NO_FEE, problem });
         return;
       }
       feeAccount.current = acct;
-      setFee({ ...NO_FEE, address: acct.address });
+      setFee({ ...NO_FEE, address: acct.address, kind });
     } catch (e) {
       setFee({ ...NO_FEE, problem: kind === 'test' ? 'Friendbot could not fund a test fee account just now. Try again in a minute' : plain(e).replace(/\.$/, '') });
     }
   }
 
   function sendFromSafe({ contract, amount, to, words }) {
-    const { safe } = moveSigned.current;
+    const { safe } = home.current;
     const payer = feeAccount.current;
     const asset = safeHold.balances.find((b) => b.contract === contract);
     setSpent(null);
@@ -403,7 +453,7 @@ export function App({ keyStore }) {
    * once the change has landed.
    */
   function replaceMain({ words }) {
-    const { safe } = moveSigned.current;
+    const { safe } = home.current;
     const payer = feeAccount.current;
     const want = newMain.fingerprint;
     setReplaced(null);
@@ -440,7 +490,7 @@ export function App({ keyStore }) {
    * refused if they ask it to approve anything.
    */
   function keyChange(kind, action, words) {
-    const { safe } = moveSigned.current;
+    const { safe } = home.current;
     const payer = feeAccount.current;
     const { slot } = KINDS[kind];
     const fpOf = (k) => toHex(fingerprint(k.publicKey));
@@ -531,6 +581,10 @@ export function App({ keyStore }) {
     setVerify(NO_VERIFY);
     safeRead.current++;
     setSafeHold(NO_SAFE);
+    home.current = null;
+    setOpened(null);
+    setOpening(NO_OPENING);
+    setSpent(null);
     spendTx.reset({ startAgain: true });
     feeAccount.current = null;
     setFee(NO_FEE);
@@ -564,8 +618,15 @@ export function App({ keyStore }) {
     }
   }
 
+  if (state.step === 'connect' && opening.asked) {
+    return (
+      <Open busy={opening.busy} problem={opening.problem} onOpen={openSafe}
+        onTyping={() => setOpening((o) => (o.problem ? { ...o, problem: null } : o))} onBack={() => setOpening(NO_OPENING)} />
+    );
+  }
+
   if (state.step === 'connect') {
-    return <Connect busy={busy} error={error} onWallet={() => connectWith('wallet', () => kit().then(connectWallet))} onTest={() => connectWith('test', () => createTestAccount())} />;
+    return <Connect busy={busy} error={error} onWallet={() => connectWith('wallet', () => kit().then(connectWallet))} onTest={() => connectWith('test', () => createTestAccount())} onOpen={() => { setError(null); setOpening({ ...NO_OPENING, asked: true }); }} />;
   }
 
   if (state.step === 'assets') {
@@ -689,20 +750,25 @@ export function App({ keyStore }) {
         error={verify.error}
         hashes={{ move: state.move.hash, close: state.close.hash }}
         onRefresh={readVerify}
-        onNext={() => dispatch({ type: 'open', step: 'safe' })}
+        onNext={() => {
+          const { safe, before } = moveSigned.current;
+          home.current = { safe, tokens: before.tokens.map(({ code, contract, decimals }) => ({ code, contract, decimals })), oldAccount: state.address };
+          dispatch({ type: 'open', step: 'safe' });
+        }}
       />
     );
   }
 
   const kind = account.current?.kind;
+  const feeKind = fee.kind ?? kind ?? null; // null: a safe made earlier, no fee account chosen yet
   const closedTo = state.close.destination ? baseAccount(state.close.destination) : null;
   if (safePage === 'backup' || safePage === 'recovery') {
     return (
       <KeyChange
         kind={safePage}
-        safe={moveSigned.current?.safe}
+        safe={home.current?.safe}
         accountKind={kind}
-        feeKind={kind}
+        feeKind={feeKind}
         pending={pending?.[safePage] ?? null}
         delay={Number(safeHold.state?.recoveryDelay ?? 0)}
         store={newKeys}
@@ -725,9 +791,9 @@ export function App({ keyStore }) {
   if (safePage === 'replace') {
     return (
       <ReplaceMain
-        safe={moveSigned.current?.safe}
+        safe={home.current?.safe}
         accountKind={kind}
-        feeKind={kind}
+        feeKind={feeKind}
         store={newKeys}
         newKey={newMain}
         onMade={(_, fingerprint) => setNewMain({ fingerprint, checked: false })}
@@ -744,7 +810,10 @@ export function App({ keyStore }) {
   }
   return (
     <Safe
-      safe={moveSigned.current?.safe}
+      safe={home.current?.safe}
+      opened={opened}
+      onBack={startAgain}
+      onAddToken={addSafeToken}
       accountKind={kind}
       balances={safeHold.balances}
       keys={safeHold.keys}
@@ -752,14 +821,14 @@ export function App({ keyStore }) {
       loading={safeHold.loading}
       error={safeHold.error}
       fee={fee.address}
-      feeKind={kind}
+      feeKind={feeKind}
       feeBusy={fee.busy}
       feeProblem={fee.problem}
       suggestion={kind === 'wallet' ? closedTo : null}
       tx={spendTx}
       sent={spent}
-      onUseWallet={() => chooseFeeAccount(() => kit().then(connectWallet))}
-      onUseTest={() => chooseFeeAccount(() => createTestAccount())}
+      onUseWallet={() => chooseFeeAccount('wallet', () => kit().then(connectWallet))}
+      onUseTest={() => chooseFeeAccount('test', () => createTestAccount())}
       onRefresh={readSafe}
       onSend={sendFromSafe}
       onSendMore={() => spendTx.reset({ startAgain: spendTx.result?.status === 'SUCCESS' })}

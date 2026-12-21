@@ -1,10 +1,10 @@
 // Screen 2, Assets: everything the account holds, what stays until the
 // close, and anything that blocks the move, each with what to do about it.
-import { useState } from 'react';
 import {
-  faArrowRight, faArrowsRotate, faCircleExclamation, faCircleInfo, faFaucetDrip, faPlus, faTriangleExclamation,
+  faArrowRight, faArrowsRotate, faCircleExclamation, faCircleInfo, faFaucetDrip, faTriangleExclamation,
 } from '@fortawesome/free-solid-svg-icons';
 import { Button, Card, CardTitle, Header, Icon, Notice, Screen } from '../ui.jsx';
+import { AddToken } from './AddToken.jsx';
 
 const sentence = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -13,19 +13,6 @@ const sentence = (s) => s.charAt(0).toUpperCase() + s.slice(1);
  * onAddToken(id) returns a problem sentence, or null once added.
  */
 export function Assets({ address, accountKind, view, loading, error, blockedReason, onBack, onRefresh, onFund, funding, onAddToken, onNext }) {
-  const [tokenId, setTokenId] = useState('');
-  const [tokenProblem, setTokenProblem] = useState(null);
-  const [adding, setAdding] = useState(false);
-
-  async function add(e) {
-    e.preventDefault();
-    setAdding(true);
-    const problem = await onAddToken(tokenId.trim());
-    setAdding(false);
-    setTokenProblem(problem);
-    if (!problem) setTokenId('');
-  }
-
   return (
     <Screen label="What your account holds">
       <Header onBack={onBack} backLabel="Back: use another account" accountKind={accountKind} address={address} />
@@ -101,19 +88,7 @@ export function Assets({ address, accountKind, view, loading, error, blockedReas
               </Card>
             )}
 
-            <form onSubmit={add} className="flex flex-col gap-2" noValidate>
-              <label htmlFor="token-id" className="font-semibold">Add a Soroban token by contract ID</label>
-              <div className="flex gap-2">
-                <input
-                  id="token-id" value={tokenId} onChange={(e) => { setTokenId(e.target.value); setTokenProblem(null); }}
-                  placeholder="C…" autoComplete="off" autoCapitalize="characters" spellCheck="false" inputMode="text"
-                  aria-invalid={tokenProblem ? 'true' : undefined} aria-describedby={tokenProblem ? 'token-problem' : undefined}
-                  className="num min-h-11 min-w-0 flex-1 rounded-btn border border-line bg-card px-3"
-                />
-                <Button type="submit" fit icon={faPlus} busy={adding} disabled={!tokenId.trim()}>Add</Button>
-              </div>
-              {tokenProblem && <p id="token-problem" className="text-sm text-warn">{sentence(tokenProblem)}.</p>}
-            </form>
+            <AddToken label="Add a Soroban token by contract ID" onAdd={onAddToken} />
           </>
         )}
       </div>

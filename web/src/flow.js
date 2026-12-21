@@ -20,6 +20,7 @@ const isAccount = (a) => typeof a === 'string' && StrKey.isValidEd25519PublicKey
 export function initialState() {
   return {
     step: 'connect',
+    opened: null, // the address of a safe made earlier, when the page was opened on one
     address: null,
     holdings: null,
     blockers: [],
@@ -62,6 +63,7 @@ const moveStarted = (s) => s.move.hash !== null || s.move.status === 'SUCCESS';
 export function blockedBy(state, step) {
   const i = STEPS.indexOf(step);
   if (i < 0) return `no such step: ${step}`;
+  if (state.opened) return step === 'safe' ? null : 'a safe made earlier is open: go back to the start first';
   if (moveStarted(state) && i < STEPS.indexOf('sign')) return 'the move has been sent, so the earlier steps are closed';
   for (const s of STEPS.slice(0, i + 1)) {
     const why = NEEDS[s](state);
@@ -105,7 +107,12 @@ export function next(state, event) {
       s.step = event.step;
       return s;
     }
+    case 'opened': // straight to screen 8, for a safe made earlier (open.js)
+      if (s.step !== 'connect') refuse('go back to the start before opening another safe');
+      if (!StrKey.isValidContract(event.safe ?? '')) refuse('not a C... safe address');
+      return { ...initialState(), step: 'safe', opened: event.safe };
     case 'connected':
+      if (s.opened) refuse('a safe made earlier is open: go back to the start first');
       lockedAfterMove(s, 'the account');
       if (!isAccount(event.address)) refuse('not a G... account address');
       return { ...initialState(), address: event.address };

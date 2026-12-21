@@ -2,8 +2,10 @@
 // with a test account"): make and save two keys, move everything into a new
 // safe, close the old account, check nothing was left behind, then from the
 // safe one send refused (the backup key's words) and one send made (the main
-// key's). Afterwards Horizon is asked, apart from the page, whether each
-// transaction landed and the refused send sent nothing.
+// key's). Then the page is reloaded and the same safe is opened again, from
+// its own address and from the closed account's, and used for one more send.
+// Afterwards Horizon is asked, apart from the page, whether each transaction
+// landed and the refused send sent nothing.
 //
 // Keys: the two keys are throwaway testnet keys made by the page. Their
 // words are read off the screen into this test's memory, typed back through
@@ -217,9 +219,39 @@ test('the whole journey on testnet: move, close, nothing left behind, one refuse
       expect(sent.map((t) => t.hash), 'the refused send never reached testnet').toEqual([spend.hash]);
     });
 
+    const storage = await page.evaluate(() => window.__storageUsed);
+    const csp = await page.evaluate(() => window.__cspViolations);
+    let again;
+    await test.step('after a reload, the safe is opened again and one more send goes through', async () => {
+      const safe = (await page.getByLabel('Safe address', { exact: true }).textContent()).trim();
+      const open = async (address) => {
+        await button('Already have a safe? Open it').click();
+        await page.getByLabel('Safe or old account address').fill(address);
+        await button('Open the safe').click();
+      };
+      await page.reload();
+      await open('CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A'); // the mover: a real contract, not a safe
+      await expect(page.getByText("That is not a safe made with this version of OmniSafe, so this page won't open it.")).toBeVisible({ timeout: 60_000 });
+      await button('Back to the start').click();
+      await open(safe);
+      await expect.poll(() => safeXlm(page), { message: 'opened by its own address, it holds the same', timeout: 60_000 }).toBe(before - 10_000_000n);
+      await button('Back to the start').click();
+      await open(move.source_account);
+      await expect.poll(() => safeXlm(page), { message: 'opened by the closed account\'s address, it holds the same', timeout: 60_000 }).toBe(before - 10_000_000n);
+      expect((await page.getByLabel('Safe address', { exact: true }).textContent()).trim(), 'the same safe').toBe(safe);
+      await button('Make a test fee account').click();
+      await expect(button('Send')).toBeEnabled({ timeout: 90_000 });
+      await fillSend(saved.main);
+      await expect(page.getByText('Sent', { exact: true })).toBeVisible({ timeout: 180_000 });
+      again = await landed(await txHash(page));
+      expect(again.successful, 'the send from the opened safe succeeded on testnet').toBe(true);
+      await button('Back to your safe').click();
+      await expect.poll(() => safeXlm(page), { message: 'exactly 1 XLM less again', timeout: 60_000 }).toBe(before - 20_000_000n);
+      storage.push(...await page.evaluate(() => window.__storageUsed));
+      csp.push(...await page.evaluate(() => window.__cspViolations));
+    });
+
     await test.step('the page stored nothing, contacted only testnet, and broke no CSP rule', async () => {
-      const storage = await page.evaluate(() => window.__storageUsed);
-      const csp = await page.evaluate(() => window.__cspViolations);
       console.log(`storage used: ${JSON.stringify(storage)}\nhosts: ${[...hosts].join(', ')}\nCSP violations: ${JSON.stringify(csp)}`);
       expect(storage, 'no browser storage was used').toEqual([]);
       expect([...hosts].filter((h) => !ALLOWED_HOSTS.has(h)), 'no host outside the allowed list').toEqual([]);
@@ -230,8 +262,9 @@ test('the whole journey on testnet: move, close, nothing left behind, one refuse
       { type: 'move', description: move.hash },
       { type: 'close', description: close.hash },
       { type: 'send', description: spend.hash },
+      { type: 'send after a reload', description: again.hash },
     );
-    console.log(`move ${move.hash}\nclose ${close.hash}\nsend ${spend.hash}`);
+    console.log(`move ${move.hash}\nclose ${close.hash}\nsend ${spend.hash}\nsend after a reload ${again.hash}`);
   } finally {
     saved.main = saved.backup = null;
   }

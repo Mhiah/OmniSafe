@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const dir = new URL('../src/screens/', import.meta.url);
-const SCREENS = ['Connect', 'Assets', 'Keys', 'Review', 'Sign', 'Close', 'Verify', 'Safe', 'ReplaceMain', 'KeyChange'];
+const SCREENS = ['Connect', 'Open', 'Assets', 'Keys', 'Review', 'Sign', 'Close', 'Verify', 'Safe', 'ReplaceMain', 'KeyChange'];
 const count = (src, mark) => (src.match(new RegExp(`className="${mark}[ "]`, 'g')) ?? []).length;
 
 test('every screen marks its intro, details and buttons once, for the desktop layout', () => {

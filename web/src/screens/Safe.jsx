@@ -4,11 +4,12 @@
 // to pay. Each key change is its own screen (ReplaceMain.jsx, KeyChange.jsx).
 import { useId, useRef, useState } from 'react';
 import {
-  faArrowRight, faArrowsRotate, faChevronRight, faCircleCheck, faCircleExclamation, faClock, faFlask, faPaperPlane, faRotateRight, faTriangleExclamation, faWallet,
+  faArrowRight, faArrowsRotate, faChevronRight, faCircleCheck, faCircleExclamation, faClock, faCopy, faFlask, faPaperPlane, faRotateRight, faTriangleExclamation, faWallet,
 } from '@fortawesome/free-solid-svg-icons';
 import { amountText } from '../holdings.js';
 import { leftText, spendCheck } from '../safe.js';
-import { Button, Card, Header, Icon, Notice, Screen, short } from '../ui.jsx';
+import { Button, Card, CardTitle, Header, Icon, Notice, Screen, short } from '../ui.jsx';
+import { AddToken } from './AddToken.jsx';
 import { TxLink } from './tx.jsx';
 import { Confirm, Outcome, RETRY, WordsField, groups, sentence, wordsProblem } from './safe-parts.jsx';
 
@@ -36,12 +37,46 @@ function FeeAccount({ fee, feeKind, suggestion, busy, problem, onUseWallet, onUs
         A safe can't pay its own network fees, so another account pays them, and only that: your main key approves every send.
         {feeKind === 'wallet' && suggestion ? <> Switch your wallet to an account on testnet (<span className="num">{short(suggestion, 4, 4)}</span>, where the last XLM went, if it's yours).</> : null}
         {feeKind === 'wallet' && !suggestion ? ' Switch your wallet to another account on testnet.' : null}
+        {!feeKind ? ' Any funded testnet account works.' : null}
       </p>
       {problem && <p role="alert" className="text-sm text-warn">{sentence(problem)}.</p>}
-      {feeKind === 'test'
-        ? <Button icon={faFlask} busy={busy} busyText="Asking Friendbot…" onClick={onUseTest}>Make a test fee account</Button>
-        : <Button icon={faWallet} busy={busy} busyText="Asking your wallet…" onClick={onUseWallet}>Use my wallet's account</Button>}
+      {feeKind !== 'test' && <Button icon={faWallet} busy={busy === 'wallet'} busyText="Asking your wallet…" disabled={Boolean(busy)} onClick={onUseWallet}>Use my wallet's account</Button>}
+      {feeKind !== 'wallet' && <Button icon={faFlask} busy={busy === 'test'} busyText="Asking Friendbot…" disabled={Boolean(busy)} onClick={onUseTest}>Make a test fee account</Button>}
     </Card>
+  );
+}
+
+/** The safe's own address, in full: with it (or the old account's) the page can open the safe again. */
+function SafeAddress({ safe }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => navigator.clipboard.writeText(safe).then(() => setCopied(true), () => setCopied(false));
+  return (
+    <Card className="gap-2">
+      <CardTitle>Your safe's address</CardTitle>
+      <span className="num break-all" aria-label="Safe address">{safe}</span>
+      <p className="text-sm text-muted">Write it down beside your 24 words. It opens this safe again after a reload, or on another computer.</p>
+      <Button fit icon={copied ? faCircleCheck : faCopy} className="self-start" onClick={copy}>{copied ? 'Copied' : 'Copy the address'}</Button>
+    </Card>
+  );
+}
+
+/** For a safe made earlier: what testnet couldn't say about it, and an old account that is still open. */
+function OpenedNotes({ opened }) {
+  return (
+    <>
+      {opened.oldOpen && (
+        <Notice icon={faTriangleExclamation} title="The old account is still open">
+          <span className="num">{short(opened.owner, 4, 4)}</span> still exists on testnet, so anything left in it is not in this safe. This page can't close it after a reload yet.
+        </Notice>
+      )}
+      {(!opened.listed || opened.unread > 0) && (
+        <p className="text-sm text-muted">
+          {!opened.listed
+            ? `Testnet couldn't say which tokens moved in, so only XLM is listed. Add the others by contract ID${opened.owner ? '' : ', or open this safe with the old account\'s address'}.`
+            : `${opened.unread === 1 ? '1 token that moved in could' : `${opened.unread} tokens that moved in could`} not be read just now. Add it by contract ID, or open the safe again.`}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -85,9 +120,11 @@ function SafeKeys({ keys, pending, disabled, onReplaceMain, onChangeBackup, onRe
  * keys: the safe's key fingerprints as hex ({ main, backup }), or null.
  * fee: the fee account's address, or null; feeKind: 'test' or 'wallet'.
  * tx: the page's hold on one send. onSend({ contract, amount, to, words })
- * starts a send; the words go no further than preparing it.
+ * starts a send; the words go no further than preparing it. opened: null
+ * after a move, or { owner, oldOpen, listed, unread } for a safe made
+ * earlier (open.js); onBack then leaves it.
  */
-export function Safe({ safe, accountKind, balances, keys, pending, loading, error, fee, feeKind, feeBusy, feeProblem, suggestion, tx, sent, onUseWallet, onUseTest, onRefresh, onSend, onSendMore, onCheckAgain, onReplaceMain, onChangeBackup, onRecover }) {
+export function Safe({ safe, accountKind, balances, keys, pending, loading, error, fee, feeKind, feeBusy, feeProblem, suggestion, tx, sent, opened = null, onBack, onAddToken, onUseWallet, onUseTest, onRefresh, onSend, onSendMore, onCheckAgain, onReplaceMain, onChangeBackup, onRecover }) {
   const [mode, setMode] = useState('home');
   const [contract, setContract] = useState('');
   const [amount, setAmount] = useState('');
@@ -124,11 +161,11 @@ export function Safe({ safe, accountKind, balances, keys, pending, loading, erro
 
   return (
     <Screen label="Your safe">
-      <Header onBack={sending && !inFlight ? back : null} backLabel="Back to your safe" accountKind={accountKind} address={safe} />
+      <Header onBack={sending ? (inFlight ? null : back) : opened ? onBack : null} backLabel={sending ? 'Back to your safe' : 'Back to the start'} accountKind={accountKind} address={safe} />
 
       <div className="s-intro flex flex-col gap-1">
         <h2 className="text-h2 font-semibold">{sending ? 'Send from your safe' : 'Your safe'}</h2>
-        {!sending && !pending?.recovery && <p className="text-muted">Everything from the old account is here, held by your ML-DSA-87 keys.</p>}
+        {!sending && !pending?.recovery && <p className="text-muted">{opened ? 'Read from testnet just now. Only its ML-DSA-87 keys can spend what it holds.' : 'Everything from the old account is here, held by your ML-DSA-87 keys.'}</p>}
       </div>
 
       <div className="s-body">
@@ -142,6 +179,7 @@ export function Safe({ safe, accountKind, balances, keys, pending, loading, erro
                 Didn't start it? Stop it with your main key, below.
               </Notice>
             )}
+            {opened && <OpenedNotes opened={opened} />}
             <Card flush aria-busy={loading || undefined} className={loading ? 'opacity-50' : ''}>
               <ul className="m-0 list-none p-0" aria-label="What the safe holds">
                 {balances.map((b) => (
@@ -154,6 +192,12 @@ export function Safe({ safe, accountKind, balances, keys, pending, loading, erro
             </Card>
             <FeeAccount fee={fee} feeKind={feeKind} suggestion={suggestion} busy={feeBusy} problem={feeProblem} onUseWallet={onUseWallet} onUseTest={onUseTest} />
             <SafeKeys keys={keys} pending={pending} disabled={!fee || loading || !keys} onReplaceMain={onReplaceMain} onChangeBackup={onChangeBackup} onRecover={onRecover} />
+            <details className="group">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-medium text-accent-ink [&::-webkit-details-marker]:hidden">
+                <Icon icon={faChevronRight} className="text-sm transition-transform group-open:rotate-90" />A token is missing? Add it
+              </summary>
+              <div className="pt-1 pb-2"><AddToken label="Token contract ID" onAdd={onAddToken} /></div>
+            </details>
           </>
         )}
 
@@ -201,7 +245,8 @@ export function Safe({ safe, accountKind, balances, keys, pending, loading, erro
 
       <span className="flex-1" />
       <div className="s-act flex flex-col gap-2.5">
-        {!sending && balances && <Button primary icon={faPaperPlane} disabled={!fee || loading} onClick={() => setMode('send')}>Send</Button>}
+        {!sending && balances && <Button primary icon={faPaperPlane} disabled={!fee || loading} onClick={() => setMode('send')} aria-describedby={fee ? undefined : `${ids.what}-why`}>Send</Button>}
+        {!sending && balances && !fee && <small id={`${ids.what}-why`} className="text-center text-sm text-muted">Choose who pays the fees first.</small>}
         {!sending && (error || balances) && <Button icon={faArrowsRotate} busy={loading} busyText="Reading…" onClick={onRefresh}>Read the safe again</Button>}
         {sending && status === 'SUCCESS' && <Button primary icon={faArrowRight} onClick={() => { onSendMore(); setMode('home'); setAmount(''); setTo(''); }}>Back to your safe</Button>}
         {sending && status === 'UNKNOWN' && <Button icon={faArrowsRotate} busy={tx.checking} busyText="Asking testnet…" onClick={onCheckAgain}>Check again</Button>}
@@ -217,6 +262,7 @@ export function Safe({ safe, accountKind, balances, keys, pending, loading, erro
             <p className="text-sm text-muted">Check the address: what's sent to the wrong one can't be called back.</p>
           </Confirm>
         )}
+        {!sending && balances && <SafeAddress safe={safe} />}
         {!sending && <small className="text-center text-sm text-muted">Testnet only. Not audited.</small>}
       </div>
     </Screen>

@@ -1,6 +1,6 @@
 // Screen 1, Connect: two ways in, a real wallet or a labelled test account.
 // Pattern: affectUI Checkpoints, rebuilt as a quiet numbered line of steps.
-import { faCircleInfo, faCode, faTriangleExclamation, faVial, faWallet } from '@fortawesome/free-solid-svg-icons';
+import { faCircleInfo, faCode, faFolderOpen, faTriangleExclamation, faVial, faWallet } from '@fortawesome/free-solid-svg-icons';
 import { Button, Card, CardTitle, Icon, Logo, Notice, Screen, TestnetPill } from '../ui.jsx';
 
 const STEPS = [
@@ -14,7 +14,7 @@ export const SOURCE_URL = 'https://github.com/Mhiah/OmniSafe';
 /**
  * busy: null, 'wallet' or 'test'. error: a sentence to show, or null.
  */
-export function Connect({ busy = null, error = null, onWallet, onTest }) {
+export function Connect({ busy = null, error = null, onWallet, onTest, onOpen }) {
   return (
     <Screen label="Connect">
       <header className="s-head flex min-h-11 items-center gap-3">
@@ -40,6 +40,9 @@ export function Connect({ busy = null, error = null, onWallet, onTest }) {
         <Button icon={faVial} busy={busy === 'test'} busyText="Making a test account…" disabled={busy !== null} onClick={onTest}>
           Try it with a test account
         </Button>
+        <button type="button" disabled={busy !== null} onClick={onOpen} className="inline-flex min-h-11 items-center justify-center gap-2 font-medium text-accent-ink disabled:opacity-60">
+          <Icon icon={faFolderOpen} />Already have a safe? Open it
+        </button>
       </div>
 
       <div className="s-body">

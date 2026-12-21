@@ -4,8 +4,8 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { Account, Address, Contract, Keypair, Networks, Operation, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
 import {
-  NULL_ACCOUNT, TIME_LIMIT, TxError, codeKey, horizon, instanceKey, ledgersLeft, lookUpTransaction, memoRequired, newKey, prepareCall, prepareClassic, prepareSafeCall, read, rpcServer, safeTransferOp,
-  sendAndWait, simulateReady, sourceAccount, tokenBalance, useClock, useRpcServer, walletSigner, xlmToken,
+  NULL_ACCOUNT, TIME_LIMIT, TxError, codeKey, horizon, instanceKey, ledgersLeft, lookUpTransaction, memoRequired, migratedEvents, newKey, prepareCall, prepareClassic, prepareSafeCall, read, rpcServer, safeTransferOp,
+  sendAndWait, simulateReady, sourceAccount, tokenBalance, useClock, useRpcServer, walletSigner, wasmHashOf, xlmToken,
 } from '../lib/omnisafe.mjs';
 
 const real = rpcServer;
@@ -48,6 +48,42 @@ const ok = () => ({
 const needsRestore = () => ({ ...ok(), restorePreamble: { minResourceFee: '5000', transactionData: new SorobanDataBuilder() } });
 const tx = (signer) => new TransactionBuilder(new Account(signer.publicKey(), '100'), { fee: '100', networkPassphrase: Networks.TESTNET })
   .addOperation(new Contract(xlmToken()).call('decimals')).setTimeout(60).build();
+
+// Two contracts' records exactly as testnet's RPC returned them on
+// 2026-12-21: a safe made by the web app, and XLM's own token contract.
+const SAFE_RECORD = 'AAAABgAAAAAAAAAB9oxXwOGHqfHS/+0ZMxDuzBT+GxZMs2hTSNG7/NIkMt8AAAAUAAAAAQAAABMAAAAAekIOsW63tY2TlQPBhyABPz059xrHegF7z7fxJis9oJUAAAABAAAABgAAABAAAAABAAAAAQAAAA8AAAAJQmFja3VwS2V5AAAAAAAADQAAACCCt9eijJBRPJoZeKeOqYcRG0M6TeNmmNrciIq8z9ZDvgAAABAAAAABAAAAAQAAAA8AAAANQmFja3VwUmVhZHlBdAAAAAAAAAUAAAAAAAAAAAAAABAAAAABAAAAAQAAAA8AAAAHTWFpbktleQAAAAANAAAAIK/5xKk4iUNCKEXYxfzgtAmQjafE5AOjE9bfxsLvOdjNAAAAEAAAAAEAAAABAAAADwAAAAVOb25jZQAAAAAAAAUAAAAAAAAAAAAAABAAAAABAAAAAQAAAA8AAAANUmVjb3ZlcnlEZWxheQAAAAAAAAUAAAAAAAk6gAAAABAAAAABAAAAAQAAAA8AAAAPUmVjb3ZlcnlSZWFkeUF0AAAAAAUAAAAAAAAAAA==';
+const XLM_RECORD = 'AAAABgAAAAAAAAAB15KLcsJwPM/q9+uf9O9NUEpVqLl5/JtFDqLIQrTRzmEAAAAUAAAAAQAAABMAAAABAAAAAQAAAAIAAAAPAAAACE1FVEFEQVRBAAAAEQAAAAEAAAADAAAADwAAAAdkZWNpbWFsAAAAAAMAAAAHAAAADwAAAARuYW1lAAAADgAAAAZuYXRpdmUAAAAAAA8AAAAGc3ltYm9sAAAAAAAOAAAABm5hdGl2ZQAAAAAAEAAAAAEAAAABAAAADwAAAAlBc3NldEluZm8AAAAAAAAQAAAAAQAAAAEAAAAPAAAABk5hdGl2ZQAA';
+
+test('a contract\'s code hash is read from its record; an asset\'s own contract has none, and an empty address is null', async () => {
+  const entry = (b64) => [{ val: xdr.LedgerEntryData.fromXDR(b64, 'base64') }];
+  useRpcServer(fakeServer({ entries: entry(SAFE_RECORD) }));
+  assert.equal(await wasmHashOf(xlmToken()), '7a420eb16eb7b58d939503c18720013f3d39f71ac77a017bcfb7f1262b3da095', 'the released safe, deployments/testnet.json');
+  useRpcServer(fakeServer({ entries: entry(XLM_RECORD) }));
+  assert.equal(await wasmHashOf(xlmToken()), '');
+  useRpcServer(fakeServer({ entries: [] }));
+  assert.equal(await wasmHashOf(xlmToken()), null);
+});
+
+test('the search for a safe\'s move covers every ledger RPC keeps, newest first, and stops once found', async () => {
+  const mover = StrKey.encodeContract(new Uint8Array(32).fill(1));
+  const safe = StrKey.encodeContract(new Uint8Array(32).fill(2));
+  const owner = Keypair.random().publicKey();
+  const event = { ledger: 95_000, topic: [xdr.ScVal.scvSymbol('migrated'), new Address(owner).toScVal(), new Address(safe).toScVal()], value: nativeToScVal({ moved: [] }) };
+  const server = (at) => {
+    const starts = [];
+    return { starts, getHealth: async () => ({ oldestLedger: 5, latestLedger: 121_000 }), getEvents: async ({ startLedger }) => { starts.push(startLedger); return { events: at !== null && at >= startLedger && at < startLedger + 10_000 ? [event] : [] }; } };
+  };
+  const all = server(null);
+  useRpcServer(all);
+  assert.deepEqual(await migratedEvents(mover, safe), []);
+  assert.deepEqual([...all.starts].sort((a, b) => b - a), all.starts, 'newest first');
+  all.starts.forEach((s, i) => assert.ok((i ? all.starts[i - 1] : 121_001) - s <= 10_000, 'no gap between parts'));
+  assert.equal(all.starts.at(-1), 15, 'to the oldest ledger, less a small margin');
+  const found = server(95_000);
+  useRpcServer(found);
+  assert.deepEqual(await migratedEvents(mover, safe), [{ topic: ['migrated', owner, safe], value: { moved: [] } }]);
+  assert.equal(found.starts.length, 4, 'one batch was enough');
+});
 
 test('a simulation that needs a restore sends the restore first, then simulates again', async () => {
   const fake = fakeServer({ sims: [needsRestore(), ok()] });

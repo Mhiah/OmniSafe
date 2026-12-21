@@ -914,6 +914,47 @@ export async function safeState(safe, reader) {
 }
 
 /**
+ * The hash of the code `contract` runs, as hex: null if nothing is at that
+ * address, '' if it runs no uploaded code (a classic asset's own contract).
+ */
+export async function wasmHashOf(contract) {
+  const { entries } = await rpcServer.getLedgerEntries(instanceKey(contract));
+  if (!entries.length) return null;
+  const { executable } = entries[0].val.contractData.val.instance;
+  return executable.type === 'contractExecutableWasm' ? toHex(executable.wasmHash.value) : '';
+}
+
+/**
+ * The `migrated` events about `safe` that `mover` published, decoded, newest
+ * first. RPC keeps events for about a week and searches 10,000 ledgers a
+ * request, so this asks for the whole window in parts, four at a time.
+ */
+export async function migratedEvents(mover, safe) {
+  const SPAN = 10_000;
+  const { oldestLedger, latestLedger } = await rpcServer.getHealth();
+  const parts = [];
+  for (let end = latestLedger; end > oldestLedger; end -= SPAN) parts.push(Math.max(end - SPAN + 1, oldestLedger + 10));
+  const filters = [{ type: 'contract', contractIds: [mover], topics: [['*', '*', new Address(safe).toScVal().toXDR('base64')]] }];
+  for (let i = 0; i < parts.length; i += 4) {
+    const found = await Promise.all(parts.slice(i, i + 4).filter((s) => s <= latestLedger).map((startLedger) => rpcServer.getEvents({ startLedger, filters, limit: 10 })));
+    const events = found.flatMap((r) => r.events).sort((a, b) => b.ledger - a.ledger);
+    if (events.length) return events.map((e) => ({ topic: e.topic.map((t) => String(scValToNative(t))), value: scValToNative(e.value) }));
+  }
+  return [];
+}
+
+/** `publicKey`'s operations from Horizon, newest first, up to `pages` × 200. Works for a closed account too. */
+export async function operationsOf(publicKey, { pages = 5 } = {}) {
+  const all = [];
+  let page = await horizon.operations().forAccount(publicKey).order('desc').limit(200).call();
+  for (let i = 1; ; i++) {
+    all.push(...page.records);
+    if (page.records.length < 200 || i >= pages) return all;
+    page = await page.next();
+  }
+}
+
+/**
  * The safe's `rotate` call: `newKey`'s public key and its signature over
  * keyMessage(safe, 'rotate', nonce, its fingerprint), at the safe's current
  * `nonce`. The current main key approves the call itself (prepareSafeCall or
