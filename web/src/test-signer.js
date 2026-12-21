@@ -6,6 +6,7 @@
 import { Keypair, TransactionBuilder } from '@stellar/stellar-sdk';
 import { TESTNET, fund as friendbot } from '../../scripts/lib/omnisafe.mjs';
 import { checkedSigner } from './wallet.js';
+import { giveTestTokens, makeMakers } from './test-tokens.js';
 
 /** Makes and funds a test account. Returns { address, kind: 'test', signer }. */
 export async function createTestAccount({ fund = friendbot, random = () => Keypair.random() } = {}) {
@@ -18,4 +19,28 @@ export async function createTestAccount({ fund = friendbot, random = () => Keypa
     return tx.toXDR();
   });
   return { address, kind: 'test', signer };
+}
+
+/**
+ * The test account "Try it" starts with: it also holds the test tokens
+ * (test-tokens.js). Adds { sorobanTokens, tokens: 'made' | 'failed' }. If the
+ * tokens can't all be made within `limitMs`, a new account with only XLM is
+ * used instead: one that has some of them might not be able to move.
+ */
+export async function createTestAccountWithTokens({ fund, makers = makeMakers, give = giveTestTokens, limitMs = 60_000, onStage = () => {} } = {}) {
+  onStage('fund');
+  const helpers = makers(); // funded beside the account, to save the wait
+  helpers.catch(() => {}); // a failure is dealt with below
+  const account = await createTestAccount({ fund });
+  onStage('tokens');
+  let timer;
+  const tooLong = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('making the test tokens took too long')), limitMs); });
+  try {
+    return { ...account, sorobanTokens: await Promise.race([helpers.then((h) => give(account.signer, h)), tooLong]), tokens: 'made' };
+  } catch {
+    onStage('fund');
+    return { ...(await createTestAccount({ fund })), sorobanTokens: [], tokens: 'failed' };
+  } finally {
+    clearTimeout(timer);
+  }
 }

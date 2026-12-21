@@ -11,8 +11,9 @@ const sentence = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 /**
  * view: holdingsView() or null while loading. error: a sentence or null.
  * onAddToken(id) returns a problem sentence, or null once added.
+ * testTokens: 'made' or 'failed' for a test account, else null.
  */
-export function Assets({ address, accountKind, view, loading, error, blockedReason, onBack, onRefresh, onFund, funding, onAddToken, onNext }) {
+export function Assets({ address, accountKind, testTokens = null, view, loading, error, blockedReason, onBack, onRefresh, onFund, funding, onAddToken, onNext }) {
   return (
     <Screen label="What your account holds">
       <Header onBack={onBack} backLabel="Back: use another account" accountKind={accountKind} address={address} />
@@ -59,7 +60,9 @@ export function Assets({ address, accountKind, view, loading, error, blockedReas
                 ))}
               </ul>
             </Card>
-            {view.onlyXlm && <p className="text-sm text-muted">Only XLM so far. If you hold a token that lives only on Soroban, add it below so it moves too.</p>}
+            {testTokens === 'made' && <p className="text-sm text-muted">TUSD and TEUR are ordinary Stellar tokens. DSOR lives only on Soroban, where no account listing shows it, so this page added it by its contract ID, as you would below with your own account.</p>}
+            {testTokens === 'failed' && <p className="text-sm text-muted">The three test tokens couldn't be made just now, so this account holds only XLM. The move works the same way.</p>}
+            {view.onlyXlm && !testTokens && <p className="text-sm text-muted">Only XLM so far. If you hold a token that lives only on Soroban, add it below so it moves too.</p>}
 
             <Card className="gap-1">
               <div className="flex items-baseline gap-3">

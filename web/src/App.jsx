@@ -13,7 +13,7 @@ import { createKeyStore, wipeOnLeave, withKeyFromWords } from './keys.js';
 import dep from '../../deployments/testnet.json' with { type: 'json' };
 import { blockedBy, initialState, next } from './flow.js';
 import { connectWallet, WalletError } from './wallet.js';
-import { createTestAccount } from './test-signer.js';
+import { createTestAccount, createTestAccountWithTokens } from './test-signer.js';
 import { amountText, contractIdProblem, holdingsView } from './holdings.js';
 import { Connect } from './screens/Connect.jsx';
 import { Open } from './screens/Open.jsx';
@@ -142,6 +142,7 @@ export function App({ keyStore }) {
   const [state, dispatch] = useReducer(next, undefined, initialState);
   const account = useRef(null);
   const [busy, setBusy] = useState(null);
+  const [testStage, setTestStage] = useState(null); // 'fund' or 'tokens', while a test account is made
   const [error, setError] = useState(null);
   const [holdings, setHoldings] = useState({ view: null, loading: false, error: null, funding: false });
   const [sorobanTokens, setSorobanTokens] = useState([]);
@@ -205,6 +206,7 @@ export function App({ keyStore }) {
     setError(null);
     try {
       account.current = await make();
+      setSorobanTokens(account.current.sorobanTokens ?? []); // a test account's own; a wallet's are added by hand
       dispatch({ type: 'connected', address: account.current.address });
       dispatch({ type: 'open', step: 'assets' });
     } catch (e) {
@@ -626,7 +628,7 @@ export function App({ keyStore }) {
   }
 
   if (state.step === 'connect') {
-    return <Connect busy={busy} error={error} onWallet={() => connectWith('wallet', () => kit().then(connectWallet))} onTest={() => connectWith('test', () => createTestAccount())} onOpen={() => { setError(null); setOpening({ ...NO_OPENING, asked: true }); }} />;
+    return <Connect busy={busy} testStage={testStage} error={error} onWallet={() => connectWith('wallet', () => kit().then(connectWallet))} onTest={() => connectWith('test', () => createTestAccountWithTokens({ onStage: setTestStage }))} onOpen={() => { setError(null); setOpening({ ...NO_OPENING, asked: true }); }} />;
   }
 
   if (state.step === 'assets') {
@@ -634,6 +636,7 @@ export function App({ keyStore }) {
       <Assets
         address={state.address}
         accountKind={account.current?.kind}
+        testTokens={account.current?.tokens ?? null}
         view={holdings.view}
         loading={holdings.loading}
         error={holdings.error}

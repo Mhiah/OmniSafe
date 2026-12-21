@@ -9,7 +9,7 @@
 
 **Move everything in an existing Stellar account into a post-quantum account, in one signature.**
 
-**Try it: [omnisafe.myacxt.site](https://omnisafe.myacxt.site)** (testnet; the test account it offers needs no wallet).
+**Try it: [omnisafe.myacxt.site](https://omnisafe.myacxt.site)** (testnet; the test account it offers needs no wallet, and holds XLM and three test tokens).
 
 **The result:** on testnet, an existing account holding XLM, two classic
 tokens and a token that lives only on Soroban signed **once**. Everything it
@@ -730,7 +730,7 @@ They cover 95.2% of the lines of the two crates
 ([`docs/coverage-sdk.json`](docs/coverage-sdk.json)), measured apart from the
 contracts. What they don't reach is mostly text for rare answers.
 
-`npm test` runs 147 offline tests: 49 of the JavaScript client and 98 of the web app's step flow, key handling, wallet connection, holdings view, review, signing, close, check, safe, security headers, site files and desktop layout (`npm run test:web` runs only those 88). The client tests cover:
+`npm test` runs 151 offline tests: 49 of the JavaScript client and 102 of the web app's step flow, key handling, wallet connection, holdings view, review, signing, close, check, safe, security headers, site files and desktop layout (`npm run test:web` runs only those 88). The client tests cover:
 - ML-DSA-87 key and signature sizes, the `omnisafe/v1` context, a flipped bit failing, and the signed messages (setup, rotate, backup change and its cancel) matching the same vectors the Rust tests check.
 - The safe's `rotate` call (`rotateOp`, used to replace the main key) carries exactly the new key and its signature, which is valid at the safe's current nonce and at no other. The backup change and recovery calls (start, stop, finish) carry exactly the keys and signatures the safe checks, at its nonce: a stop is signed over the waiting key's fingerprint, and a recovery by both the backup key and the new key; a call that should ask no approval is refused if it asks the fee account for one.
 - Balances parse exactly, including the largest possible classic balance, which floating point would round.
@@ -756,6 +756,7 @@ The web app tests (`web/test/`) cover:
 - The check (`web/src/verify.js`, screen 7), built on the same [migration record](#migration-records) as `npm run demo`: a complete move and close says nothing was left behind, with every XLM accounted for; one unit of a Soroban token at the old address, an old account still open (its classic tokens then read, not assumed), a token short in the safe, or XLM off by one stroop each says no, in a plain sentence; and the record to download holds public data only and refuses a secret key or a bad hash.
 - The safe (`web/src/safe.js`, screen 8): its balances are exact, XLM first; fees are paid by a G account that is neither the closed old account nor the safe; a send is exact, never more than the safe holds, with the token's decimal places, to a G or C address other than the safe (an M address is refused for now); and typed words are matched to the safe's keys by fingerprint, so the backup key's words, or any other key's, are refused before anything is signed; and only the current main key's words replace the main key, with a new key that is neither of the safe's keys; each time-locked change is started and stopped only by its own key (a backup change by the main key, stopped by the backup key; a recovery by the backup key, stopped by the main key); a change counts as done only when testnet's state, read back, shows it; and a waiting change is ready only a few seconds after its time, with the time left said in words.
 - The security headers (`web/test/headers.test.mjs`): the Content-Security-Policy in `web/index.html` and the one `vercel.json` sends are the same, the header adding only what a page can't set itself (no framing, HTTPS only); scripts come from the site only, with no inline scripts or eval; the page may contact only the testnet RPC, Horizon and Friendbot; fonts come from the site; and the other headers (HSTS, no sniffing, no framing, no referrer, camera, microphone, location, payment and USB off) are sent.
+- The test account (`web/src/test-tokens.js`, `web/src/test-signer.js`, against a stand-in network): it gets two classic tokens, TUSD and TEUR, and DSOR, which lives only on Soroban, all made fresh by throwaway accounts whose secrets are never handed out; if any of them can't be made within a minute, a new account with only XLM is used and the page says so, never one that has some of them;
 - Opening a safe again (`web/src/open.js`, against a stand-in testnet): the old account's address or the safe's own finds the safe and every token the move named; only a contract running exactly the released safe code is opened; a typed secret key is refused with a warning; when testnet no longer says what moved in, the safe still opens and says so; and no step of a move can run beside an opened safe. Also checked on testnet on 2026-12-21: the browser journey reloads the page, opens the same safe both ways, and sends from it; and a separate run opened a safe holding a token while its old account was still open and a recovery was waiting, both ways, saw all three, and finished the recovery from the page ([`74b6fe5a…`](https://stellar.expert/explorer/testnet/tx/74b6fe5a00d7512d7220484b7e48cdf76cb4469d1c72ddda4c6898d390aed329));
 - The site files (`web/test/site.test.mjs`): the page has its link-preview tags, with the full address of a 1200 × 630 preview image that exists, plus its tab and home-screen icons, the tab icon being exactly the logo in `web/src/logo.js`; and Vercel builds `site/` with `npm run build:site`, leaving out esbuild's metafile, while only files with a content hash in their name are cached for good.
 
@@ -968,7 +969,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 109 tests, about 4 minutes with the first build
 npm install
-npm test                 # 147 offline tests
+npm test                 # 151 offline tests
 ```
 
 The web app was built screen by screen (plan in
@@ -1047,13 +1048,14 @@ npm run dev:web          # builds web/dist and serves http://127.0.0.1:8790
 An end-to-end test drives the built page in a real browser (Playwright
 1.66.0, headless Chromium, a phone-sized window) through the whole journey
 on testnet with the page's own test account
-([`web/e2e/journey.spec.mjs`](web/e2e/journey.spec.mjs)). It makes and saves
+([`web/e2e/journey.spec.mjs`](web/e2e/journey.spec.mjs)), which holds XLM,
+two classic tokens and one that lives only on Soroban. It makes and saves
 both keys, signs the move, closes the old account into Friendbot, and waits
-for the page to say nothing was left behind. Then from the safe it tries a
+for the page to say nothing was left behind, for all four assets. Then from the safe it tries a
 send with the backup key's words, which is refused before signing, and a
 send of 1 XLM with the main key's words. It reloads the page, opens the same
 safe again by its own address and by the closed account's (and is refused for
-a contract that isn't a safe), and sends 1 XLM more. It also asks Horizon
+a contract that isn't a safe), and sends 1 of the Soroban-only token. It also asks Horizon
 itself, not the page, whether:
 
 - the move, the close and both sends succeeded;
@@ -1326,7 +1328,7 @@ times); a check that still can't run counts as a failure. Its output on
 
 2. The tests pass
    PASS  cargo test: every contract, SDK and command-line test passes (109 passed)
-   PASS  npm test: every client test passes (147 passed)
+   PASS  npm test: every client test passes (151 passed)
 
 3. Testnet runs exactly that code, built and attested by GitHub
    PASS  the deployed mover has the mover hash (CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A)

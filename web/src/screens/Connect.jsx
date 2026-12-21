@@ -12,9 +12,9 @@ const STEPS = [
 export const SOURCE_URL = 'https://github.com/Mhiah/OmniSafe';
 
 /**
- * busy: null, 'wallet' or 'test'. error: a sentence to show, or null.
+ * busy: null, 'wallet' or 'test'; testStage: 'fund' or 'tokens' while a test account is made. error: a sentence to show, or null.
  */
-export function Connect({ busy = null, error = null, onWallet, onTest, onOpen }) {
+export function Connect({ busy = null, testStage = null, error = null, onWallet, onTest, onOpen }) {
   return (
     <Screen label="Connect">
       <header className="s-head flex min-h-11 items-center gap-3">
@@ -37,9 +37,12 @@ export function Connect({ busy = null, error = null, onWallet, onTest, onOpen })
         <Button primary icon={faWallet} busy={busy === 'wallet'} busyText="Waiting for your wallet…" disabled={busy !== null} onClick={onWallet}>
           Connect wallet
         </Button>
-        <Button icon={faVial} busy={busy === 'test'} busyText="Making a test account…" disabled={busy !== null} onClick={onTest}>
+        <Button icon={faVial} busy={busy === 'test'} busyText={testStage === 'tokens' ? 'Adding three test tokens…' : 'Making a test account…'} disabled={busy !== null} onClick={onTest}>
           Try it with a test account
         </Button>
+        <small role="status" className="text-center text-sm text-muted">
+          {busy === 'test' ? 'Real testnet transactions, so this takes about 20 seconds.' : 'No wallet needed. It comes with XLM and three test tokens.'}
+        </small>
         <button type="button" disabled={busy !== null} onClick={onOpen} className="inline-flex min-h-11 items-center justify-center gap-2 font-medium text-accent-ink disabled:opacity-60">
           <Icon icon={faFolderOpen} />Already have a safe? Open it
         </button>

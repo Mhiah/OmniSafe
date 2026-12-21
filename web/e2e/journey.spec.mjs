@@ -15,6 +15,8 @@ import { test, expect } from '@playwright/test';
 import { horizon } from '../../scripts/lib/omnisafe.mjs';
 
 const SEND = '1';
+// What the page's test account starts with besides XLM (web/src/test-tokens.js).
+const TOKENS = ['TUSD 250.0000000', 'TEUR 90.0000000', 'DSOR 1,234.5678901'];
 
 /** Sets a field's value as typing would, without the value appearing in Playwright's step names. */
 const typeSecret = (field, text) => field.evaluate((el, v) => {
@@ -120,6 +122,8 @@ test('the whole journey on testnet: move, close, nothing left behind, one refuse
     await test.step('connect: the test account, funded by Friendbot', async () => {
       await button('Try it with a test account').click();
       await expect(button('Next: make your keys')).toBeEnabled({ timeout: 90_000 });
+      const rows = await page.getByRole('listitem').filter({ hasText: /TUSD|TEUR|DSOR/ }).allInnerTexts();
+      expect(rows.map((r) => r.replace(/\s+/g, ' ').replace(/ ?(trustline|Soroban token)/, '')).sort(), 'the three test tokens are listed').toEqual([...TOKENS].sort());
       await button('Next: make your keys').click();
     });
 
@@ -171,20 +175,29 @@ test('the whole journey on testnet: move, close, nothing left behind, one refuse
     await test.step('check: nothing left behind, read back from testnet', async () => {
       await expect(page.getByText('Nothing left behind', { exact: true })).toBeVisible({ timeout: 90_000 });
       await expect(page.getByText('Something was left behind')).toHaveCount(0);
+      const rows = page.getByRole('list', { name: 'Each asset, before and after' }).getByRole('listitem');
+      await expect(rows, 'XLM and the three tokens').toHaveCount(4);
+      await expect(rows.getByLabel('All moved', { exact: true })).toHaveCount(4);
       await button('Next: open your safe').click();
     });
 
     const to = (await horizon.operations().forTransaction(close.hash).call()).records.find((o) => o.type === 'account_merge').into;
     let before;
+    const holdsTokens = (tokens) => expect.poll(async () => {
+      const rows = await page.getByRole('list', { name: 'What the safe holds' }).getByRole('listitem').allInnerTexts();
+      return rows.map((r) => r.replace(/\s+/g, ' ').trim()).filter((r) => !r.startsWith('XLM')).sort();
+    }, { message: 'the safe holds every token', timeout: 60_000 }).toEqual([...tokens].sort());
     await test.step('safe: a test fee account pays the fees', async () => {
       await button('Make a test fee account').click();
       await expect(button('Send')).toBeEnabled({ timeout: 90_000 });
       before = await safeXlm(page);
       expect(before > 10_000_000n, 'the safe holds the moved XLM').toBe(true);
+      await holdsTokens(TOKENS);
     });
 
-    const fillSend = async (words) => {
+    const fillSend = async (words, what = 'XLM') => {
       await button('Send').click();
+      await page.getByLabel('What to send').selectOption({ label: what });
       await page.getByRole('textbox', { name: 'Amount', exact: true }).fill(SEND);
       await page.getByRole('textbox', { name: 'To', exact: true }).fill(to);
       await typeSecret(page.getByLabel("Your main key's 24 words"), words);
@@ -235,18 +248,21 @@ test('the whole journey on testnet: move, close, nothing left behind, one refuse
       await button('Back to the start').click();
       await open(safe);
       await expect.poll(() => safeXlm(page), { message: 'opened by its own address, it holds the same', timeout: 60_000 }).toBe(before - 10_000_000n);
+      await holdsTokens(TOKENS);
       await button('Back to the start').click();
       await open(move.source_account);
       await expect.poll(() => safeXlm(page), { message: 'opened by the closed account\'s address, it holds the same', timeout: 60_000 }).toBe(before - 10_000_000n);
       expect((await page.getByLabel('Safe address', { exact: true }).textContent()).trim(), 'the same safe').toBe(safe);
       await button('Make a test fee account').click();
       await expect(button('Send')).toBeEnabled({ timeout: 90_000 });
-      await fillSend(saved.main);
+      await holdsTokens(TOKENS);
+      await fillSend(saved.main, 'DSOR'); // the token that lives only on Soroban
       await expect(page.getByText('Sent', { exact: true })).toBeVisible({ timeout: 180_000 });
       again = await landed(await txHash(page));
       expect(again.successful, 'the send from the opened safe succeeded on testnet').toBe(true);
       await button('Back to your safe').click();
-      await expect.poll(() => safeXlm(page), { message: 'exactly 1 XLM less again', timeout: 60_000 }).toBe(before - 20_000_000n);
+      await holdsTokens(TOKENS.map((t) => (t.startsWith('DSOR') ? 'DSOR 1,233.5678901' : t)));
+      expect(await safeXlm(page), 'and the XLM is untouched').toBe(before - 10_000_000n);
       storage.push(...await page.evaluate(() => window.__storageUsed));
       csp.push(...await page.evaluate(() => window.__cspViolations));
     });

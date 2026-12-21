@@ -46,8 +46,8 @@
 > client, which recheck every amount, fee and signature in a record. 67 tests,
 > 95.2% of lines. Before and after, decisions and limits: [RUST-SDK.md](RUST-SDK.md).
 >
-> **Results on 2026-12-17:** `cargo test` 109/109 (42 contracts, 67 SDK and command line; 2026-12-18), `npm test` 147/147 (49 client,
-> 98 web app; 2026-12-21), `npm run e2e:web` 2/2 on testnet (2026-12-21), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
+> **Results on 2026-12-17:** `cargo test` 109/109 (42 contracts, 67 SDK and command line; 2026-12-18), `npm test` 151/151 (49 client,
+> 102 web app; 2026-12-21), `npm run e2e:web` 2/2 on testnet (2026-12-21), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
 > replay 3/3, wallet spike 7/7 with Freighter and 7/7 with the test signer,
 > Scout 29 findings all reviewed (3 are "soroban-sdk 30.1.0 is out", accepted for that version only), `npm run verify` 18/18 (2026-12-18), CI green.
 >
@@ -151,6 +151,11 @@
 > Starting either change cost 0.09 to 0.1 XLM in fees, about 17 times a
 > rotate: not looked into yet, for step 6. Your safe with a recovery waiting
 > is 3 px over 844 at 390 px (31 px at 320); everything else fits.
+>
+> **The test account holds tokens** (2026-12-21): TUSD, TEUR and DSOR
+> (`web/src/test-tokens.js`), made in 15 to 20 seconds from the demo token
+> code already on testnet, whose lifetime ends about 2027-03-17 unless
+> extended. If they can't be made, the page starts with XLM only.
 >
 > **A safe can be opened again** (2026-12-21): `web/src/open.js`,
 > `web/src/screens/Open.jsx`, and `wasmHashOf`, `migratedEvents` and
