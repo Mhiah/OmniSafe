@@ -4,7 +4,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { Account, Address, Asset, Contract, Keypair, Networks, Operation, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
 import {
-  NULL_ACCOUNT, TIME_LIMIT, TxError, codeKey, contractsMissing, horizon, instanceKey, ledgersLeft, lookUpTransaction, memoRequired, migratedEvents, newKey, prepareCall, prepareClassic, prepareSafeCall, read, rpcServer, safeTransferOp,
+  NULL_ACCOUNT, TIME_LIMIT, TxError, codeKey, contractsMissing, fund, horizon, instanceKey, ledgersLeft, lookUpTransaction, memoRequired, migratedEvents, newKey, prepareCall, prepareClassic, prepareSafeCall, read, rpcServer, safeTransferOp,
   sendAndWait, simulateReady, sourceAccount, tokenBalance, useClock, useRpcServer, walletSigner, wasmHashOf, xlmToken,
 } from '../lib/omnisafe.mjs';
 
@@ -371,6 +371,32 @@ test('after a transaction lands, a read answered from before it is asked again, 
 
   from = [LANDED - 1];
   await assert.rejects(read(xlmToken(), 'decimals', []), /before the last transaction/);
+});
+
+test('Friendbot is asked again when it does not answer, and never funds twice', async () => {
+  const clock = fakeClock();
+  useClock(clock);
+  const fake = fakeServer();
+  const pk = Keypair.random().publicKey();
+  const dropped = () => Object.assign(new Error('fetch failed'), { isAxiosError: true });
+  let asked = 0, funded = false;
+  fake.getAccount = async (k) => { if (!funded) throw new Error('Account not found: ' + k); return new Account(k, '0'); };
+  useRpcServer(fake);
+
+  fake.fundAddress = async () => { asked++; if (asked < 3) throw dropped(); funded = true; };
+  await fund(pk);
+  assert.equal(asked, 3, 'two dropped answers, then funded');
+  assert.deepEqual(clock.slept, [2_000, 4_000]);
+
+  asked = 0; funded = false;
+  fake.fundAddress = async () => { asked++; funded = true; throw dropped(); }; // funded, but the answer was lost
+  await fund(pk);
+  assert.equal(asked, 1, 'the account exists, so it is not funded again');
+
+  asked = 0; funded = false;
+  fake.fundAddress = async () => { asked++; throw dropped(); };
+  await assert.rejects(fund(pk), /fetch failed/);
+  assert.equal(asked, 3, 'gives up after 3 tries and says why');
 });
 
 test('preparing a call for a wallet assembles it unsigned and sends nothing', async () => {

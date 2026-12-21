@@ -416,8 +416,23 @@ export async function classic(signer, ops) {
   return { hash: out.hash, fee: await chargedFee(out.hash) };
 }
 
-export async function fund(publicKey) {
-  await rpcServer.fundAddress(publicKey);
+/**
+ * Funds a new testnet account from Friendbot. Friendbot sometimes doesn't
+ * answer, so it is asked up to `tries` times, waiting 2 then 4 seconds. It
+ * can't fund one account twice: after a failed try, if the account exists, an
+ * earlier try got through and that is the answer.
+ */
+export async function fund(publicKey, tries = 3) {
+  for (let i = 1; ; i++) {
+    try {
+      await rpcServer.fundAddress(publicKey);
+      return;
+    } catch (e) {
+      if (await rpcServer.getAccount(publicKey).then(() => true, () => false)) return;
+      if (i >= tries) throw e;
+      await clock.sleep(2_000 * i);
+    }
+  }
 }
 
 /**
