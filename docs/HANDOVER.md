@@ -26,10 +26,10 @@
 > - The client is browser-safe, proven by a testnet move from a web page. License MIT. README rewritten.
 >
 > **Added on 2026-12-17 (each step committed on its own):**
-> 1. OpenZeppelin check: kept our safe; the reasons and sources are in the README.
+> 1. OpenZeppelin check: kept our safe; the reasons and sources are in [DESIGN.md](DESIGN.md).
 > 2. Invariant test (96 generated accounts, proptest) and fuzz test (600 forged signatures, cross-checked against `fips204`).
 > 3. Scout in CI on every push: 39 first findings, 13 fixed, every remaining one reviewed in `docs/scout/reviewed.json`; CI fails on any new one.
-> 4. Formal verification: skipped, because no Soroban tool models `ml_dsa_87_verify`; explained in the README.
+> 4. Formal verification: skipped, because no Soroban tool models `ml_dsa_87_verify`; explained in [TESTING.md](TESTING.md).
 > 5. Replay of a real testnet account's ledger state (`tools/rpc-snapshot`, `contracts/mover/src/replay.rs`).
 > 6. Verified build: SEP-55 `source_repo` meta, the Release workflow with GitHub attestation, `deploy-release.mjs`, and the v0.1.0 redeploy (which also shipped the Scout fixes).
 > 7. Migration records: every demo move writes one; `npm run demo:publish` pushes it to [Mhiah/omnisafe-records](https://github.com/Mhiah/omnisafe-records) (3 records; the third is Mia's real-wallet run).
@@ -40,6 +40,10 @@
 > badges for Build, Tests, Scout and coverage (92.7% of contract lines,
 > Coverage workflow); `npm run verify` rechecks the README's claims with no
 > keys (18 of 18 on 2026-12-18).
+>
+> **On 2026-12-21** the README was cut to about 2,500 words, and its detail moved
+> to `docs/`: [RESULTS](RESULTS.md), [DESIGN](DESIGN.md), [TESTING](TESTING.md),
+> [VERIFY](VERIFY.md) and [WEB-APP](WEB-APP.md). `npm run verify` reads them all.
 >
 > **Added on 2026-12-18: a read-only Rust SDK and command line**
 > (`crates/omnisafe-sdk`, `crates/omnisafe-cli`), separate from the JavaScript
@@ -207,8 +211,8 @@
 > - With a wallet, the kit writes `@StellarWalletsKit/usedWalletsIds`,
 >   `selectedModuleId` and empty `hardwareWalletPaths`/`wcSessionPaths`;
 >   after a real connect also `activeAddress` (public). Mia decided on
->   2026-12-18 to keep them and say so: they hold no key, and the README's
->   "The page's security" describes them. The new e2e test, which connects
+>   2026-12-18 to keep them and say so: they hold no key, and
+>   "The page's security" in [WEB-APP.md](WEB-APP.md) describes them. The new e2e test, which connects
 >   with no wallet installed, allows only `@StellarWalletsKit/…` keys.
 > - The lazy-loaded kit works with a real Freighter (step 8, 2026-12-18).
 > - The 29 audit findings are all in the kit's unused wallets (HOT/NEAR,
@@ -291,7 +295,7 @@
 > **Still open:** a clean-clone run, an independent
 > review, a license for the records repo (it has none), and the smaller gaps (paging
 > past 200, muxed close, surge fees, `#[should_panic]` reasons, the four
-> untested refusals listed under Coverage in the README).
+> untested refusals listed under Contract coverage in [TESTING.md](TESTING.md)).
 
 Sections 1 to 11 were written on 2026-12-15 (Lagos time, UTC+1).
 [AGENTS.md](../AGENTS.md) has the commands and the rules for changes.

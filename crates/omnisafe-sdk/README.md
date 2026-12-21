@@ -14,7 +14,7 @@ path or from this repository.
 
 ## Use it
 
-Recheck a published [migration record](../../README.md#migration-records)
+Recheck a published [migration record](../../docs/RESULTS.md#migration-records)
 against the chain:
 
 ```rust,no_run

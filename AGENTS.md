@@ -1,8 +1,9 @@
 # OmniSafe: guide for contributors
 
 How to build, test and change this repo, for people and coding agents.
-[README.md](README.md) explains the idea, the design, the security model and
-what isn't done yet. [docs/MESSAGES.md](docs/MESSAGES.md) has the exact bytes
+[README.md](README.md) explains the idea, the result and the limits, and links
+to the detail in `docs/`: results, design, testing, verifying and the web app.
+[docs/MESSAGES.md](docs/MESSAGES.md) has the exact bytes
 each key signs.
 
 OmniSafe moves everything in an existing Stellar account (`G...`) into a
@@ -20,13 +21,13 @@ contract account that only an ML-DSA-87 post-quantum signature can spend from
 | `crates/omnisafe-cli` | `omnisafe`, the command line over it |
 | `scripts/lib/omnisafe.mjs` | JavaScript client for Node.js and the browser: keys, messages, listing, authorization check, move, spend, key changes, close |
 | `scripts/demo.mjs` | The one-command testnet demo |
-| `scripts/verify-claims.mjs` | Rechecks the README's claims with no keys (`npm run verify`) |
+| `scripts/verify-claims.mjs` | Rechecks the claims in the README and docs with no keys (`npm run verify`) |
 | `scripts/test/` | Offline client tests, and the message vectors shared with the Rust tests |
 | `web/src/`, `web/test/`, `web/e2e/` | The web app, its offline tests, and its browser test on testnet |
 | `deployments/testnet.json` | The deployed contracts, their Wasm hashes and transactions |
 | `docs/evidence/` | Saved results of testnet runs |
 
-The README's "Project layout" section lists the rest.
+The rest is in [docs/DESIGN.md](docs/DESIGN.md#project-layout).
 
 ## Requirements
 
@@ -48,7 +49,7 @@ cargo test               # contracts (unit, invariant, fuzz, replay), Rust SDK a
 npm install
 npm test                 # client and web app, offline
 npm run build:web        # the web app; fails if an unlisted package is bundled
-npm run verify           # rechecks every README claim; --quick skips the test suites
+npm run verify           # rechecks the README and docs; --quick skips the test suites
 ```
 
 On testnet, with throwaway accounts only:
@@ -138,5 +139,5 @@ node scripts/coverage-check.mjs sdk.json --sdk   # --write to update docs/covera
 
 - Don't say a feature works without a passing test or a real testnet run. Link
   the transaction when there is one.
-- When code or the deployment changes, keep the README's numbers and quoted
-  output current. `npm run verify` checks them.
+- When code or the deployment changes, keep the numbers and quoted output in the
+  README and `docs/` current. `npm run verify` checks them.

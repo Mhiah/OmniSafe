@@ -1,4 +1,4 @@
-// Rechecks what the README says about the code and testnet, with no keys and no account:
+// Rechecks what the README and docs/ say about the code and testnet, with no keys and no account:
 //   npm run verify            # everything (about 2 minutes once the contracts have built)
 //   npm run verify -- --quick # skip the offline test suites (about 1.5 minutes)
 //
@@ -6,7 +6,7 @@
 // (RPC, Horizon), GitHub's attestation store and the public records repo.
 // Nothing is signed, sent or written anywhere. Needs Rust (rust-toolchain.toml),
 // Stellar CLI 30.0.1 and Node.js, as in the README's requirements.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { LEDGERS_PER_DAY, TESTNET, deploymentEntries, ledgersLeft, tokenBalance } from './lib/omnisafe.mjs';
 import { RECORDS_REPO, RECORD_SCHEMA } from './lib/record.mjs';
@@ -103,9 +103,9 @@ check('the mover and the safe code are live on testnet (not archived)', left.eve
 });
 
 // ------------------------------------------------------- 4. transactions
-await part('4. Every transaction linked in the README and the evidence happened, as described', async () => {
+await part('4. Every transaction linked in the README, docs and evidence happened, as described', async () => {
 const expected = new Map(); // hash -> expected success, where the evidence says
-// The current runs: the README's tables and the deployment point at these.
+// The current runs: the README's and docs' tables and the deployment point at these.
 const evidenceFiles = ['demo-latest.json', 'demo-2026-12-17T15-16.json', 'browser-proof.json', 'issuer-approval.json', 'wallet-run-2026-12-18.json'];
 const refused = (s) => s.status === 'FAILED' || /(wrong|replaced)[ _]key/.test(s.step ?? '');
 for (const f of evidenceFiles) {
@@ -115,9 +115,10 @@ for (const f of evidenceFiles) {
   }
 }
 for (const h of Object.values(dep.transactions)) expected.set(h, true);
-const readme = readFileSync(`${ROOT}README.md`, 'utf8');
-const linked = [...new Set([...readme.matchAll(/stellar\.expert\/explorer\/testnet\/tx\/([0-9a-f]{64})/g)].map((m) => m[1]))];
-for (const h of linked) if (!expected.has(h)) expected.set(h, null); // in the README only: must exist
+const pages = ['README.md', ...readdirSync(`${ROOT}docs`).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)];
+const text = pages.map((f) => readFileSync(`${ROOT}${f}`, 'utf8')).join('\n');
+const linked = [...new Set([...text.matchAll(/stellar\.expert\/explorer\/testnet\/tx\/([0-9a-f]{64})/g)].map((m) => m[1]))];
+for (const h of linked) if (!expected.has(h)) expected.set(h, null); // in the pages only: must exist
 let found = 0; const missing = []; const wrong = [];
 for (const [h, want] of expected) {
   const t = await getJson(`${TESTNET.horizonUrl}/transactions/${h}`, { allow404: true });
@@ -125,7 +126,7 @@ for (const [h, want] of expected) {
   found++;
   if (want !== null && t.successful !== want) wrong.push(`${h.slice(0, 6)} ${t.successful ? 'succeeded' : 'failed'}`);
 }
-check(`all ${expected.size} transactions exist on testnet (${linked.length} linked in the README, the rest in docs/evidence and deployments)`,
+check(`all ${expected.size} transactions exist on testnet (${linked.length} linked in the README and docs, the rest in docs/evidence and deployments)`,
   missing.length === 0, missing.length ? `not found: ${missing.join(', ')}` : `${found} found on Horizon`);
 check('each succeeded or was refused exactly as the evidence says (refused spends failed on-chain, everything else succeeded)', wrong.length === 0, wrong.join('; '));
 });
