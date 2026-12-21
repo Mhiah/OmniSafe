@@ -16,8 +16,7 @@
   --color-warn: #7A4F00;
   --color-warn-soft: #FBF1DC;
 
-  --font-sans: "Geist Variable", system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
 
   --radius-card: 12px;
   --radius-btn: 10px;
@@ -32,18 +31,15 @@
   html { -webkit-text-size-adjust: 100%; }
   body { @apply bg-ground text-ink font-sans antialiased; font-size: 16px; line-height: 1.5; }
   h1, h2, h3 { text-wrap: balance; letter-spacing: -0.02em; }
-  /* Style 1, Mia's choice on 2026-12-18: screen headings in Geist Mono capitals. */
-  h1, h2 { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: -0.035em; }
-  h2 { letter-spacing: -0.03em; }
+  /* Mia's choices: screen headings in capitals (2026-12-18), one font for
+     everything, Inter (2026-12-21). */
+  h1, h2 { text-transform: uppercase; letter-spacing: -0.03em; }
   p { text-wrap: pretty; }
   :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 }
 
 @utility num {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 0.94em;
-  letter-spacing: -0.01em;
 }
 
 /* The page's own font, set below <body> and outside any layer. A style sheet

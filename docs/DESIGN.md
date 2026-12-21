@@ -270,7 +270,8 @@ once at deployment. The move dropped to 0.41 XLM (with 2 tokens; 0.55 to
 | `scripts/test/` | Offline JavaScript tests and the message vectors shared with the Rust tests |
 | `scripts/browser/` | The browser proof page (`npm run browser-proof`) |
 | `web/spike/` | The wallet spike: a real wallet signs the move through Stellar Wallets Kit 2.8.0 (`npm run spike`; results in `docs/evidence/wallet-spike.json`) |
-| `web/index.html`, `web/src/` | The web app (React, Radix and Tailwind, built by esbuild): step flow, keys, wallet connection and every screen (`npm run dev:web`) |
+| `web/index.html`, `web/src/landing.css`, `web/images/` | The landing page: plain HTML and CSS, no scripts |
+| `web/app/index.html`, `web/src/` | The web app (React, Radix and Tailwind, built by esbuild): step flow, keys, wallet connection and every screen (`npm run dev:web`) |
 | `web/test/` | Offline tests of the web app's flow, keys and wallet code |
 | `web/e2e/` | Its browser tests on testnet (`npm run e2e:web`) |
 | `web/design/` | Draws the design directions the web app was chosen from |

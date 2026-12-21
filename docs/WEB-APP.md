@@ -1,8 +1,17 @@
 # The web app
 
-Live at [omnisafe.myacxt.site](https://omnisafe.myacxt.site), on testnet. React,
-Radix and Tailwind, built by esbuild into one static page with no server of its
-own. The plan and design decisions are in
+Live at [omnisafe.myacxt.site](https://omnisafe.myacxt.site), on testnet. Two
+static pages with no server of their own:
+
+- **The landing page**, at `/` ([`web/index.html`](../web/index.html)), explains
+  what OmniSafe does, what the safe is and what it is built from, shows a real
+  move with pictures of the app taken during it, and lists the proof and the
+  limits. It is plain HTML and CSS. It runs no
+  scripts at all, and its own Content-Security-Policy allows none.
+- **The app**, at `/app/` ([`web/app/index.html`](../web/app/index.html)), makes
+  the move. React, Radix and Tailwind, built by esbuild. Keys exist only here.
+
+The plan and design decisions are in
 [`plans/web-app/plan.mdx`](../plans/web-app/plan.mdx).
 
 - [The screens](#the-screens)
@@ -127,15 +136,15 @@ npm run e2e:web          # about 2 minutes
 
 ## The page's security
 
-Everything runs in one static page, with the keys in its memory, so
-everything the page loads runs next to them. What it may do:
+The app runs in one static page, with the keys in its memory, so
+everything that page loads runs next to them. What it may do:
 
 - **Content-Security-Policy.** Scripts come only from the site itself:
   no inline scripts, no eval, nothing from another host. The page may
   contact only the testnet RPC, Horizon and Friendbot. Fonts are served by
   the site. Inline styles are allowed, because the wallets kit writes its
   styles at run time and the dialog sets some on the page. The same policy
-  is in [`web/index.html`](../web/index.html) and in
+  is in [`web/app/index.html`](../web/app/index.html) and in
   [`vercel.json`](../vercel.json). The live site's header also forbids framing
   and plain HTTP, and sends HSTS, `nosniff`, no referrer, and camera,
   microphone, location, payment and USB off. `npm test` checks the two
@@ -175,7 +184,7 @@ The web app is a static site hosted on Vercel, live at
 [omnisafe.myacxt.site](https://omnisafe.myacxt.site) since 2026-12-18.
 [`vercel.json`](../vercel.json) tells Vercel to run `npm ci` and
 `npm run build:site`, which builds the page and puts together `site/`: the
-page, its built files, its icons and its link-preview image, and nothing
+two pages, their built files, pictures and icons, and the link-preview image, and nothing
 else (no sources, no tests, no esbuild metafile). Fonts and the split-off
 wallet code have a content hash in their file names, so they are cached
 for good; the page and `main.js` are not.

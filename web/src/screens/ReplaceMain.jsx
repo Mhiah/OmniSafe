@@ -55,7 +55,7 @@ export function ReplaceMain({ safe, accountKind, feeKind, store, newKey, onMade,
       <Header onBack={!inFlight ? onBack : null} backLabel="Back to your safe" accountKind={accountKind} address={safe} />
 
       <div className="s-intro flex flex-col gap-1">
-        <h2 className="text-h2 font-semibold">Replace the main key</h2>
+        <h2 className="text-h2 font-bold">Replace the main key</h2>
         {!inFlight && <p className="text-muted">Make a new main key and save its words. Your current main key then approves the change, and its words stop working.</p>}
       </div>
 

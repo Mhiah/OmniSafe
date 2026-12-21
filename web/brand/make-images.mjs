@@ -18,12 +18,11 @@ const C = { ground: '#F6F6F3', card: '#FFFFFF', ink: '#15171A', muted: '#585D65'
 fs.writeFileSync(new URL('favicon.svg', web), `${logoSvg()}\n`);
 
 const css = `
-@font-face { font-family: Geist; src: url(${font('geist/files/geist-latin-wght-normal.woff2')}) format('woff2'); font-weight: 100 900; }
-@font-face { font-family: Geist Mono; src: url(${font('geist-mono/files/geist-mono-latin-wght-normal.woff2')}) format('woff2'); font-weight: 100 900; }
+@font-face { font-family: Inter; src: url(${font('inter/files/inter-latin-wght-normal.woff2')}) format('woff2'); font-weight: 100 900; }
 * { box-sizing: border-box; margin: 0; }
 html, body { width: 100%; height: 100%; }
-body { background: ${C.ground}; color: ${C.ink}; font-family: Geist, sans-serif; -webkit-font-smoothing: antialiased; }
-.num { font-family: 'Geist Mono', monospace; font-variant-numeric: tabular-nums; }
+body { background: ${C.ground}; color: ${C.ink}; font-family: Inter, sans-serif; -webkit-font-smoothing: antialiased; }
+.num { font-variant-numeric: tabular-nums; }
 `;
 
 const steps = [
@@ -35,17 +34,17 @@ const steps = [
 const og = `<!doctype html><html><head><meta charset="utf-8"><style>${css}
 .wrap { position: absolute; inset: 0; padding: 60px 64px 56px; display: flex; flex-direction: column; }
 .top { display: flex; align-items: center; gap: 14px; }
-.brand { display: flex; align-items: center; gap: 16px; font-family: 'Geist Mono', monospace; font-size: 34px; font-weight: 600; letter-spacing: -0.02em; }
-.pill { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; border: 1.5px solid ${C.line}; background: ${C.card}; border-radius: 999px; padding: 8px 20px; font-family: 'Geist Mono', monospace; font-size: 18px; font-weight: 500; text-transform: uppercase; letter-spacing: .12em; color: ${C.muted}; }
+.brand { display: flex; align-items: center; gap: 16px; font-size: 34px; font-weight: 600; letter-spacing: -0.02em; }
+.pill { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; border: 1.5px solid ${C.line}; background: ${C.card}; border-radius: 999px; padding: 8px 20px; font-size: 18px; font-weight: 500; text-transform: uppercase; letter-spacing: .12em; color: ${C.muted}; }
 .main { flex: 1; display: flex; gap: 40px; align-items: center; padding: 26px 0 10px; }
 .left { flex: 1; display: flex; flex-direction: column; gap: 22px; }
-h1 { font-family: 'Geist Mono', monospace; text-transform: uppercase; font-size: 54px; line-height: 1.08; font-weight: 600; letter-spacing: -0.035em; text-wrap: balance; }
+h1 { text-transform: uppercase; font-size: 52px; line-height: 1.08; font-weight: 700; letter-spacing: -0.03em; text-wrap: balance; }
 .sub { font-size: 25px; line-height: 1.4; color: ${C.muted}; max-width: 620px; text-wrap: pretty; }
 .card { width: 400px; background: ${C.card}; border: 1.5px solid ${C.line}; border-radius: 18px; padding: 24px 26px 26px; display: flex; flex-direction: column; gap: 18px; }
-.card h2 { font-family: 'Geist Mono', monospace; font-size: 16px; font-weight: 500; text-transform: uppercase; letter-spacing: .12em; color: ${C.muted}; }
+.card h2 { font-size: 16px; font-weight: 500; text-transform: uppercase; letter-spacing: .12em; color: ${C.muted}; }
 .step { display: flex; gap: 16px; }
 .n { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid ${C.line}; background: ${C.ground}; display: grid; place-items: center; font-size: 18px; }
-.step strong { display: block; font-family: 'Geist Mono', monospace; font-size: 19px; font-weight: 600; line-height: 1.3; letter-spacing: -0.02em; }
+.step strong { display: block; font-size: 19px; font-weight: 600; line-height: 1.3; letter-spacing: -0.02em; }
 .step small { display: block; font-size: 18px; line-height: 1.35; color: ${C.muted}; margin-top: 3px; }
 .foot { display: flex; align-items: center; justify-content: space-between; font-size: 22px; color: ${C.muted}; }
 .foot b { color: ${C.accentInk}; font-weight: 600; }

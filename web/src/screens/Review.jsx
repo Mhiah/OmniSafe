@@ -75,8 +75,8 @@ export function Review({ address, accountKind, view, loading, error, delay, onDe
       <Header onBack={onBack} backLabel="Back: your keys" accountKind={accountKind} address={address} />
 
       <div className="s-intro flex flex-col gap-1">
-        <small className="font-mono text-[12px] font-medium uppercase tracking-[.12em] text-muted">Step 4 of 7</small>
-        <h2 className="text-h2 font-semibold">Review the move</h2>
+        <small className="text-[12px] font-medium uppercase tracking-[.12em] text-muted">Step 4 of 7</small>
+        <h2 className="text-h2 font-bold">Review the move</h2>
         <p className="pt-1 text-muted">Every number, before {signer} is asked to sign.</p>
       </div>
 
@@ -100,13 +100,13 @@ export function Review({ address, accountKind, view, loading, error, delay, onDe
 
             <Card className="gap-1.5">
               <CardTitle>Your new safe</CardTitle>
-              <p className="num break-all text-[15px] leading-relaxed">{view.safe}</p>
+              <p className="num break-all text-[14px] leading-relaxed">{view.safe}</p>
               <small className="block text-sm text-muted">A contract account that answers only to your two keys. Your wallet will show this address.</small>
             </Card>
 
             {view.move && (
               <Card flush aria-busy={loading || undefined} className={`transition-opacity duration-150 ${loading ? 'opacity-50' : ''}`}>
-                <h3 className="px-4 pt-3.5 pb-1 font-mono text-[12px] font-medium uppercase tracking-[.12em] text-muted">Moves into the safe</h3>
+                <h3 className="px-4 pt-3.5 pb-1 text-[12px] font-medium uppercase tracking-[.12em] text-muted">Moves into the safe</h3>
                 <ul className="m-0 list-none p-0">
                   {view.rows.map((r) => <Row key={r.code} label={<strong className="font-semibold">{r.code}</strong>} amount={r.amount} />)}
                   <Row label="Network fee, at most" note="Whatever isn't used is refunded." amount={`${view.feeMax} XLM`} />

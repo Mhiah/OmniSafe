@@ -25,8 +25,8 @@ export function Sign({ address, accountKind, stage, result, info, seconds, fee, 
       <Header onBack={canGoBack ? onBack : null} backLabel="Back: the review" accountKind={accountKind} address={address} />
 
       <div className="s-intro flex flex-col gap-1">
-        <small className="font-mono text-[12px] font-medium uppercase tracking-[.12em] text-muted">Step 5 of 7</small>
-        <h2 className="text-h2 font-semibold">{title}</h2>
+        <small className="text-[12px] font-medium uppercase tracking-[.12em] text-muted">Step 5 of 7</small>
+        <h2 className="text-h2 font-bold">{title}</h2>
       </div>
 
       <div className="s-body">

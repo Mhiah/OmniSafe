@@ -107,7 +107,7 @@ export function KeyChange({ kind, safe, accountKind, feeKind, pending, delay, st
       <Header onBack={!inFlight ? (stopping ? () => { setStopping(false); setWordsWrong(null); } : onBack) : null} backLabel={stopping ? 'Back' : 'Back to your safe'} accountKind={accountKind} address={safe} />
 
       <div className="s-intro flex flex-col gap-1">
-        <h2 className="text-h2 font-semibold">{stopping ? k.stopLabel : k.title}</h2>
+        <h2 className="text-h2 font-bold">{stopping ? k.stopLabel : k.title}</h2>
         {!inFlight && !pending && <p className="text-muted">{k.lede(d)}</p>}
       </div>
 

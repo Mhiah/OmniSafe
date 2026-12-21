@@ -66,8 +66,8 @@ export function Close({ address, accountKind, view, loading, error, funder, tx, 
       <Header onBack={onBack} backLabel="Back to the start" accountKind={accountKind} address={address} />
 
       <div className="s-intro flex flex-col gap-1">
-        <small className="font-mono text-[12px] font-medium uppercase tracking-[.12em] text-muted">Step 6 of 7</small>
-        <h2 className="text-h2 font-semibold">{title}</h2>
+        <small className="text-[12px] font-medium uppercase tracking-[.12em] text-muted">Step 6 of 7</small>
+        <h2 className="text-h2 font-bold">{title}</h2>
         {!started && <p className="text-muted">Everything has moved into your safe. Closing removes the old account from the ledger: its empty trustlines go, and its last XLM goes to an address you choose.</p>}
       </div>
 
@@ -142,7 +142,7 @@ export function Close({ address, accountKind, view, loading, error, funder, tx, 
                     spellCheck={false}
                     aria-invalid={problem ? true : undefined}
                     aria-describedby={problem ? `${fieldId}-problem` : undefined}
-                    className={`num min-h-[52px] w-full rounded-btn border bg-card px-3.5 text-[15px] ${problem ? 'border-warn' : 'border-line'}`}
+                    className={`num min-h-[52px] w-full rounded-btn border bg-card px-3.5 text-[14px] ${problem ? 'border-warn' : 'border-line'}`}
                   />
                   {problem && <p id={`${fieldId}-problem`} role="alert" className="text-sm text-warn">{sentence(problem)}.</p>}
                   {accountKind === 'test' && funder && (

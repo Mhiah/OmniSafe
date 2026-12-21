@@ -57,7 +57,7 @@ test('a move interrupted by a reload: recognised, closed, and nothing left behin
 
     await page.exposeFunction('__walletSign', (x) => { signed++; const tx = TransactionBuilder.fromXDR(x, TESTNET.passphrase); tx.sign(kp); return tx.toXDR(); });
     await page.addInitScript(walletStandIn, { address: owner, passphrase: TESTNET.passphrase });
-    await page.goto('/');
+    await page.goto('/app/');
     await button('Connect wallet').click();
 
     await test.step('the token with no contract is named, and its contract is created without the wallet', async () => {

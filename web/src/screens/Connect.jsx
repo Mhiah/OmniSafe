@@ -18,18 +18,17 @@ export function Connect({ busy = null, testStage = null, error = null, onWallet,
   return (
     <Screen label="Connect">
       <header className="s-head flex min-h-11 items-center gap-3">
-        <span className="inline-flex items-center gap-2.5 font-mono text-lg font-semibold tracking-[-0.02em]">
+        <a href="../" aria-label="OmniSafe, about this app" className="inline-flex min-h-11 items-center gap-2.5 text-lg font-semibold tracking-[-0.01em] text-ink no-underline">
           <Logo />OmniSafe
-        </span>
+        </a>
         <span className="flex-1" />
         <TestnetPill />
       </header>
 
       <section className="s-intro flex flex-col gap-3.5 pt-3">
-        {/* U+2011 keeps "post‑quantum" on one line. */}
-        <h1 className="text-h1 font-semibold">Move everything into a post‑quantum safe</h1>
+        <h1 className="text-h1 font-bold">Choose the account to move</h1>
         <p className="text-[17px] text-muted">
-          Stellar accounts are signed with Ed25519 keys, which a large quantum computer could break. One signature moves every balance into a safe that only <span className="whitespace-nowrap">ML-DSA-87</span> keys can spend, then the old account is closed.
+          Use your own Freighter wallet, set to testnet, or a test account this page makes for you. Nothing moves until you have seen every amount and signed.
         </p>
       </section>
 
@@ -58,7 +57,7 @@ export function Connect({ busy = null, testStage = null, error = null, onWallet,
               <li key={title} className="relative flex gap-3 pb-[18px] last:pb-0 [&:not(:last-child)]:before:absolute [&:not(:last-child)]:before:top-[30px] [&:not(:last-child)]:before:bottom-1 [&:not(:last-child)]:before:left-[13px] [&:not(:last-child)]:before:w-px [&:not(:last-child)]:before:bg-line [&:not(:last-child)]:before:content-['']">
                 <span className="num grid size-[27px] flex-none place-items-center rounded-full border border-line bg-ground text-[13px]">{i + 1}</span>
                 <div>
-                  <strong className="block font-mono font-semibold tracking-[-0.02em]">{title}</strong>
+                  <strong className="block font-semibold tracking-[-0.01em]">{title}</strong>
                   <small className="block text-sm text-muted">{detail}</small>
                 </div>
               </li>

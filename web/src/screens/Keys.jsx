@@ -132,8 +132,8 @@ export function Keys({ store, keys, address, accountKind, blockedReason, onMade,
       <Header onBack={onBack} backLabel="Back: what your account holds" accountKind={accountKind} address={address} />
 
       <div className="s-intro flex flex-col gap-1">
-        <small className="font-mono text-[12px] font-medium uppercase tracking-[.12em] text-muted">Step 3 of 7</small>
-        <h2 className="text-h2 font-semibold">Make and save your keys</h2>
+        <small className="text-[12px] font-medium uppercase tracking-[.12em] text-muted">Step 3 of 7</small>
+        <h2 className="text-h2 font-bold">Make and save your keys</h2>
         <p className="pt-1 text-muted">Your safe answers only to these two post-quantum keys. They are made in this page and never leave it: the 24 words on your paper are the only copy.</p>
       </div>
 

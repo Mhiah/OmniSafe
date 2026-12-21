@@ -50,10 +50,17 @@
 > client, which recheck every amount, fee and signature in a record. 67 tests,
 > 95.2% of lines. Before and after, decisions and limits: [RUST-SDK.md](RUST-SDK.md).
 >
-> **Results on 2026-12-17:** `cargo test` 109/109 (42 contracts, 67 SDK and command line; 2026-12-18), `npm test` 161/161 (51 client,
-> 110 web app; 2026-12-21), `npm run e2e:web` 3/3 on testnet (2026-12-21), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
+> **Results on 2026-12-17:** `cargo test` 109/109 (42 contracts, 67 SDK and command line; 2026-12-18), `npm test` 165/165 (51 client,
+> 114 web app; 2026-12-21), `npm run e2e:web` 3/3 on testnet (2026-12-21), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
 > replay 3/3, wallet spike 7/7 with Freighter and 7/7 with the test signer,
 > Scout 29 findings all reviewed (3 are "soroban-sdk 30.1.0 is out", accepted for that version only), `npm run verify` 18/18 (2026-12-18), CI green.
+>
+> **Landing page** (2026-12-21): `/` is now a page of its own
+> (`web/index.html`, `web/src/landing.css`, `web/images/`), plain HTML and CSS
+> with no scripts, and the app moved to `/app/` (`web/app/index.html`).
+> `web/test/landing.test.mjs` checks its links, colours and figures against
+> the evidence and the README. Its pictures of the app are from one real move
+> (`ae6f6ec9…`, `f259328e…`); retake them if those screens change.
 >
 > **Web app:** the plan is `plans/web-app/plan.mdx`, with all four decisions
 > made by Mia on 2026-12-17: fees for safe spends from another wallet account
@@ -64,7 +71,8 @@
 > handling, `web/src/flow.js` and `web/src/keys.js`, 33 tests) is done.
 >
 > Step 3 (design direction) is done: Mia chose A, Ledger (light, deep green,
-> Geist and Geist Mono), recorded in the plan as `decision-look`.
+> then in Geist and Geist Mono; the font is Inter since 2026-12-21), recorded
+> in the plan as `decision-look`.
 >
 > Step 4 (screens one at a time) has started: screen 1, Connect, is built
 > and pushed (wallet connect through the kit, a Friendbot
@@ -236,18 +244,17 @@
 > - The page head gained canonical, Open Graph and Twitter tags, a favicon
 >   and an Apple touch icon. `web/brand/make-images.mjs` draws
 >   `web/og.png` (1200 × 630), `favicon.svg` and `apple-touch-icon.png` in
->   the Ledger look, with Playwright's Chromium and the Geist fonts.
+>   the Ledger look, with Playwright's Chromium and the Inter font.
 > - The logo is the Sliding O (Mia's pick on 2026-12-18, after she turned
 >   down the shield and asked for something in Framer's style: flat planes,
 >   one lighter). It lives in `web/src/logo.js`, used by `Logo` in `ui.jsx`
 >   (Connect header) and by make-images. The shield icon stays on the key
 >   screens, where it marks the backup key.
-> - Type, Mia's style 1 (2026-12-18, viperx.site as the reference): h1 and
->   h2 are Geist Mono capitals (`app.css` base layer), buttons and the
->   Connect step titles Geist Mono, card titles and pills small spaced
->   Geist Mono capitals; sentences stay Geist. ViperX itself uses DM Sans
->   and DM Mono; Mia kept Geist (already served). The Connect headline is
->   now "Move everything into a post‑quantum safe" (U+2011 hyphen), with an
+> - Type: one font, Inter, for everything on the landing page and in the app
+>   (Mia, 2026-12-21; it replaced Geist and Geist Mono). h1 and h2 stay in
+>   capitals (`app.css` base layer, Mia's style 1 of 2026-12-18), card titles
+>   and pills in small spaced capitals. Geist Mono is left only in the landing
+>   page's two boxes of code, whose columns have to line up. The headline is "Move everything into a post‑quantum safe" (U+2011 hyphen), with an
 >   opening sentence that says why (Ed25519 vs ML-DSA-87).
 > - Desktop layout, Mia's A (split, 2026-12-18; B, a step rail, was turned
 >   down): from 1024 px each screen is two columns, the title, sentence and

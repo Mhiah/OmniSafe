@@ -115,7 +115,7 @@ for (const f of evidenceFiles) {
   }
 }
 for (const h of Object.values(dep.transactions)) expected.set(h, true);
-const pages = ['README.md', ...readdirSync(`${ROOT}docs`).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)];
+const pages = ['README.md', 'web/index.html', ...readdirSync(`${ROOT}docs`).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)];
 const text = pages.map((f) => readFileSync(`${ROOT}${f}`, 'utf8')).join('\n');
 const linked = [...new Set([...text.matchAll(/stellar\.expert\/explorer\/testnet\/tx\/([0-9a-f]{64})/g)].map((m) => m[1]))];
 for (const h of linked) if (!expected.has(h)) expected.set(h, null); // in the pages only: must exist
@@ -126,7 +126,7 @@ for (const [h, want] of expected) {
   found++;
   if (want !== null && t.successful !== want) wrong.push(`${h.slice(0, 6)} ${t.successful ? 'succeeded' : 'failed'}`);
 }
-check(`all ${expected.size} transactions exist on testnet (${linked.length} linked in the README and docs, the rest in docs/evidence and deployments)`,
+check(`all ${expected.size} transactions exist on testnet (${linked.length} linked in the README, docs and landing page, the rest in docs/evidence and deployments)`,
   missing.length === 0, missing.length ? `not found: ${missing.join(', ')}` : `${found} found on Horizon`);
 check('each succeeded or was refused exactly as the evidence says (refused spends failed on-chain, everything else succeeded)', wrong.length === 0, wrong.join('; '));
 });

@@ -13,7 +13,7 @@ import { AddToken } from './AddToken.jsx';
 import { TxLink } from './tx.jsx';
 import { Confirm, Outcome, RETRY, WordsField, groups, sentence, wordsProblem } from './safe-parts.jsx';
 
-const FIELD = 'min-h-[52px] w-full rounded-btn border bg-card px-3.5 text-[15px]';
+const FIELD = 'min-h-[52px] w-full rounded-btn border bg-card px-3.5';
 
 const NOT_SENT = {
   FAILED: 'Testnet included the send but it had no effect, so nothing left the safe.',
@@ -164,7 +164,7 @@ export function Safe({ safe, accountKind, balances, keys, pending, loading, erro
       <Header onBack={sending ? (inFlight ? null : back) : opened ? onBack : null} backLabel={sending ? 'Back to your safe' : 'Back to the start'} accountKind={accountKind} address={safe} />
 
       <div className="s-intro flex flex-col gap-1">
-        <h2 className="text-h2 font-semibold">{sending ? 'Send from your safe' : 'Your safe'}</h2>
+        <h2 className="text-h2 font-bold">{sending ? 'Send from your safe' : 'Your safe'}</h2>
         {!sending && !pending?.recovery && <p className="text-muted">{opened ? 'Read from testnet just now. Only its ML-DSA-87 keys can spend what it holds.' : 'Everything from the old account is here, held by your ML-DSA-87 keys.'}</p>}
       </div>
 
@@ -219,14 +219,14 @@ export function Safe({ safe, accountKind, balances, keys, pending, loading, erro
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <label htmlFor={ids.what} className="font-semibold">What to send</label>
-              <select id={ids.what} value={asset?.contract ?? ''} onChange={(e) => { setContract(e.target.value); setProblem(null); }} className={`${FIELD} border-line`}>
+              <select id={ids.what} value={asset?.contract ?? ''} onChange={(e) => { setContract(e.target.value); setProblem(null); }} className={`text-[15px] ${FIELD} border-line`}>
                 {balances.map((b) => <option key={b.contract} value={b.contract}>{b.code}</option>)}
               </select>
             </div>
             <div className="flex flex-col gap-2">
               <label htmlFor={ids.amount} className="font-semibold">Amount</label>
               <div className="flex gap-2">
-                <input id={ids.amount} value={amount} onChange={(e) => { setAmount(e.target.value); setProblem(null); }} inputMode="decimal" autoComplete="off" placeholder="0" className={`num min-w-0 flex-1 ${FIELD} border-line`} />
+                <input id={ids.amount} value={amount} onChange={(e) => { setAmount(e.target.value); setProblem(null); }} inputMode="decimal" autoComplete="off" placeholder="0" className={`num min-w-0 flex-1 text-[15px] ${FIELD} border-line`} />
                 <Button fit onClick={() => { setAmount(amountText(asset.balance, asset.decimals).replaceAll(',', '')); setProblem(null); }}>All</Button>
               </div>
               <small className="text-sm text-muted">The safe holds <span className="num">{asset?.text}</span> {asset?.code}.</small>
@@ -234,7 +234,7 @@ export function Safe({ safe, accountKind, balances, keys, pending, loading, erro
             <div className="flex flex-col gap-2">
               <label htmlFor={ids.to} className="font-semibold">To</label>
               <input id={ids.to} value={to} onChange={(e) => { setTo(e.target.value); setProblem(null); }} placeholder="G… or C…" autoComplete="off" autoCapitalize="characters" spellCheck={false}
-                aria-invalid={problem ? true : undefined} aria-describedby={problem ? `${ids.to}-problem` : undefined} className={`num ${FIELD} ${problem ? 'border-warn' : 'border-line'}`} />
+                aria-invalid={problem ? true : undefined} aria-describedby={problem ? `${ids.to}-problem` : undefined} className={`num text-[14px] ${FIELD} ${problem ? 'border-warn' : 'border-line'}`} />
               {problem && <p id={`${ids.to}-problem`} role="alert" className="text-sm text-warn">{sentence(problem)}.</p>}
             </div>
             <WordsField id={ids.words} inputRef={words} label="Your main key's 24 words" problem={wordsWrong} onChange={() => setWordsWrong(null)}

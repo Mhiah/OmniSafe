@@ -43,6 +43,15 @@ async function landed(hash) {
   }
 }
 
+/** Nothing on this screen runs past the phone's edge, down to 320 px (a row that does also moves the buttons under a tap). */
+async function fits(page, screen) {
+  const full = page.viewportSize();
+  for (const width of [320, 360, 390, full.width]) {
+    await page.setViewportSize({ width, height: full.height });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${screen} fits ${width} px`).toBeLessThanOrEqual(width);
+  }
+}
+
 /** XLM in the safe, as the page shows it, in stroops. */
 async function safeXlm(page) {
   const row = page.getByRole('list', { name: 'What the safe holds' }).getByRole('listitem').filter({ hasText: 'XLM' });
@@ -88,11 +97,15 @@ test('connect wallet with no wallet installed: the wallet code loads within the 
   page.on('request', (r) => hosts.add(new URL(r.url()).host));
   await page.addInitScript(watchStorage);
   await page.goto('/');
+  expect(await page.evaluate(() => [document.scripts.length, ...window.__storageUsed, ...window.__cspViolations]), 'the landing page runs no script, stores nothing and breaks no CSP rule').toEqual([0]);
+  await page.getByRole('link', { name: 'Open the app' }).first().click(); // the way in from the landing page
+  await expect(page).toHaveURL(/\/app\/$/);
+  await expect(page.getByRole('button', { name: 'Connect wallet', exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.__storageUsed), 'nothing is stored before a wallet is used').toEqual([]);
   // A style sheet from outside the page, as a browser extension adds one, must not change its font.
   const font = () => page.locator('main p').first().evaluate((e) => getComputedStyle(e).fontFamily);
   const own = await font();
-  expect(own).toContain('Geist Variable');
+  expect(own).toContain('Inter Variable');
   await page.evaluate(() => {
     const s = new CSSStyleSheet();
     s.replaceSync('html, body { font-family: Arial, sans-serif; }');
@@ -117,13 +130,14 @@ test('the whole journey on testnet: move, close, nothing left behind, one refuse
   page.on('request', (r) => hosts.add(new URL(r.url()).host));
   await page.addInitScript(watchStorage);
   try {
-    await page.goto('/');
+    await page.goto('/app/');
 
     await test.step('connect: the test account, funded by Friendbot', async () => {
       await button('Try it with a test account').click();
       await expect(button('Next: make your keys')).toBeEnabled({ timeout: 90_000 });
       const rows = await page.getByRole('listitem').filter({ hasText: /TUSD|TEUR|DSOR/ }).allInnerTexts();
       expect(rows.map((r) => r.replace(/\s+/g, ' ').replace(/ ?(trustline|Soroban token)/, '')).sort(), 'the three test tokens are listed').toEqual([...TOKENS].sort());
+      await fits(page, 'assets');
       await button('Next: make your keys').click();
     });
 
@@ -145,24 +159,28 @@ test('the whole journey on testnet: move, close, nothing left behind, one refuse
         await card.getByRole('button', { name: 'Check the words', exact: true }).click();
       }
       await expect(button('Next: review the move')).toBeEnabled();
+      await fits(page, 'keys');
       await button('Next: review the move').click();
     });
 
     let move;
     await test.step('review and sign: one signature moves everything', async () => {
       await expect(button('Sign the move')).toBeEnabled({ timeout: 90_000 });
+      await fits(page, 'review');
       await button('Sign the move').click();
       await button('Sign with the test account').click();
       await expect(button('Next: close the old account')).toBeVisible({ timeout: 180_000 });
       move = await landed(await txHash(page));
       expect(move.successful, 'the move succeeded on testnet').toBe(true);
       expect(move.signatures.length, 'the move has one signature').toBe(1);
+      await fits(page, 'sign');
       await button('Next: close the old account').click();
     });
 
     let close;
     await test.step('close: the old account is merged back into Friendbot', async () => {
       await button('Give it back to Friendbot, the account that funded this test account').click();
+      await fits(page, 'close');
       await button('Close the account').click();
       await button('Close it with the test account').click();
       await expect(button("Next: check nothing's left")).toBeVisible({ timeout: 180_000 });
@@ -178,6 +196,7 @@ test('the whole journey on testnet: move, close, nothing left behind, one refuse
       const rows = page.getByRole('list', { name: 'Each asset, before and after' }).getByRole('listitem');
       await expect(rows, 'XLM and the three tokens').toHaveCount(4);
       await expect(rows.getByLabel('All moved', { exact: true })).toHaveCount(4);
+      await fits(page, 'verify');
       await button('Next: open your safe').click();
     });
 

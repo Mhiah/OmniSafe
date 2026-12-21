@@ -1,6 +1,5 @@
 // Entry point. Fonts and icon styles are served from the site itself.
-import '@fontsource-variable/geist';
-import '@fontsource-variable/geist-mono';
+import '@fontsource-variable/inter';
 import '@fortawesome/fontawesome-svg-core/styles.css';
 import { config } from '@fortawesome/fontawesome-svg-core';
 import { StrictMode } from 'react';

@@ -28,7 +28,7 @@ export function Screen({ children, label }) {
   );
 }
 
-const BTN = 'flex items-center justify-center gap-2.5 rounded-btn border font-mono font-semibold tracking-[-0.02em] transition-[transform,opacity] duration-150 ease-out active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100';
+const BTN = 'flex items-center justify-center gap-2.5 rounded-btn border font-semibold tracking-[-0.01em] transition-[transform,opacity] duration-150 ease-out active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100';
 
 /** fit: as wide as its label and 44 px tall (beside a field), instead of full width and 52 px. */
 export function Button({ primary = false, fit = false, icon, busy = false, busyText, children, className = '', ...props }) {
@@ -44,7 +44,7 @@ export function Button({ primary = false, fit = false, icon, busy = false, busyT
 
 export function Pill({ icon, children, className = '' }) {
   return (
-    <span className={`inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-card px-[11px] font-mono text-[12px] font-medium uppercase tracking-[.12em] text-muted ${className}`}>
+    <span className={`inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-card px-[11px] text-[12px] font-medium uppercase tracking-[.12em] text-muted max-[359px]:tracking-[.06em] ${className}`}>
       {icon && <Icon icon={icon} />}{children}
     </span>
   );
@@ -67,8 +67,8 @@ export function Logo({ size = 28 }) {
 
 /**
  * The top row of every screen after Connect: back, then which account and
- * network. The address hides below 360 px so the row never overflows;
- * Testnet and Test account always show.
+ * network. The address hides where the row has no room for it (below 360 px,
+ * or 480 px beside Test account); Testnet and Test account always show.
  */
 export function Header({ onBack, backLabel, accountKind, address }) {
   return (
@@ -80,7 +80,7 @@ export function Header({ onBack, backLabel, accountKind, address }) {
       )}
       <span className="flex-1" />
       {accountKind === 'test' && <Pill>Test account</Pill>}
-      {address && <span className="hidden min-[360px]:contents"><Pill><span className="num">{short(address, 4, 4)}</span></Pill></span>}
+      {address && <span className={`hidden ${accountKind === 'test' ? 'min-[480px]:contents' : 'min-[360px]:contents'}`}><Pill><span className="num">{short(address, 4, 4)}</span></Pill></span>}
       <TestnetPill />
     </header>
   );
@@ -92,7 +92,7 @@ export function Card({ children, className = '', flush = false, ...props }) {
   return <section className={`flex flex-col rounded-card border border-line bg-card ${inner} ${className}`} {...props}>{children}</section>;
 }
 
-export const CardTitle = ({ children }) => <h3 className="font-mono text-[12px] font-medium uppercase tracking-[.12em] text-muted">{children}</h3>;
+export const CardTitle = ({ children }) => <h3 className="text-[12px] font-medium uppercase tracking-[.12em] text-muted">{children}</h3>;
 
 /** A warning or error box: colour plus a word, never colour alone. */
 export function Notice({ icon, title, children }) {

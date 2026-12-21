@@ -1,4 +1,4 @@
-// The page's security headers: the Content-Security-Policy in web/index.html
+// The app's security headers: the Content-Security-Policy in web/app/index.html
 // (used when the page is served without headers, as in `npm run dev:web`)
 // and the headers in vercel.json (the live site) must agree, and stay strict.
 // Offline.
@@ -13,14 +13,14 @@ const parse = (csp) => Object.fromEntries(csp.split(';').map((d) => d.trim()).fi
   return [name, values];
 }));
 
-const metaCsp = parse(read('../index.html').match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1]);
+const metaCsp = parse(read('../app/index.html').match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1]);
 const headers = Object.fromEntries(JSON.parse(read('../../vercel.json')).headers.find((h) => h.source === '/(.*)').headers.map((h) => [h.key, h.value]));
 const liveCsp = parse(headers['Content-Security-Policy']);
 
 test('the live CSP is the page\'s own, plus the rules only a header can set', () => {
   const headerOnly = ['frame-ancestors', 'upgrade-insecure-requests'];
   assert.deepEqual(Object.keys(liveCsp).filter((d) => !headerOnly.includes(d)).sort(), Object.keys(metaCsp).sort());
-  for (const [d, v] of Object.entries(metaCsp)) assert.deepEqual(liveCsp[d], v, `${d} differs between web/index.html and vercel.json`);
+  for (const [d, v] of Object.entries(metaCsp)) assert.deepEqual(liveCsp[d], v, `${d} differs between web/app/index.html and vercel.json`);
   assert.deepEqual(liveCsp['frame-ancestors'], ["'none'"], 'no site may frame the page');
 });
 

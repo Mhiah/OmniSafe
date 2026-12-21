@@ -20,7 +20,7 @@ export function Open({ busy, problem, onOpen, onBack, onTyping }) {
       <Header onBack={busy ? null : onBack} backLabel="Back to the start" />
 
       <div className="s-intro flex flex-col gap-1">
-        <h2 className="text-h2 font-semibold">Open your safe</h2>
+        <h2 className="text-h2 font-bold">Open your safe</h2>
         <p className="text-muted">Pick up a safe you made earlier, after a reload or on another computer.</p>
       </div>
 
@@ -30,7 +30,7 @@ export function Open({ busy, problem, onOpen, onBack, onTyping }) {
           id={id} value={address} onChange={(e) => { setAddress(e.target.value); onTyping(); }} readOnly={busy}
           placeholder="C… or G…" autoComplete="off" autoCapitalize="characters" spellCheck="false"
           aria-invalid={problem ? 'true' : undefined} aria-describedby={problem ? `${id}-problem` : undefined}
-          className={`num min-h-[52px] w-full rounded-btn border bg-card px-3.5 text-[15px] ${problem ? 'border-warn' : 'border-line'}`}
+          className={`num min-h-[52px] w-full rounded-btn border bg-card px-3.5 text-[14px] ${problem ? 'border-warn' : 'border-line'}`}
         />
         {problem && <p id={`${id}-problem`} role="alert" className="text-sm text-warn">{sentence(problem)}.</p>}
         <Button type="submit" primary icon={faFolderOpen} busy={busy} busyText="Finding it on testnet…" disabled={!address.trim()}>Open the safe</Button>

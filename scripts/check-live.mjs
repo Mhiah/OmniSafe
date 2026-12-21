@@ -32,7 +32,17 @@ if (ogUrl) {
   const png = buf.subarray(1, 4).toString() === 'PNG';
   check(img.status === 200 && png && buf.readUInt32BE(16) === 1200 && buf.readUInt32BE(20) === 630, 'the preview image is a 1200 x 630 PNG', `${img.status}, ${png ? `${buf.readUInt32BE(16)} x ${buf.readUInt32BE(20)}` : 'not a PNG'}`);
 }
-for (const [path, type] of [['/favicon.svg', 'image/svg+xml'], ['/apple-touch-icon.png', 'image/png'], ['/dist/main.js', 'javascript'], ['/dist/main.css', 'text/css'], ['/robots.txt', 'text/plain']]) {
+// The landing page explains and links; the app, with its code and the keys, is a page of its own.
+check(!/<script/i.test(html) && html.includes('href="./app/"'), 'the landing page runs no script and links to the app');
+const app = await get('/app/');
+const appHtml = await app.text();
+check(app.status === 200 && appHtml.includes('../dist/main.js'), 'the app is served at /app/', String(app.status));
+for (const { key, value } of wanted) check(app.headers.get(key) === value, `/app/ header ${key}`, `got ${JSON.stringify(app.headers.get(key))}`);
+for (const [, src] of html.matchAll(/<img src="\.(\/[^"]+)"/g)) {
+  const r = await get(src);
+  check(r.status === 200 && (r.headers.get('content-type') ?? '').startsWith('image/'), `picture ${src} is served`, `${r.status} ${r.headers.get('content-type')}`);
+}
+for (const [path, type] of [['/dist/landing.css', 'text/css'], ['/favicon.svg', 'image/svg+xml'], ['/apple-touch-icon.png', 'image/png'], ['/dist/main.js', 'javascript'], ['/dist/main.css', 'text/css'], ['/robots.txt', 'text/plain']]) {
   const r = await get(path);
   check(r.status === 200 && (r.headers.get('content-type') ?? '').includes(type), `${path} is served as ${type}`, `${r.status} ${r.headers.get('content-type')}`);
 }

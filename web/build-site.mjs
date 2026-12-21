@@ -13,6 +13,10 @@ fs.mkdirSync(site);
 for (const f of ['index.html', 'favicon.svg', 'apple-touch-icon.png', 'og.png', 'robots.txt']) {
   fs.copyFileSync(path.join(web, f), path.join(site, f));
 }
+// The app has its own page, /app/, so the landing page loads none of its code.
+fs.mkdirSync(path.join(site, 'app'));
+fs.copyFileSync(path.join(web, 'app/index.html'), path.join(site, 'app/index.html'));
+fs.cpSync(path.join(web, 'images'), path.join(site, 'images'), { recursive: true });
 fs.cpSync(path.join(web, 'dist'), path.join(site, 'dist'), {
   recursive: true,
   filter: (src) => !src.endsWith('meta.json') && !src.endsWith('.map') && !src.includes(`${path.sep}preview`) && !/compare-.*\.html$/.test(src),

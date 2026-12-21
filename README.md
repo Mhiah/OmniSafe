@@ -10,7 +10,8 @@
 in one signature. Then prove nothing was left behind.**
 
 **Try it: [omnisafe.myacxt.site](https://omnisafe.myacxt.site)** (testnet, no
-wallet needed: it offers a test account holding XLM and three test tokens).
+wallet needed: press **Open the app**, and it offers a test account holding XLM
+and three test tokens).
 
 [![OmniSafe's last screen after a move on testnet: XLM, TEUR, TUSD and DSOR each marked as moved, with the amount before and the amount in the safe, and the old account closed](docs/images/nothing-left-behind.png)](https://omnisafe.myacxt.site)
 
@@ -57,7 +58,7 @@ None of these needs a Stellar account, a wallet or a key.
 
 | What you'll see | Time | Where |
 | --- | --- | --- |
-| The whole journey, in your browser | a few minutes | [omnisafe.myacxt.site](https://omnisafe.myacxt.site), then **Try it with a test account** |
+| The whole journey, in your browser | a few minutes | [omnisafe.myacxt.site](https://omnisafe.myacxt.site), then **Open the app** and **Try it with a test account** |
 | One signature, four assets, and a wrong key refused on-chain | 2 min | [The result](#the-result-on-testnet), with every transaction linked |
 | The same journey made by hand with a real Freighter wallet | 1 min | [Results](docs/RESULTS.md#the-web-app-with-a-real-wallet) |
 | The code on testnet is this repo's code, built and signed by GitHub | 2 min | [Verified build](docs/VERIFY.md#verified-build) and [release v0.1.0](https://github.com/Mhiah/OmniSafe/releases/tag/v0.1.0) |
@@ -190,7 +191,7 @@ theirs is audited and ours is not
 | Forged signatures | 600 refused, and two independent ML-DSA libraries agree | [Fuzz test](docs/TESTING.md#forged-signatures) |
 | A real account's ledger state | All 7 tokens move in full, with the deployed mover | [Replay test](docs/TESTING.md#replayed-on-a-real-testnet-account) |
 | Rust tests | 109: contracts 42, SDK and command line 67. 92.7% of contract lines run. | [Testing](docs/TESTING.md) |
-| JavaScript tests | 161 offline: client 51, web app 110 | [Testing](docs/TESTING.md#the-javascript-client-and-the-web-app) |
+| JavaScript tests | 165 offline: client 51, web app 114 | [Testing](docs/TESTING.md#the-javascript-client-and-the-web-app) |
 | The live site | 3 browser tests on testnet, one of them a move interrupted by a reload | [Web app](docs/WEB-APP.md#browser-tests-on-testnet) |
 | Security scan (Scout) | Every finding read and decided. A new one fails CI. It is a scanner, not an audit. | [Scout](docs/TESTING.md#security-scan-scout) |
 | Formal proof | Not done: no Soroban tool we found can model the ML-DSA check | [Why](docs/TESTING.md#formal-verification-not-done-and-why) |
@@ -210,7 +211,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 109 tests, about 4 minutes with the first build
 npm install
-npm test                 # 161 offline tests
+npm test                 # 165 offline tests
 
 npm run verify           # rechecks what this README says, with no keys and nothing sent
 npm run demo             # the whole move on testnet with throwaway accounts, about 8 minutes
