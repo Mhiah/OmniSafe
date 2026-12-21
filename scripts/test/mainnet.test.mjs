@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Account, Asset, Networks, Operation } from '@stellar/stellar-sdk';
 import { TESTNET, fund, network, networkId, prepareClassic, toHex, txUrl, useNetwork, useRpcServer, xlmToken } from '../lib/omnisafe.mjs';
-import { MAINNET, forgetKey, keyDir, storedKey } from '../lib/mainnet.mjs';
+import { MAINNET, forgetKey, keyDir, patientFetch, storedKey } from '../lib/mainnet.mjs';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
 
@@ -35,6 +35,23 @@ test('the library is on testnet unless a script points it at mainnet, and Friend
     useNetwork(TESTNET);
   }
   assert.equal(toHex(networkId()), testnetId);
+  // One dropped connection doesn't stop the run; an answer, even an error, is not asked for twice.
+  let asked = 0, drops = 2, answer = () => new Response('busy', { status: 500 });
+  const slept = [];
+  const patient = patientFetch(async () => { asked++; if (drops-- > 0) throw new TypeError('fetch failed'); return answer(); }, { tries: 3, sleep: async (ms) => { slept.push(ms); } });
+  const r = await patient('x');
+  assert.deepEqual([r.status, await r.text(), asked, slept], [500, 'busy', 3, [1_000, 2_000]]);
+  drops = 3;
+  await assert.rejects(patient('x'), /fetch failed/, 'gives up after its tries');
+  // Refused after a lost answer: it may already be waiting, so it is waited for. Refused outright: refused.
+  const send = { method: 'POST', body: JSON.stringify({ method: 'sendTransaction' }) };
+  for (const status of ['TRY_AGAIN_LATER', 'ERROR', 'PENDING']) {
+    answer = () => new Response(JSON.stringify({ result: { status, hash: 'ab' } }));
+    drops = 1;
+    assert.deepEqual((await (await patient('x', send)).json()).result, { status: status === 'PENDING' ? status : 'DUPLICATE', hash: 'ab' });
+    drops = 0;
+    assert.equal((await (await patient('x', send)).json()).result.status, status);
+  }
   assert.match(txUrl('ab'), /explorer\/testnet\/tx\/ab$/);
 });
 

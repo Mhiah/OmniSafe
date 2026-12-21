@@ -60,6 +60,7 @@ None of these needs a Stellar account, a wallet or a key.
 | --- | --- | --- |
 | The whole journey, in your browser | a few minutes | [omnisafe.myacxt.site](https://omnisafe.myacxt.site), then **Open the app** and **Try it with a test account** |
 | One signature, four assets, and a wrong key refused on-chain | 2 min | [The result](#the-result-on-testnet), with every transaction linked |
+| The same contracts, run once on mainnet with real XLM | 1 min | [Also run once on mainnet](#also-run-once-on-mainnet) |
 | The same journey made by hand with a real Freighter wallet | 1 min | [Results](docs/RESULTS.md#the-web-app-with-a-real-wallet) |
 | The code on testnet is this repo's code, built and signed by GitHub | 2 min | [Verified build](docs/VERIFY.md#verified-build) and [release v0.1.0](https://github.com/Mhiah/OmniSafe/releases/tag/v0.1.0) |
 | What this README says about the code and testnet, rechecked on your machine | 2 to 3 min, plus a first build | `npm run verify` ([what it checks](docs/VERIFY.md#recheck-the-claims-in-one-command)) |
@@ -88,6 +89,26 @@ a lost main key. Each move produces a **migration record** that anyone can
 check against the chain; the ones we published are in
 [omnisafe-records](https://github.com/Mhiah/omnisafe-records).
 All of it, with every transaction: [Results](docs/RESULTS.md).
+
+## Also run once on mainnet
+
+The app stays on testnet. On 2026-12-21 the same v0.1.0 release files were also
+deployed to mainnet, and a script moved one throwaway account holding 5 XLM and
+100 PROOF, a test token worth nothing. It is there to show that the contracts
+work on the real network, and it is still **not audited**.
+
+| Step | What happened | Transaction |
+| --- | --- | --- |
+| Move | The old account signed **once**. All 100 PROOF and 3.31 XLM moved into a new safe. Fee 0.16 XLM. | [17637d…](https://stellar.expert/explorer/public/tx/17637d3d687ecc4f2df7ca0df361507adae7a41a816f2b96b8b27df9a7524216) |
+| Spend with the main key | The safe sent 1 XLM, approved by an ML-DSA-87 signature. Fee 0.003 XLM. | [f3c03a…](https://stellar.expert/explorer/public/tx/f3c03a055f8c91d3eaf9a8124f601cf896917938e03adbbf987a9d4d8e45d1ab) |
+| Spend with the backup key | Refused on-chain (`WrongKey`). Nothing moved. | [8eeca8…](https://stellar.expert/explorer/public/tx/8eeca85735373584878904f4df77acdfffa44d932c5a06d4e879da03c9b48618) |
+| Close the old account | A second signature deleted the account. Its last 1.54 XLM went to the account that paid for the run. | [85770c…](https://stellar.expert/explorer/public/tx/85770ca83747269adf581e905444d5ef7cf104305d21983061905849ea7205cc) |
+
+Deploying cost 18.19 XLM and the run 0.24 XLM. Every hash, fee and check is in
+[mainnet.json](deployments/mainnet.json) and
+[mainnet-proof.json](deployments/mainnet-proof.json). The keys were throwaway
+and are gone, so this can't be repeated from the published files;
+`node scripts/mainnet-proof.mjs rehearse` runs the same steps on testnet.
 
 ## The problem
 
@@ -229,7 +250,7 @@ npm run dev:web          # the web app, at http://127.0.0.1:8790
 
 ## Limits
 
-**Don't use it with real money.** It is not audited, and the app runs on testnet only. The same v0.1.0 release is also on mainnet, put there for one small proof run with throwaway accounts ([record](deployments/mainnet.json)); don't send anything to it.
+**Don't use it with real money.** It is not audited, and the app runs on testnet only. The same v0.1.0 release is also on mainnet, put there for [one small proof run](#also-run-once-on-mainnet) with throwaway accounts; don't send anything to it.
 
 What Stellar or the design doesn't allow:
 

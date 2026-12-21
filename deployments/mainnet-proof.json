@@ -1,0 +1,134 @@
+{
+  "network": "mainnet",
+  "started": "2026-12-21T23:20:09.855Z",
+  "release": "v0.1.0",
+  "mover": "CA4ILQGUWS54JN5UQHL7N3Z3FI3NNTXEWOHAASFBG4XSAHJ23QXSTREL",
+  "steps": [
+    {
+      "step": "create the old account and the issuer",
+      "hash": "36a0fc31f166a93c5a09481946c39f7d820692ac24d27229537722d43b7e838e",
+      "fee": "200",
+      "oldAccount": "GALAGOK7NFGXCMRJDLHMEW6HPFFMAEOMK4IY4AKPNOB57XYZPGMC5OD6",
+      "issuer": "GC2O3LEBONNUHAQZ7VPPO3AACHSMLOYQ6LM6B5UZLFTP6TV3ARN3U36P"
+    },
+    {
+      "step": "give the old account 100 PROOF",
+      "hash": "aa77ad677b5c4df4a8dad703e7f5bc43dca3aa70792057c4571e80dd9cbd8899",
+      "fee": "200"
+    },
+    {
+      "step": "create PROOF's contract",
+      "hash": "6f4b62520324b6e0849971ca03130a64751df1768334482b9bb0c4d349211a55",
+      "fee": "817600",
+      "contract": "CAPNZZLBLRWIEHXO3UYHLO2DSN2WTCSN43265RI4AJVEOSK5BQRLA5TN"
+    },
+    {
+      "step": "move",
+      "hash": "17637d3d687ecc4f2df7ca0df361507adae7a41a816f2b96b8b27df9a7524216",
+      "fee": "1553220",
+      "envelopeBytes": 30512,
+      "xlmMoved": "33075968",
+      "safe": "CDPURTFWEDYY3XTYJWFB4N2FHE536XHANUDJEDX6SCQ57K4AIUQE5KXR"
+    },
+    {
+      "step": "spend 1 XLM with the main key",
+      "hash": "f3c03a055f8c91d3eaf9a8124f601cf896917938e03adbbf987a9d4d8e45d1ab",
+      "status": "SUCCESS",
+      "fee": "27241",
+      "envelopeBytes": 8208
+    },
+    {
+      "step": "try to spend with the backup key",
+      "hash": "8eeca85735373584878904f4df77acdfffa44d932c5a06d4e879da03c9b48618",
+      "status": "FAILED",
+      "safeError": 1
+    },
+    {
+      "step": "close the old account into the deployer",
+      "hash": "85770ca83747269adf581e905444d5ef7cf104305d21983061905849ea7205cc",
+      "fee": "200",
+      "lastXlm": "15371412"
+    },
+    {
+      "step": "send the safe's remaining XLM to the deployer",
+      "hash": "49d256fb076a7456c6691099921479ee371ecfcad59272a9ab5b963902409976",
+      "status": "SUCCESS",
+      "fee": "27241",
+      "xlm": "23075968"
+    },
+    {
+      "step": "close the issuer into the deployer",
+      "hash": "46f6e096bcf5659acf20fbf012f04b9ae3ec38cbafc50545659b1d9a1ba78a97",
+      "fee": "100"
+    }
+  ],
+  "checks": [
+    {
+      "check": "nothing blocks a full move",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "the safe can receive every token",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "the one signature authorized only migrate and one full transfer per asset into the safe",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "PROOF: all of it is in the safe",
+      "pass": true,
+      "detail": "100.0000000"
+    },
+    {
+      "check": "the XLM above the reserve is in the safe",
+      "pass": true,
+      "detail": "3.3075968 XLM"
+    },
+    {
+      "check": "the main key can spend",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "the backup key is refused on-chain with the safe's WrongKey error (#1)",
+      "pass": true,
+      "detail": "contract error #1"
+    },
+    {
+      "check": "the old account no longer exists: no XLM, no trustlines left behind",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "every XLM of the old account is accounted for",
+      "pass": true,
+      "detail": "5.0000800 of 5.0000800"
+    },
+    {
+      "check": "the safe sent all its XLM",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "the safe still holds the 100 PROOF it was given",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "the issuer no longer exists",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "finished": "2026-12-21T23:21:42.578Z",
+  "deployerXlm": {
+    "before": "26.5699316",
+    "after": "26.3251313",
+    "spent": "0.2448003"
+  },
+  "passed": true
+}

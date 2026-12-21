@@ -28,7 +28,7 @@ import {
   horizon, inventory, invoke, memoRequired, migrateAuthProblems, migrateOp, newKey, planXlm, safeAddressFor, spendFromSafe, toHex,
   tokenBalance, txUrl, useNetwork, xlmToken,
 } from './lib/omnisafe.mjs';
-import { MAINNET, deployerKey, forgetKey, storedKey } from './lib/mainnet.mjs';
+import { MAINNET, deployerKey, forgetKey, patientFetch, storedKey } from './lib/mainnet.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const [cmd, ...rest] = process.argv.slice(2);
@@ -46,6 +46,7 @@ const NEEDED_FOR_MOVE = 12n * STROOPS;
 const RECOVERY_DELAY = 7 * 24 * 3600; // a week; this run never waits for it
 
 useNetwork(NET);
+globalThis.fetch = patientFetch(globalThis.fetch);
 const line = (s = '') => console.log(s);
 const xlmOf = async (pk) => {
   const a = await horizon.loadAccount(pk).catch((e) => { if (e?.response?.status === 404) return null; throw e; });

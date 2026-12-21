@@ -29,6 +29,40 @@ export const MAINNET = {
   inclusionFee: '40000',
 };
 
+/**
+ * `fetch`, asked again (up to `tries` times) when the connection drops before
+ * the whole answer arrives, so one dropped connection doesn't stop the proof
+ * run halfway. An answer from the network is never retried.
+ *
+ * Sending can be repeated too: it is the same signed transaction, which can
+ * only be included once. But when the first answer was lost, that transaction
+ * may already be waiting or in a ledger, and then the network refuses the
+ * second offer (TRY_AGAIN_LATER, or an old sequence number). That refusal does
+ * not mean nothing happened, so it is passed on as DUPLICATE: the library then
+ * waits until the transaction is included or its time limit has passed.
+ */
+export const patientFetch = (ask, { tries = 10, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) => async (url, init) => {
+  const sending = typeof init?.body === 'string' && init.body.includes('"sendTransaction"');
+  for (let i = 1; ; i++) {
+    try {
+      const r = await ask(url, init);
+      let body = await r.text();
+      if (sending && i > 1) {
+        const j = JSON.parse(body);
+        if (['ERROR', 'TRY_AGAIN_LATER'].includes(j.result?.status)) {
+          j.result.status = 'DUPLICATE';
+          delete j.result.errorResultXdr;
+          body = JSON.stringify(j);
+        }
+      }
+      return new Response(body, { status: r.status, statusText: r.statusText, headers: r.headers });
+    } catch (e) {
+      if (i >= tries || e?.name === 'AbortError') throw e;
+      await sleep(1_000 * i);
+    }
+  }
+};
+
 const REPO = resolve(new URL('../..', import.meta.url).pathname);
 
 /** Where the deployer key lives. Never inside the repository. */
