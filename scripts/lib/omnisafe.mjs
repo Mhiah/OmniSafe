@@ -30,14 +30,27 @@ export const TAG = 'omnisafe_v1';
 export const STROOPS = 10_000_000n;
 export const BASE_RESERVE = 5_000_000n; // 0.5 XLM
 
+/** The network every call goes to. Testnet unless a script calls `useNetwork`; the web app never does. */
+export let network = TESTNET;
 export let rpcServer = new rpc.Server(TESTNET.rpcUrl);
 /** Points the library at another RPC server (the offline tests pass a fake one). */
 export const useRpcServer = (server) => { rpcServer = server; newestSeen = 0; };
+export let horizon = new Horizon.Server(TESTNET.horizonUrl);
+/**
+ * Points the library at another network: `{ rpcUrl, horizonUrl, passphrase,
+ * explorer }`. Only scripts/mainnet-proof.mjs and scripts/deploy-release.mjs
+ * use it, for the one mainnet proof run; nothing under web/ may (a test checks).
+ */
+export function useNetwork(net) {
+  network = net;
+  rpcServer = new rpc.Server(net.rpcUrl);
+  horizon = new Horizon.Server(net.horizonUrl);
+  newestSeen = 0;
+}
 export const LEDGERS_PER_DAY = 17_280;
-export const horizon = new Horizon.Server(TESTNET.horizonUrl);
-export const networkId = () => sha256(new TextEncoder().encode(TESTNET.passphrase));
-export const xlmToken = () => Asset.native().contractId(TESTNET.passphrase);
-export const txUrl = (h) => `${TESTNET.explorer}/tx/${h}`;
+export const networkId = () => sha256(new TextEncoder().encode(network.passphrase));
+export const xlmToken = () => Asset.native().contractId(network.passphrase);
+export const txUrl = (h) => `${network.explorer}/tx/${h}`;
 /** An integer amount of a token with `decimals` decimal places, as text. */
 export const fmtUnits = (units, decimals = 7) => {
   const s = BigInt(units);
@@ -105,7 +118,7 @@ export class TxError extends Error {
  */
 export const walletSigner = (publicKey, signXdr) => ({
   publicKey: () => publicKey,
-  signTransaction: async (tx) => TransactionBuilder.fromXDR(await signXdr(tx.toXDR()), TESTNET.passphrase),
+  signTransaction: async (tx) => TransactionBuilder.fromXDR(await signXdr(tx.toXDR()), network.passphrase),
 });
 
 /** Signs `tx` with a Keypair, or hands it to a wallet signer. Returns the signed transaction. */
@@ -166,7 +179,7 @@ async function sourceAndLimit(publicKey) {
 
 async function build(source, op) {
   const [acct, maxTime] = await sourceAndLimit(source);
-  return new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
+  return new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: network.passphrase })
     .addOperation(op).setTimebounds(0, maxTime).build();
 }
 
@@ -182,7 +195,7 @@ export const NULL_ACCOUNT = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
  */
 function buildRead(reader, op) {
   const source = reader && StrKey.isValidEd25519PublicKey(reader) ? reader : NULL_ACCOUNT;
-  return new TransactionBuilder(new Account(source, '0'), { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
+  return new TransactionBuilder(new Account(source, '0'), { fee: BASE_FEE, networkPassphrase: network.passphrase })
     .addOperation(op).setTimeout(60).build();
 }
 
@@ -361,7 +374,7 @@ export async function restoreEntries(signer, preamble) {
   const data = preamble.transactionData instanceof SorobanDataBuilder ? preamble.transactionData.build() : preamble.transactionData;
   const tx = await signWith(signer, new TransactionBuilder(acct, {
     fee: (BigInt(BASE_FEE) + BigInt(preamble.minResourceFee)).toString(),
-    networkPassphrase: TESTNET.passphrase,
+    networkPassphrase: network.passphrase,
   }).setSorobanData(data).addOperation(Operation.restoreFootprint({})).setTimebounds(0, maxTime).build());
   const out = await sendAndWait(tx);
   requireSuccess('restore', out);
@@ -372,7 +385,7 @@ export async function restoreEntries(signer, preamble) {
 /** An unsigned classic transaction from `source` carrying `ops`, for a wallet to sign: { tx }. Nothing is signed or sent. */
 export async function prepareClassic(source, ops) {
   const [acct, maxTime] = await sourceAndLimit(source);
-  let b = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase }).setTimebounds(0, maxTime);
+  let b = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: network.passphrase }).setTimebounds(0, maxTime);
   ops.forEach((o) => (b = b.addOperation(o)));
   return { tx: b.build() };
 }
@@ -423,6 +436,7 @@ export async function classic(signer, ops) {
  * earlier try got through and that is the answer.
  */
 export async function fund(publicKey, tries = 3) {
+  if (network.passphrase !== TESTNET.passphrase) throw new Error('Friendbot is testnet only: on this network an account must be funded with real XLM');
   for (let i = 1; ; i++) {
     try {
       await rpcServer.fundAddress(publicKey);
@@ -532,7 +546,7 @@ export async function ledgersLeft(keys) {
 export async function extendEntries(signer, keys, ledgers) {
   const extendTo = ledgers ?? (await maxEntryTtl()) - 1;
   const [acct, maxTime] = await sourceAndLimit(signer.publicKey());
-  const raw = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
+  const raw = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: network.passphrase })
     .setSorobanData(new SorobanDataBuilder().setReadOnly(keys).build())
     .addOperation(Operation.extendFootprintTtl({ extendTo }))
     .setTimebounds(0, maxTime).build();
@@ -626,7 +640,7 @@ export async function inventory(publicKey, { sorobanTokens: extra = [], reader =
     .map((b) => {
       const asset = new Asset(b.asset_code, b.asset_issuer);
       return {
-        kind: 'classic', code: b.asset_code, issuer: b.asset_issuer, asset, contract: asset.contractId(TESTNET.passphrase), decimals: 7, balance: parseUnits(b.balance),
+        kind: 'classic', code: b.asset_code, issuer: b.asset_issuer, asset, contract: asset.contractId(network.passphrase), decimals: 7, balance: parseUnits(b.balance),
         // The issuer's say over this holding: a frozen trustline can't send,
         // and clawback lets the issuer take the token back.
         authorized: b.is_authorized !== false, clawback: b.is_clawback_enabled === true,
@@ -805,7 +819,7 @@ export function migrateAuthProblems(entries, { mover, owner, safe, amounts, xlmA
  * `problems` is migrateAuthProblems for that same signature.
  */
 export function moveFromRecord(t, { mover, owner, safe }) {
-  const tx = TransactionBuilder.fromXDR(t.envelope_xdr, TESTNET.passphrase);
+  const tx = TransactionBuilder.fromXDR(t.envelope_xdr, network.passphrase);
   const auth = tx.operations?.length === 1 ? tx.operations[0].auth ?? [] : [];
   const root = auth.length === 1 ? decodeInvocation(field(auth[0], 'rootInvocation')) : {};
   if (t.successful !== true || tx.source !== owner || root.contract !== mover || root.fn !== 'migrate' || root.args.length !== 8) {
@@ -865,7 +879,7 @@ export function signSafeEntry(entry, key, expiryLedger) {
       ),
     }),
     expiryLedger,
-    TESTNET.passphrase,
+    network.passphrase,
   );
 }
 
