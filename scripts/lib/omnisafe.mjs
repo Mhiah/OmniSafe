@@ -32,7 +32,7 @@ export const BASE_RESERVE = 5_000_000n; // 0.5 XLM
 
 export let rpcServer = new rpc.Server(TESTNET.rpcUrl);
 /** Points the library at another RPC server (the offline tests pass a fake one). */
-export const useRpcServer = (server) => { rpcServer = server; };
+export const useRpcServer = (server) => { rpcServer = server; newestSeen = 0; };
 export const LEDGERS_PER_DAY = 17_280;
 export const horizon = new Horizon.Server(TESTNET.horizonUrl);
 export const networkId = () => sha256(new TextEncoder().encode(TESTNET.passphrase));
@@ -194,6 +194,14 @@ export function contractErrorCode(res) {
   return m ? Number(m[1]) : undefined;
 }
 
+/**
+ * The newest ledger a transaction sent here was seen in. RPC is several
+ * servers, and one can answer from before a transaction another has already
+ * confirmed; reads (simulateRead) don't accept an answer older than this.
+ */
+let newestSeen = 0;
+const sawLedger = (res) => { newestSeen = Math.max(newestSeen, Number(res?.ledger) || 0); };
+
 /** Wall clock and waiting, replaceable so the offline tests don't really wait. */
 let clock = { now: () => Date.now(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
 export const useClock = (c) => { clock = c; };
@@ -234,6 +242,7 @@ export async function sendAndWait(tx, { attempts = 60 } = {}) {
       await clock.sleep(5_000); // about one ledger
     }
   }
+  sawLedger(res);
   return { hash, status: res.status, res, envelopeBytes };
 }
 
@@ -414,12 +423,19 @@ export async function fund(publicKey) {
 /**
  * Simulates a read-only call. A read never moves anything, so if the
  * connection drops before any answer arrives it is safe to ask again (up to
- * `tries` times). An answer from the network, refusal included, is never retried.
+ * `tries` times). An answer from the network, refusal included, is never
+ * retried, unless it comes from before the last transaction sent here: that
+ * would show an old balance as today's, so it is asked again for about 12
+ * seconds and then refused.
  */
 async function simulateRead(raw, tries = 4) {
-  for (let i = 1; ; i++) {
+  for (let i = 1, old = 0; ; i++) {
     try {
-      return await rpcServer.simulateTransaction(raw);
+      const sim = await rpcServer.simulateTransaction(raw);
+      if (Number(sim.latestLedger) >= newestSeen || !newestSeen) return sim;
+      if (++old > 8) throw new TxError('testnet answered from before the last transaction', { answeredFrom: sim.latestLedger, need: newestSeen });
+      await clock.sleep(1_500);
+      i--; // an old answer is not a dropped connection
     } catch (e) {
       // Retried only when the request got no response at all (the HTTP
       // client's error carries no `response`), such as "fetch failed".

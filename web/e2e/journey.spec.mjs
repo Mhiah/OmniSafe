@@ -245,6 +245,31 @@ test('the whole journey on testnet: move, close, nothing left behind, one refuse
       await expect.poll(() => safeXlm(page), { message: 'the safe holds exactly 1 XLM less', timeout: 60_000 }).toBe(before - 10_000_000n);
     });
 
+    await test.step('when testnet stops answering, the page says its amounts may be old and won\'t send', async () => {
+      const rpc = 'https://soroban-testnet.stellar.org/**';
+      let refused = 0;
+      const refuse = (times) => page.route(rpc, (route) => {
+        if (route.request().method() !== 'POST' || refused >= times) return route.continue();
+        refused++;
+        return route.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' }, body: '' });
+      });
+      await refuse(3);
+      await button('Read the safe again').click();
+      await expect(button('Send'), 'a few failures are ridden out').toBeEnabled({ timeout: 60_000 });
+      expect(refused, 'testnet did fail').toBe(3);
+      await expect(page.getByText("Couldn't read your safe")).toHaveCount(0);
+      expect(await safeXlm(page)).toBe(before - 10_000_000n);
+      await page.unroute(rpc);
+      await refuse(Infinity);
+      await button('Read the safe again').click();
+      await expect(page.getByText('What this page shows may be from before your last change.')).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText('Nothing was sent')).toHaveCount(0);
+      await expect(button('Send')).toBeDisabled();
+      await page.unroute(rpc);
+      await button('Read the safe again').click();
+      await expect(button('Send')).toBeEnabled({ timeout: 60_000 });
+    });
+
     await test.step('Horizon: the fee account sent the send and nothing else', async () => {
       const txs = await horizon.transactions().forAccount(spend.source_account).limit(20).call();
       const sent = txs.records.filter((t) => t.source_account === spend.source_account);

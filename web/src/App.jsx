@@ -37,6 +37,7 @@ import {
   feeAccountProblem, keyActionLanded, keyActionProblem, pendingView, rotateKeyProblem, safeView, spendKeyProblem, whichKey,
 } from './safe.js';
 import { baseAccount } from './close.js';
+import { patiently } from './patient.js';
 
 // The wallets kit is loaded only when a wallet is used: on loading, it reads
 // and writes its own localStorage entries, and a run with the test account
@@ -58,7 +59,9 @@ function kit() {
 
 const plain = (e) => (e instanceof WalletError ? e.message : 'something went wrong while connecting. Nothing was sent; try again.');
 const sentence = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const READ_FAILED = 'Testnet did not answer, or answered with an error. Nothing was sent. Check your connection and try again.';
+const READ_FAILED = 'Testnet did not answer, or answered with an error. This page was only reading. Check your connection and try again.';
+// The safe's screen can come after a send that did land, so it never says "nothing was sent".
+const SAFE_OLD = 'Testnet did not answer, or answered with an error. What this page shows may be from before your last change. Read the safe again before you send anything.';
 
 /**
  * The account as it is now: { inv, safe (the address its safe has, or would
@@ -462,18 +465,18 @@ export function App({ keyStore }) {
       const { safe, tokens } = home.current;
       const assets = [{ code: 'XLM', contract: xlmToken(), decimals: 7 }, ...tokens];
       const reader = feeAccount.current?.address;
-      const [rows, st, net] = await Promise.all([
+      const [rows, st, net] = await patiently(() => Promise.all([
         Promise.all(assets.map(async (a) => ({ ...a, balance: await tokenBalance(a.contract, safe, reader) }))),
         safeState(safe, reader),
         networkTime().catch(() => null), // without it, this device's clock is used
-      ]);
+      ]), { wanted: () => run === safeRead.current });
       if (run !== safeRead.current) return;
       if (net !== null) clockOffset.current = net - Date.now() / 1000;
       setNow(netNow());
       setSafeHold({ balances: safeView(rows), keys: { main: hexOf(st.mainKey), backup: hexOf(st.backupKey) }, state: st, loading: false, error: null });
     } catch {
       if (run !== safeRead.current) return;
-      setSafeHold((s) => ({ ...s, loading: false, error: READ_FAILED }));
+      setSafeHold((s) => ({ ...s, loading: false, error: s.balances ? SAFE_OLD : READ_FAILED }));
     }
   }, []);
 

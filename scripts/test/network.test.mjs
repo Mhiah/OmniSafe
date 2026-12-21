@@ -345,6 +345,34 @@ test('a read whose connection drops is asked again; an answer from the network i
   assert.equal(calls, 4, 'gives up after 4 tries and says so');
 });
 
+test('after a transaction lands, a read answered from before it is asked again, then refused', async () => {
+  const LANDED = 5_000_000_000; // past any other test's ledgers
+  const clock = fakeClock();
+  useClock(clock);
+  const fake = fakeServer();
+  const poll = fake.pollTransaction;
+  fake.pollTransaction = async () => ({ ...await poll(), ledger: LANDED });
+  let from = [];
+  const asked = [];
+  fake.simulateTransaction = async () => {
+    const latestLedger = from.length > 1 ? from.shift() : from[0];
+    asked.push(latestLedger);
+    return { ...ok(), latestLedger, result: { auth: [], retval: xdr.ScVal.scvU32(latestLedger < LANDED ? 7 : 6) } };
+  };
+  useRpcServer(fake);
+  from = [LANDED - 1];
+  assert.equal(await read(xlmToken(), 'decimals', []), 7, 'before anything is sent, any ledger will do');
+
+  assert.equal((await sendAndWait(tx(Keypair.random()))).status, 'SUCCESS');
+  asked.length = 0;
+  from = [LANDED - 1, LANDED - 1, LANDED];
+  assert.equal(await read(xlmToken(), 'decimals', []), 6, 'the new value, not the old one');
+  assert.equal(asked.length, 3);
+
+  from = [LANDED - 1];
+  await assert.rejects(read(xlmToken(), 'decimals', []), /before the last transaction/);
+});
+
 test('preparing a call for a wallet assembles it unsigned and sends nothing', async () => {
   const fake = fakeServer({ sims: [{ ...ok(), minResourceFee: '5000' }] });
   useRpcServer(fake);

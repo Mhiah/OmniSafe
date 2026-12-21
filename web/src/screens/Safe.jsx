@@ -245,7 +245,7 @@ export function Safe({ safe, accountKind, balances, keys, pending, loading, erro
 
       <span className="flex-1" />
       <div className="s-act flex flex-col gap-2.5">
-        {!sending && balances && <Button primary icon={faPaperPlane} disabled={!fee || loading} onClick={() => setMode('send')} aria-describedby={fee ? undefined : `${ids.what}-why`}>Send</Button>}
+        {!sending && balances && <Button primary icon={faPaperPlane} disabled={!fee || loading || Boolean(error)} onClick={() => setMode('send')} aria-describedby={fee ? undefined : `${ids.what}-why`}>Send</Button>}
         {!sending && balances && !fee && <small id={`${ids.what}-why`} className="text-center text-sm text-muted">Choose who pays the fees first.</small>}
         {!sending && (error || balances) && <Button icon={faArrowsRotate} busy={loading} busyText="Reading…" onClick={onRefresh}>Read the safe again</Button>}
         {sending && status === 'SUCCESS' && <Button primary icon={faArrowRight} onClick={() => { onSendMore(); setMode('home'); setAmount(''); setTo(''); }}>Back to your safe</Button>}
