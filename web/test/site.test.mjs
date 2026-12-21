@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { tabIconSvg } from '../brand/logo.js';
+import { markSvg, tabIconSvg } from '../brand/logo.js';
 
 const web = new URL('../', import.meta.url);
 const html = fs.readFileSync(new URL('index.html', web), 'utf8');
@@ -31,11 +31,14 @@ test('the page has link-preview tags, an image of the right size and its icons',
   assert.equal(fs.readFileSync(new URL('favicon.svg', web), 'utf8'), `${tabIconSvg()}\n`, 'the tab icon is the logo in web/brand/logo.js; run node web/brand/make-images.mjs');
 });
 
-test('the website shows no logo, only the name: the logo is the tab and home-screen icon', () => {
-  assert.match(html, /<a class="brand"[^>]*>\s*OmniSafe\s*<\/a>/, 'the landing page header is the name alone');
-  assert.doesNotMatch(html, /<svg|<img[^>]*(?:logo|icon)/i, 'no drawing or logo picture on the landing page');
-  const src = new URL('src/', web);
-  for (const f of fs.readdirSync(src, { recursive: true }).filter((x) => /\.jsx?$/.test(x))) assert.doesNotMatch(fs.readFileSync(new URL(f, src), 'utf8'), /brand\/logo|<Logo|favicon/, `${f} draws no logo`);
+test('both headers show the logo, with no background, in front of the name in capitals', () => {
+  const logo = fs.readFileSync(new URL('logo.svg', web), 'utf8');
+  assert.equal(logo, `${markSvg()}\n`, 'the header logo is the one in web/brand/logo.js; run node web/brand/make-images.mjs');
+  assert.doesNotMatch(logo, /fill="#/, 'no background: only the two frames are drawn');
+  assert.match(html, /<a class="brand"[^>]*>\s*<img src="\.\/logo\.svg" alt="" width="28" height="28">\s*OmniSafe\s*<\/a>/, 'the landing page header: the logo, then the name');
+  assert.match(fs.readFileSync(new URL('src/landing.css', web), 'utf8'), /\.brand \{[^}]*text-transform: uppercase/, 'the name in capitals');
+  const connect = fs.readFileSync(new URL('src/screens/Connect.jsx', web), 'utf8');
+  assert.match(connect, /uppercase[^"]*">\s*<img src="\.\.\/logo\.svg" alt="" width=\{28\} height=\{28\} \/>\s*OmniSafe/, 'the app header: the logo, then the name in capitals');
 });
 
 test('Vercel builds site/, which holds only what the page serves', () => {
@@ -48,5 +51,5 @@ test('Vercel builds site/, which holds only what the page serves', () => {
   const builder = fs.readFileSync(new URL('build-site.mjs', web), 'utf8');
   assert.match(builder, /meta\.json/, 'the metafile is left out');
   assert.ok(builder.includes("'app/index.html'") && builder.includes("'images'"), 'the app and the landing page\'s pictures are copied');
-  for (const f of ['index.html', 'favicon.svg', 'apple-touch-icon.png', 'og.png', 'robots.txt']) assert.ok(builder.includes(`'${f}'`), `${f} is copied`);
+  for (const f of ['index.html', 'favicon.svg', 'logo.svg', 'apple-touch-icon.png', 'og.png', 'robots.txt']) assert.ok(builder.includes(`'${f}'`), `${f} is copied`);
 });

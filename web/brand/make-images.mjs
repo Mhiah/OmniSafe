@@ -1,21 +1,23 @@
 // Makes the site's icons and its link-preview image from the page's own look
 // (direction A, Ledger: web/src/app.css), and writes them into web/:
 //   favicon.svg           the logo (web/brand/logo.js), with heavier lines for its size
+//   logo.svg              the same with no background, in front of the name in both headers
 //   apple-touch-icon.png  180 x 180, for a phone's home screen
 //   og.png                1200 x 630, shown when the link is shared; the name, no logo
 // Run with `node web/brand/make-images.mjs` after changing the look, the logo
 // or the words; the results are committed. Uses Playwright's Chromium.
 import fs from 'node:fs';
 import { chromium } from '@playwright/test';
-import { logoSvg, tabIconSvg } from './logo.js';
+import { logoSvg, markSvg, tabIconSvg } from './logo.js';
 
 const web = new URL('../', import.meta.url);
 const font = (f) => `data:font/woff2;base64,${fs.readFileSync(new URL(`../../node_modules/@fontsource-variable/${f}`, import.meta.url)).toString('base64')}`;
 
-const C = { ground: '#F9FAFA', card: '#FFFFFF', ink: '#15171A', muted: '#585D65', line: '#E1E1DA', accent: '#0D6A4D', accentInk: '#0B5C42', warnSoft: '#FBF1DC', warn: '#7A4F00' };
+const C = { ground: '#F9FAFA', card: '#FFFFFF', ink: '#15171A', muted: '#585D65', line: '#E1E1DA', accent: '#15171A', accentInk: '#15171A', warnSoft: '#FBF1DC', warn: '#7A4F00' };
 
 // The tab icon: the logo, on a white square.
 fs.writeFileSync(new URL('favicon.svg', web), `${tabIconSvg()}\n`);
+fs.writeFileSync(new URL('logo.svg', web), `${markSvg()}\n`);
 
 const css = `
 @font-face { font-family: Inter; src: url(${font('inter/files/inter-latin-wght-normal.woff2')}) format('woff2'); font-weight: 100 900; }
@@ -83,4 +85,4 @@ try {
 } finally {
   await browser.close();
 }
-for (const f of ['favicon.svg', 'apple-touch-icon.png', 'og.png']) console.log(`web/${f}: ${(fs.statSync(new URL(f, web)).size / 1024).toFixed(1)} KB`);
+for (const f of ['favicon.svg', 'logo.svg', 'apple-touch-icon.png', 'og.png']) console.log(`web/${f}: ${(fs.statSync(new URL(f, web)).size / 1024).toFixed(1)} KB`);

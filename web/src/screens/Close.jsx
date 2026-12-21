@@ -180,8 +180,8 @@ export function Close({ address, accountKind, view, loading, error, funder, tx, 
           <AlertDialog.Root open={confirming} onOpenChange={setConfirming}>
             <Button primary icon={faDoorClosed} busy={checking} busyText="Checking the address…" disabled={!dest || loading} onClick={check}>Close the account</Button>
             <AlertDialog.Portal>
-              <AlertDialog.Overlay className="fixed inset-0 bg-ink/40" />
-              <AlertDialog.Content className="fixed inset-x-0 bottom-0 mx-auto flex max-h-[90dvh] w-full max-w-[560px] flex-col gap-4 overflow-y-auto rounded-t-card bg-card p-5 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-lg md:inset-y-0 md:my-auto md:h-fit md:rounded-card">
+              <AlertDialog.Overlay className="fixed inset-0 bg-ink/30" />
+              <AlertDialog.Content className="glass-dialog fixed inset-x-0 bottom-0 mx-auto flex max-h-[90dvh] w-full max-w-[560px] flex-col gap-4 overflow-y-auto rounded-t-card p-5 pb-[calc(20px+env(safe-area-inset-bottom))] md:inset-y-0 md:my-auto md:h-fit md:rounded-card">
                 <AlertDialog.Title className="text-[20px] font-semibold leading-tight">Close the old account?</AlertDialog.Title>
                 <AlertDialog.Description asChild>
                   <div className="flex flex-col gap-2 text-[15px]">

@@ -9,9 +9,9 @@
   --color-ink: #15171A;
   --color-muted: #585D65;
   --color-line: #E1E1DA;
-  --color-accent: #0D6A4D;
+  --color-accent: #15171A;
   --color-accent-soft: #F9FAFA;
-  --color-accent-ink: #0B5C42;
+  --color-accent-ink: #15171A;
   --color-warn: #7A4F00;
   --color-warn-soft: #FBF1DC;
 
@@ -42,15 +42,24 @@
 }
 
 /* Glass (Mia, 2026-12-21): #F9FAFA, see-through, lit along its edges, with
-   square corners. The same as on the landing page (landing.css). Dialogs stay
-   solid, so nothing shows through what someone is about to sign. */
+   square corners. The same as on the landing page (landing.css). Dialogs are
+   denser and blur the page behind them, so what someone is about to sign
+   stays easy to read. */
 @utility glass {
   background: linear-gradient(135deg, rgb(255 255 255 / .92), rgb(249 250 250 / .4) 45%, rgb(255 255 255 / .8)) rgb(249 250 250 / .62);
   box-shadow: inset 0 1px 0 #FFFFFF, inset 0 -1px 0 rgb(255 255 255 / .7), 0 6px 16px -10px rgb(21 23 26 / .16);
 }
 
+@utility glass-dialog {
+  background: linear-gradient(135deg, rgb(255 255 255 / .95), rgb(249 250 250 / .8) 45%, rgb(255 255 255 / .92)) rgb(249 250 250 / .5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  backdrop-filter: blur(24px) saturate(1.5);
+  border: 1px solid #FFFFFF;
+  box-shadow: 0 24px 60px -20px rgb(21 23 26 / .45);
+}
+
 /* A button inside a box casts no shadow of its own. */
-.glass .glass { box-shadow: none; }
+.glass .glass, .glass-dialog .glass { box-shadow: none; }
 
 /* The page's own font, set below <body> and outside any layer. A style sheet
    a browser extension adds (body { font-family: … }) beats the layered rule

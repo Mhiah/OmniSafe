@@ -36,7 +36,10 @@ test('every link to a place on the page or in this repo leads somewhere, and eve
     if (anchor) assert.ok(headings(f).includes(anchor), `${f}#${anchor}`);
   }
   const pictures = [...html.matchAll(/<img src="\.\/([^"]+)" width="(\d+)" height="(\d+)"[^>]* alt="([^"]+)"/g)];
-  assert.equal(pictures.length, html.split('<img').length - 1);
+  // The logo beside the name in the header says nothing the name doesn't, so it has an empty description.
+  const logo = [...html.matchAll(/<img src="\.\/logo\.svg" alt="" width="28" height="28">/g)].length;
+  assert.equal(logo, 1, 'the header logo, once');
+  assert.equal(pictures.length, html.split('<img').length - 1 - logo, 'every other picture has its size and a description');
   for (const [, src, w, h, alt] of pictures) {
     const b = fs.readFileSync(new URL(`web/${src}`, root)); // WebP: the size is in its VP8X header, each side less one
     assert.equal(b.subarray(12, 16).toString(), 'VP8X', src);

@@ -18,7 +18,8 @@ export function Connect({ busy = null, testStage = null, error = null, onWallet,
   return (
     <Screen label="Connect">
       <header className="s-head flex min-h-11 items-center gap-3">
-        <a href="../" aria-label="OmniSafe, about this app" className="inline-flex min-h-11 items-center text-lg font-semibold tracking-[-0.01em] text-ink no-underline">
+        <a href="../" aria-label="OmniSafe, about this app" className="inline-flex min-h-11 items-center gap-2.5 text-lg font-semibold uppercase tracking-[.06em] text-ink no-underline">
+          <img src="../logo.svg" alt="" width={28} height={28} />
           OmniSafe
         </a>
         <span className="flex-1" />
@@ -42,7 +43,7 @@ export function Connect({ busy = null, testStage = null, error = null, onWallet,
         <small role="status" className="text-center text-sm text-muted">
           {busy === 'test' ? 'Real testnet transactions, so this takes about 20 seconds.' : 'No wallet needed. It comes with XLM and three test tokens.'}
         </small>
-        <button type="button" disabled={busy !== null} onClick={onOpen} className="inline-flex min-h-11 items-center justify-center gap-2 font-medium text-accent-ink disabled:opacity-60">
+        <button type="button" disabled={busy !== null} onClick={onOpen} className="inline-flex min-h-11 items-center justify-center gap-2 font-medium text-accent-ink underline underline-offset-4 disabled:opacity-60">
           <Icon icon={faFolderOpen} />Already have a safe? Open it
         </button>
       </div>
@@ -69,7 +70,7 @@ export function Connect({ busy = null, testStage = null, error = null, onWallet,
       <span className="flex-1" />
       <footer className="s-foot flex min-h-11 items-center justify-between gap-3 text-sm">
         <span className="text-muted"><Icon icon={faCircleInfo} className="mr-1.5" />Testnet only. Not audited.</span>
-        <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium text-accent-ink no-underline">
+        <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium text-accent-ink underline underline-offset-4">
           <Icon icon={faCode} className="mr-1.5" />Source
         </a>
       </footer>

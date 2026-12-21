@@ -30,6 +30,7 @@
 <header class="top">
   <div class="wrap">
     <a class="brand" href="./" aria-label="OmniSafe, top of the page">
+      <img src="./logo.svg" alt="" width="28" height="28">
       OmniSafe
     </a>
     <nav aria-label="On this page">
@@ -134,7 +135,7 @@
         <p class="label">How it works</p>
         <h2>From an exposed account to an empty, closed one</h2>
       </div>
-      <p class="muted lead">These are pictures of the app itself during one real testnet move, made on 21 December 2026 with a test account. The <a href="https://stellar.expert/explorer/testnet/tx/13a544854b833e34d38af979734cd47187278721b28ee8790d6c65ed586778d2">move</a> and the <a href="https://stellar.expert/explorer/testnet/tx/2127ede20d6f1b9bea32884557c131abe6a9cc3d5a5de0748b322f7799f6552f">close</a> are both on testnet.</p>
+      <p class="muted lead">These are pictures of the app itself during one real testnet move, made on 21 December 2026 with a test account. The <a href="https://stellar.expert/explorer/testnet/tx/abc620a1796557227dfcc61c406a44d004abc1ce13383edc24d05857544f4927">move</a> and the <a href="https://stellar.expert/explorer/testnet/tx/4ac70a7d219ff8577f1c46b6ce59f9548b8122823a9a7e76e5c413054c62dca4">close</a> are both on testnet.</p>
     </div>
     <ol class="walk">
       <li>
@@ -165,10 +166,10 @@
           <p>The app reads your account again and shows the safe's address, each amount that will move and the most the fee can be. It also asks how long the backup key must wait. That starts at 7 days.</p>
           <dl>
             <div><dt>The address comes first</dt><dd>Your safe's address is known before the safe exists, so a token's issuer can approve it in advance if the token needs that.</dd></div>
-            <div><dt>The fee can't surprise you</dt><dd>If it could go above the most you were shown, the app stops before signing. This move cost 1.26 XLM of the 1.45 shown.</dd></div>
+            <div><dt>The fee can't surprise you</dt><dd>If it could go above the most you were shown, the app stops before signing. This move cost 1.27 XLM of the 1.46 shown.</dd></div>
           </dl>
         </div>
-        <img src="./images/review.webp" width="1186" height="1078" loading="lazy" alt="The app's review: the new safe's address, four amounts moving into it, a network fee of at most 1.4468094 XLM, and 2.01 XLM that stays for the close">
+        <img src="./images/review.webp" width="1186" height="1078" loading="lazy" alt="The app's review: the new safe's address, four amounts moving into it, a network fee of at most 1.4610418 XLM, and 2.01 XLM that stays for the close">
       </li>
       <li>
         <div class="walk-text">
@@ -190,7 +191,7 @@
             <div><dt>If you closed the page too early</dt><dd>Connect the same account again. The app sees that it already moved and picks up here.</dd></div>
           </dl>
         </div>
-        <img src="./images/close.webp" width="1186" height="916" loading="lazy" alt="The app's close screen: where the last 2.1984776 XLM goes, a 0.00003 XLM fee, and two empty trustlines removed in the same transaction">
+        <img src="./images/close.webp" width="1186" height="916" loading="lazy" alt="The app's close screen: where the last 2.2003340 XLM goes, a 0.00003 XLM fee, and two empty trustlines removed in the same transaction">
       </li>
       <li>
         <div class="walk-text">
@@ -339,7 +340,7 @@
       <li><h3>Forged signatures</h3><p>600 forged signatures are tried against the safe. It refuses all of them, and a second ML-DSA library agrees.</p></li>
       <li><h3>A real account</h3><p>The deployed contract is run against the copied ledger state of a real testnet account. All 7 of its tokens move in full.</p></li>
       <li><h3>A real wallet</h3><p>The whole journey was done by hand with Freighter, from 10,000 XLM to a closed account and a send from the safe. <a href="https://github.com/Mhiah/OmniSafe/blob/main/docs/RESULTS.md#the-web-app-with-a-real-wallet">See that run</a></p></li>
-      <li><h3>274 automated tests</h3><p>109 in Rust and 165 in JavaScript run on every push, with a security scan. It is a scanner, not an audit. Three more tests drive this site in a real browser on testnet.</p></li>
+      <li><h3>279 automated tests</h3><p>109 in Rust and 170 in JavaScript run on every push, with a security scan. It is a scanner, not an audit. Three more tests drive this site in a real browser on testnet.</p></li>
       <li><h3>The deployed code</h3><p>GitHub built and signed the contracts on testnet. A build from the public source gives the same bytes. <a href="https://github.com/Mhiah/OmniSafe/blob/main/docs/VERIFY.md#verified-build">Check the build</a></p></li>
     </ul>
   </div>
@@ -407,7 +408,7 @@
     <div>
       <details open><summary>Do I need a wallet?</summary><p>No. The app can make a test account with XLM and three test tokens, and take you through the whole move with real testnet transactions. To use your own account, install Freighter and set it to testnet.</p></details>
       <details><summary>Should I just wait for Stellar's own fix?</summary><p>For many people, yes. Stellar says an account won't have to move to become quantum-safe. OmniSafe is for owners who want ML-DSA-87 on their money now, who want a backup key and a recovery they can cancel, or who want an old account emptied and closed for good.</p></details>
-      <details><summary>What does a move cost?</summary><p>The full move cost 0.76 XLM in the run at the top of this page and 1.26 XLM in the one pictured below it. The network sets the price at the time, and the app shows you the most it can be before you sign. Sending from the safe cost 0.0027 XLM.</p></details>
+      <details><summary>What does a move cost?</summary><p>The full move cost 0.76 XLM in the run at the top of this page and 1.27 XLM in the one pictured below it. The network sets the price at the time, and the app shows you the most it can be before you sign. Sending from the safe cost 0.0027 XLM.</p></details>
       <details><summary>Why can't the last XLM go into the safe?</summary><p>An open Stellar account must keep at least 1 XLM, plus 0.5 XLM for each token it holds. When it closes, Stellar can send that only to another G address, never to a contract.</p></details>
       <details><summary>What if I close the page halfway?</summary><p>Before you sign, nothing has happened. After the move, connect the same account again to close it, or open the safe from its address. The page's own test account is the exception: it can't be closed later, because its key was only ever in the page.</p></details>
       <details><summary>What if I lose my main key?</summary><p>Open your safe, choose Recover, and make a new main key. Your backup key's 24 words start the change, and the new key takes over after the wait you chose. If somebody else started it, your main key can stop it during the wait.</p></details>

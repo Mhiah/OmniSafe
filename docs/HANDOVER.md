@@ -60,7 +60,7 @@
 > with no scripts, and the app moved to `/app/` (`web/app/index.html`).
 > `web/test/landing.test.mjs` checks its links, colours and figures against
 > the evidence and the README. Its pictures of the app are from one real move
-> (`13a54485…`, `2127ede2…`); retake them if those screens change.
+> (`abc620a1…`, `4ac70a7d…`); retake them if those screens change.
 >
 > **Web app:** the plan is `plans/web-app/plan.mdx`, with all four decisions
 > made by Mia on 2026-12-17: fees for safe spends from another wallet account
@@ -245,10 +245,10 @@
 >   and an Apple touch icon. `web/brand/make-images.mjs` draws
 >   `web/og.png` (1200 × 630), `favicon.svg` and `apple-touch-icon.png` in
 >   the Ledger look, with Playwright's Chromium and the Inter font.
-> - The logo is Mia's own (2026-12-21): two linked frames, black and orange,
->   in place of the Sliding O. It is only the tab and home-screen icon, from
->   `web/brand/logo.js` through make-images; the website shows the name and no
->   logo, her choice. The shield icon stays on the key screens, where it marks
+> - The logo is Mia's own (2026-12-21): two linked frames, black and green (#0D6A4D),
+>   in place of the Sliding O. It is the tab and home-screen icon and, with no
+>   background (`web/logo.svg`), stands in front of the name, OMNISAFE, in both
+>   headers, all from `web/brand/logo.js` through make-images, her choice. The shield icon stays on the key screens, where it marks
 >   the backup key.
 > - Type: one font, Inter, for everything on the landing page and in the app
 >   (Mia, 2026-12-21; it replaced Geist and Geist Mono). h1 and h2 stay in

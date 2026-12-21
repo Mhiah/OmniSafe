@@ -189,8 +189,9 @@ else (no sources, no tests, no esbuild metafile). Fonts and the split-off
 wallet code have a content hash in their file names, so they are cached
 for good; the page and `main.js` are not.
 
-The logo, two linked frames in black and orange, is only the browser tab
-and home-screen icon; the website itself shows the name and no logo. It is
+The logo, two linked frames in black and green, is the browser tab and
+home-screen icon, and, without its white square ([`web/logo.svg`](../web/logo.svg)),
+it stands in front of the name, in capitals, in both headers. It is
 drawn once, in [`web/brand/logo.js`](../web/brand/logo.js), and
 `node web/brand/make-images.mjs` makes the icons from it
 ([`web/favicon.svg`](../web/favicon.svg), with heavier lines so it reads at

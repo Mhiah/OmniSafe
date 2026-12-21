@@ -10,7 +10,7 @@ const site = path.join(root, 'site');
 
 fs.rmSync(site, { recursive: true, force: true });
 fs.mkdirSync(site);
-for (const f of ['index.html', 'favicon.svg', 'apple-touch-icon.png', 'og.png', 'robots.txt']) {
+for (const f of ['index.html', 'favicon.svg', 'logo.svg', 'apple-touch-icon.png', 'og.png', 'robots.txt']) {
   fs.copyFileSync(path.join(web, f), path.join(site, f));
 }
 // The app has its own page, /app/, so the landing page loads none of its code.
