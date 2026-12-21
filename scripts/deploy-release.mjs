@@ -12,13 +12,14 @@
 // On testnet a throwaway deployer funded by Friendbot pays. On mainnet the
 // deployer is the one from scripts/mainnet-proof.mjs, funded with real XLM:
 // the price is worked out first, and nothing is sent if it is over MAX_FEE_XLM
-// or with --dry-run. Nothing is read from your own wallet.
+// or with --dry-run. Code an earlier run already put on mainnet is not paid for
+// twice. Nothing is read from your own wallet.
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import {
-  Keypair, LEDGERS_PER_DAY, Operation, deployMover, deploymentEntries, extendEntries, fmt, fund, horizon, keepAlive, ledgersLeft,
+  Keypair, LEDGERS_PER_DAY, Operation, codeKey, deployMover, deploymentEntries, extendEntries, fmt, fromHex, fund, horizon, keepAlive, ledgersLeft,
   network, toHex, txUrl, uploadWasm, useNetwork, xlmToken, STROOPS,
 } from './lib/omnisafe.mjs';
 import { Account, TransactionBuilder, rpc } from '@stellar/stellar-sdk';
@@ -68,7 +69,10 @@ if (net === 'mainnet') {
   log(`3. Pricing the upload on mainnet (${MAINNET.rpcUrl}); a simulation, nothing is sent`);
   const { rpcServer } = await import('./lib/omnisafe.mjs');
   let price = 0n;
-  for (const [name, f] of Object.entries(files)) {
+  const live = await ledgersLeft(Object.values(files).map((f) => codeKey(f.sha)));
+  for (const [i, [name, f]] of Object.entries(files).entries()) {
+    f.live = live[i] !== null;
+    if (f.live) { log(`   ${name}  already on mainnet: not uploaded again`); continue; }
     const tx = new TransactionBuilder(new Account(Keypair.random().publicKey(), '0'), { fee: '100', networkPassphrase: network.passphrase })
       .addOperation(Operation.uploadContractWasm({ wasm: f.bytes })).setTimeout(60).build();
     const sim = await rpcServer.simulateTransaction(tx);
@@ -89,8 +93,18 @@ if (net === 'mainnet') {
   deployer = Keypair.random();
   await fund(deployer.publicKey());
 }
-const s = await uploadWasm(deployer, files['omnisafe_safe.wasm'].bytes);
-const m = await uploadWasm(deployer, files['omnisafe_mover.wasm'].bytes);
+/**
+ * Uploads one file's code. If it is already there (its hash is its address),
+ * this deployer's earlier upload is looked up on Horizon instead, for the record.
+ */
+async function upload(f) {
+  if (!f.live) return uploadWasm(deployer, f.bytes);
+  const { records } = await horizon.transactions().forAccount(deployer.publicKey()).order('desc').limit(50).call();
+  const t = records.find((r) => r.successful && Buffer.from(r.envelope_xdr, 'base64').includes(f.bytes));
+  return { wasmHash: fromHex(f.sha), hash: t?.hash, fee: BigInt(t?.fee_charged ?? 0) };
+}
+const s = await upload(files['omnisafe_safe.wasm']);
+const m = await upload(files['omnisafe_mover.wasm']);
 if (toHex(s.wasmHash) !== files['omnisafe_safe.wasm'].sha || toHex(m.wasmHash) !== files['omnisafe_mover.wasm'].sha) {
   throw new Error('the network reports a different Wasm hash than the release file');
 }
@@ -126,6 +140,6 @@ if (net === 'mainnet') {
 }
 writeFileSync(`${ROOT}deployments/${net}.json`, JSON.stringify(out, null, 2) + '\n');
 log(`   mover ${d.mover}`);
-for (const [k, h] of Object.entries(out.transactions)) log(`   ${k.padEnd(12)} ${txUrl(h)}`);
+for (const [k, h] of Object.entries(out.transactions)) if (h) log(`   ${k.padEnd(12)} ${txUrl(h)}`);
 if (out.feesXlm) log(`   fees ${Object.entries(out.feesXlm).map(([k, f]) => `${k} ${f}`).join(', ')} XLM`);
 log(`   wrote deployments/${net}.json`);

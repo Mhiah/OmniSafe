@@ -1,0 +1,25 @@
+{
+  "network": "mainnet",
+  "deployed": "2026-12-21T23:07:26.093Z",
+  "release": "v0.1.0",
+  "releaseUrl": "https://github.com/Mhiah/OmniSafe/releases/tag/v0.1.0",
+  "mover": "CA4ILQGUWS54JN5UQHL7N3Z3FI3NNTXEWOHAASFBG4XSAHJ23QXSTREL",
+  "safeWasmHash": "7a420eb16eb7b58d939503c18720013f3d39f71ac77a017bcfb7f1262b3da095",
+  "moverWasmHash": "eec90f2141f54be7d00ccea4fe7cd5501620318f502efaa9ab371d310397a031",
+  "xlmToken": "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA",
+  "transactions": {
+    "uploadSafe": "ca4e6126c6f7431f3d1190034fc58a99712fda78f4c544f140537a48aab46aa5",
+    "uploadMover": "83f47a5681cbe062b4b7a51b549766ea4b72a3b1c670469a4a1e7debcd962b2c",
+    "deployMover": "788a005d84b8bf425b85fffadef2ddce4e7bb35bb6ad7de66961577f3b312f45"
+  },
+  "daysLeftAtDeploy": {
+    "safe code": 119,
+    "mover code": 119,
+    "mover record": 119
+  },
+  "feesXlm": {
+    "uploadSafe": "11.7351838",
+    "uploadMover": "6.4112966",
+    "deployMover": "0.0411880"
+  }
+}

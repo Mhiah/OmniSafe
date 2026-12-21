@@ -22,6 +22,11 @@ export const MAINNET = {
   horizonUrl: 'https://horizon.stellar.org',
   passphrase: Networks.PUBLIC,
   explorer: 'https://stellar.expert/explorer/public',
+  // Mainnet's ledgers are busy: the minimum of 100 stroops was passed over until
+  // it expired (2026-12-21; 95% of recent payments bid 12,124 or less). At most
+  // 0.004 XLM per operation, and two operations, as in closing the old account,
+  // still fit in the 0.01 XLM that planXlm leaves for them.
+  inclusionFee: '40000',
 };
 
 const REPO = resolve(new URL('../..', import.meta.url).pathname);

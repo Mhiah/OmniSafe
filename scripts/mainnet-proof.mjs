@@ -5,6 +5,7 @@
 //
 //   node scripts/mainnet-proof.mjs address          make the deployer (once) and show its G address and balance
 //   node scripts/deploy-release.mjs v0.1.0 --network mainnet   deploy the release, paid by the deployer
+//   node scripts/mainnet-proof.mjs rehearse         `move` then `return`, on testnet with Friendbot's XLM; writes nothing here
 //   node scripts/mainnet-proof.mjs move             a throwaway account moves XLM and a token into a safe, then is closed
 //   node scripts/mainnet-proof.mjs return --to G…   the deployer's XLM goes back, and its key file is deleted
 //
@@ -20,24 +21,31 @@
 //    forgotten when this script ends, so nothing of value stays in the safe),
 //    and the issuer is closed into the deployer.
 // Every hash and check is written to deployments/mainnet-proof.json.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import {
-  Asset, Keypair, Operation, StrKey, STROOPS, accountExists, checkApprovals, checkMigrateAuth, classic, closeOps, fingerprint, fmt, fmtUnits,
+  Asset, Keypair, Operation, StrKey, STROOPS, TESTNET, accountExists, checkApprovals, checkMigrateAuth, classic, closeOps, fingerprint, fmt, fmtUnits, fund,
   horizon, inventory, invoke, memoRequired, migrateAuthProblems, migrateOp, newKey, planXlm, safeAddressFor, spendFromSafe, toHex,
   tokenBalance, txUrl, useNetwork, xlmToken,
 } from './lib/omnisafe.mjs';
 import { MAINNET, deployerKey, forgetKey, storedKey } from './lib/mainnet.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
-const DEPLOY_FILE = `${ROOT}deployments/mainnet.json`;
-const PROOF_FILE = `${ROOT}deployments/mainnet-proof.json`;
+const [cmd, ...rest] = process.argv.slice(2);
+// A rehearsal is the same code on testnet, bidding mainnet's fee, with its keys and record in a temporary folder.
+const rehearsal = cmd === 'rehearse';
+const NET = rehearsal ? { ...TESTNET, inclusionFee: MAINNET.inclusionFee } : MAINNET;
+const netName = rehearsal ? 'testnet' : 'mainnet';
+const dir = rehearsal ? mkdtempSync(`${tmpdir()}/omnisafe-rehearsal-`) : undefined;
+const DEPLOY_FILE = `${ROOT}deployments/${netName}.json`;
+const PROOF_FILE = rehearsal ? `${dir}/proof.json` : `${ROOT}deployments/mainnet-proof.json`;
 const OLD_XLM = '5';
 const ISSUER_XLM = '2';
 /** What the deployer needs before `move`: 5 + 2 XLM for the two accounts (most comes back) and the fees. */
 const NEEDED_FOR_MOVE = 12n * STROOPS;
 const RECOVERY_DELAY = 7 * 24 * 3600; // a week; this run never waits for it
 
-useNetwork(MAINNET);
+useNetwork(NET);
 const line = (s = '') => console.log(s);
 const xlmOf = async (pk) => {
   const a = await horizon.loadAccount(pk).catch((e) => { if (e?.response?.status === 404) return null; throw e; });
@@ -46,7 +54,18 @@ const xlmOf = async (pk) => {
   return BigInt(w) * STROOPS + BigInt(f.padEnd(7, '0'));
 };
 
-const [cmd, ...rest] = process.argv.slice(2);
+/**
+ * Asks again for up to about 20 seconds until `done(answer)`: Horizon is
+ * several servers, and one can be a few seconds behind a transaction that has
+ * already landed. Returns the last answer either way, so a real "no" stays one.
+ */
+const settled = async (ask, done) => {
+  for (let i = 0; ; i++) {
+    const a = await ask();
+    if (done(a) || i >= 10) return a;
+    await new Promise((ok) => setTimeout(ok, 2_000));
+  }
+};
 
 if (cmd === 'address') {
   const d = deployerKey({ create: true });
@@ -56,10 +75,15 @@ if (cmd === 'address') {
   line('its key is in ~/.omnisafe-mainnet/ (only you can read it); it is never printed');
 } else if (cmd === 'move') {
   await move();
+} else if (rehearsal) {
+  const back = Keypair.random().publicKey();
+  await Promise.all([fund(deployerKey({ dir, create: true }).publicKey()), fund(back)]);
+  await move();
+  await giveBack(back);
 } else if (cmd === 'return' && rest[0] === '--to' && rest[1]) {
   await giveBack(rest[1]);
 } else {
-  console.error('usage: node scripts/mainnet-proof.mjs address | move | return --to G...');
+  console.error('usage: node scripts/mainnet-proof.mjs address | rehearse | move | return --to G...');
   process.exit(2);
 }
 
@@ -67,11 +91,11 @@ async function move() {
   if (!existsSync(DEPLOY_FILE)) throw new Error('deploy first: node scripts/deploy-release.mjs v0.1.0 --network mainnet');
   if (existsSync(PROOF_FILE)) throw new Error('deployments/mainnet-proof.json exists: the proof run has already been done');
   const dep = JSON.parse(readFileSync(DEPLOY_FILE, 'utf8'));
-  const deployer = deployerKey();
+  const deployer = deployerKey({ dir });
   const start = await xlmOf(deployer.publicKey());
   if (start === null || start < NEEDED_FOR_MOVE) throw new Error(`the deployer holds ${start === null ? 'nothing' : fmt(start)} XLM; the run needs ${fmt(NEEDED_FOR_MOVE)}. Nothing was sent.`);
 
-  const proof = { network: 'mainnet', started: new Date().toISOString(), release: dep.release, mover: dep.mover, steps: [], checks: [] };
+  const proof = { network: netName, started: new Date().toISOString(), release: dep.release, mover: dep.mover, steps: [], checks: [] };
   let failed = 0;
   const step = (name, data) => { proof.steps.push({ step: name, ...data }); if (data.hash) line(`   tx ${txUrl(data.hash)}`); };
   const check = (name, ok, detail = '') => {
@@ -84,8 +108,8 @@ async function move() {
   line(`1. A throwaway old account holding XLM and a token (deployer ${deployer.publicKey()}, ${fmt(start)} XLM)`);
   // Kept in files beside the deployer's until each account is closed, so a
   // run that stops halfway loses nothing.
-  const owner = storedKey('old-account', { create: true });
-  const issuer = storedKey('issuer', { create: true });
+  const owner = storedKey('old-account', { dir, create: true });
+  const issuer = storedKey('issuer', { dir, create: true });
   const made = await classic(deployer, [
     Operation.createAccount({ destination: owner.publicKey(), startingBalance: OLD_XLM }),
     Operation.createAccount({ destination: issuer.publicKey(), startingBalance: ISSUER_XLM }),
@@ -100,7 +124,7 @@ async function move() {
   ]);
   step('give the old account 100 PROOF', { hash: given.hash, fee: given.fee });
   const sac = await invoke(deployer, Operation.createStellarAssetContract({ asset: PROOF }));
-  step("create PROOF's contract", { hash: sac.hash, fee: sac.fee, contract: PROOF.contractId(MAINNET.passphrase) });
+  step("create PROOF's contract", { hash: sac.hash, fee: sac.fee, contract: PROOF.contractId(NET.passphrase) });
   const before = await inventory(owner.publicKey());
   line(`   old account ${owner.publicKey()}: ${fmt(before.xlm)} XLM, ${before.tokens.map((t) => `${fmtUnits(t.balance, t.decimals)} ${t.code}`).join(', ')}`);
   check('nothing blocks a full move', before.blockers.length === 0, before.blockers.join('; '));
@@ -145,9 +169,9 @@ async function move() {
   const preClose = await inventory(owner.publicKey());
   const closed = await classic(owner, closeOps(preClose, deployer.publicKey()));
   step('close the old account into the deployer', { hash: closed.hash, fee: closed.fee, lastXlm: preClose.xlm - closed.fee });
-  const after = await inventory(owner.publicKey(), { reader });
+  const after = await settled(() => inventory(owner.publicKey(), { reader }), (a) => !a.exists);
   check('the old account no longer exists: no XLM, no trustlines left behind', after.exists === false);
-  if (after.exists === false) forgetKey('old-account');
+  if (after.exists === false) forgetKey('old-account', { dir });
   const accounted = plan.amount + moved.fee + (preClose.xlm - closed.fee) + closed.fee;
   check('every XLM of the old account is accounted for', accounted === before.xlm, `${fmt(accounted)} of ${fmt(before.xlm)}`);
   save();
@@ -157,40 +181,43 @@ async function move() {
   const back = await spendFromSafe({ safe, token: xlmToken(), to: deployer.publicKey(), amount: rest, key: main, feePayer: deployer });
   step("send the safe's remaining XLM to the deployer", { hash: back.hash, status: back.status, fee: back.fee, xlm: rest });
   check('the safe sent all its XLM', back.status === 'SUCCESS' && (await tokenBalance(xlmToken(), safe, reader)) === 0n);
-  check('the safe still holds the 100 PROOF it was given', (await tokenBalance(PROOF.contractId(MAINNET.passphrase), safe, reader)) === 100n * STROOPS);
+  check('the safe still holds the 100 PROOF it was given', (await tokenBalance(PROOF.contractId(NET.passphrase), safe, reader)) === 100n * STROOPS);
   const issuerGone = await classic(issuer, [Operation.accountMerge({ destination: deployer.publicKey() })]);
   step('close the issuer into the deployer', { hash: issuerGone.hash, fee: issuerGone.fee });
-  const issuerClosed = !(await accountExists(issuer.publicKey()));
+  const issuerClosed = !(await settled(() => accountExists(issuer.publicKey()), (there) => !there));
   check('the issuer no longer exists', issuerClosed);
-  if (issuerClosed) forgetKey('issuer');
+  if (issuerClosed) forgetKey('issuer', { dir });
 
+  // The deployer's balance once the issuer's XLM is in it.
+  const merged = (await horizon.transactions().transaction(issuerGone.hash).call()).ledger_attr;
+  await settled(() => horizon.loadAccount(deployer.publicKey()), (a) => a.last_modified_ledger >= merged);
   const end = await xlmOf(deployer.publicKey());
   proof.finished = new Date().toISOString();
   proof.deployerXlm = { before: fmt(start), after: fmt(end), spent: fmt(start - end) };
   proof.passed = failed === 0;
   save();
   line(`\n${failed === 0 ? 'Every check passed' : `${failed} check(s) FAILED`}. The run cost ${fmt(start - end)} XLM; the deployer holds ${fmt(end)} XLM.`);
-  line('wrote deployments/mainnet-proof.json');
+  line(`wrote ${rehearsal ? PROOF_FILE : 'deployments/mainnet-proof.json'}`);
   if (failed) process.exit(1);
 }
 
 async function giveBack(to) {
-  const deployer = deployerKey();
+  const deployer = deployerKey({ dir });
   if (!StrKey.isValidEd25519PublicKey(to)) throw new Error('--to must be a G... address');
   if (to === deployer.publicKey()) throw new Error('--to is the deployer itself');
-  if (!(await accountExists(to))) throw new Error(`${to} is not an account on mainnet: XLM can only be returned to one that exists. Nothing was sent.`);
+  if (!(await accountExists(to))) throw new Error(`${to} is not an account on ${netName}: XLM can only be returned to one that exists. Nothing was sent.`);
   if (await memoRequired(to)) throw new Error(`${to} asks for a memo (an exchange?): return it to your own wallet instead. Nothing was sent.`);
   const xlm = await xlmOf(deployer.publicKey());
   const r = await classic(deployer, [Operation.accountMerge({ destination: to })]);
   line(`returned ${fmt(xlm - r.fee)} XLM (fee ${fmt(r.fee)})`);
   line(`   tx ${txUrl(r.hash)}`);
-  if (await accountExists(deployer.publicKey())) throw new Error('the deployer still exists; its key file was kept');
-  forgetKey('deployer');
+  if (await settled(() => accountExists(deployer.publicKey()), (there) => !there)) throw new Error('the deployer still exists; its key file was kept');
+  forgetKey('deployer', { dir });
   line('the deployer account is closed and its key file deleted');
   if (existsSync(PROOF_FILE)) {
     const proof = JSON.parse(readFileSync(PROOF_FILE, 'utf8'));
     proof.returned = { hash: r.hash, xlm: fmt(xlm - r.fee), fee: fmt(r.fee) };
     writeFileSync(PROOF_FILE, JSON.stringify(proof, null, 2) + '\n');
-    line('added the return to deployments/mainnet-proof.json');
+    line(`added the return to ${rehearsal ? PROOF_FILE : 'deployments/mainnet-proof.json'}`);
   }
 }

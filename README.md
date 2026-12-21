@@ -229,7 +229,7 @@ npm run dev:web          # the web app, at http://127.0.0.1:8790
 
 ## Limits
 
-**Don't use it with real money.** It is not audited and runs on testnet only.
+**Don't use it with real money.** It is not audited, and the app runs on testnet only. The same v0.1.0 release is also on mainnet, put there for one small proof run with throwaway accounts ([record](deployments/mainnet.json)); don't send anything to it.
 
 What Stellar or the design doesn't allow:
 

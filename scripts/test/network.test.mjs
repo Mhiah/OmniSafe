@@ -345,7 +345,7 @@ test('a read whose connection drops is asked again; an answer from the network i
   assert.equal(calls, 4, 'gives up after 4 tries and says so');
 });
 
-test('after a transaction lands, a read answered from before it is asked again, then refused', async () => {
+test('after a transaction lands, an answer from before it is never used: for a read, the next sequence number, or sending', async () => {
   const LANDED = 5_000_000_000; // past any other test's ledgers
   const clock = fakeClock();
   useClock(clock);
@@ -371,6 +371,32 @@ test('after a transaction lands, a read answered from before it is asked again, 
 
   from = [LANDED - 1];
   await assert.rejects(read(xlmToken(), 'decimals', []), /before the last transaction/);
+
+  // The next transaction. This RPC still gives the account as it was before
+  // the first one landed, as mainnet's did (2026-12-21).
+  const signer = Keypair.random();
+  assert.equal((await sendAndWait(tx(signer))).status, 'SUCCESS'); // used sequence number 101
+  assert.equal((await fake.getAccount(signer.publicKey())).sequenceNumber(), '100');
+  const next = async () => (await prepareClassic(signer.publicKey(), [Operation.bumpSequence({ bumpTo: '0' })])).tx;
+  assert.equal((await next()).sequence, '102', 'one past the last included, not RPC\'s old answer');
+  asked.length = 0;
+  from = [LANDED - 1, LANDED];
+  await prepareCall(signer.publicKey(), new Contract(xlmToken()).call('decimals'));
+  assert.equal(asked.length, 2, 'a transaction is not sized on an old simulation either');
+
+  // A server that is behind calls the right number wrong: the same transaction is offered again.
+  const badSeq = (latestLedger) => ({ status: 'ERROR', latestLedger, errorResult: { result: { type: 'txBadSeq' } } });
+  const accept = fake.sendTransaction;
+  let refusals = [badSeq(LANDED - 1), badSeq(LANDED - 1)];
+  fake.sent.length = 0;
+  fake.sendTransaction = async (t) => { const r = await accept(t); return refusals.length ? { ...r, ...refusals.shift() } : r; };
+  const t = await next();
+  assert.equal((await sendAndWait(t)).status, 'SUCCESS');
+  assert.deepEqual(fake.sent.map((s) => s === t), [true, true, true], 'the very same signed transaction, never a second one');
+  refusals = [badSeq(LANDED)];
+  fake.sent.length = 0;
+  await assert.rejects(sendAndWait(await next()), (e) => e.detail.notApplied === true);
+  assert.equal(fake.sent.length, 1, 'refused by a server that is up to date: not offered again');
 });
 
 test('Friendbot is asked again when it does not answer, and never funds twice', async () => {

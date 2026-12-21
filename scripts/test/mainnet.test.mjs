@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, statSync, chmodSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Asset, Networks } from '@stellar/stellar-sdk';
-import { TESTNET, fund, network, networkId, toHex, txUrl, useNetwork, xlmToken } from '../lib/omnisafe.mjs';
+import { Account, Asset, Networks, Operation } from '@stellar/stellar-sdk';
+import { TESTNET, fund, network, networkId, prepareClassic, toHex, txUrl, useNetwork, useRpcServer, xlmToken } from '../lib/omnisafe.mjs';
 import { MAINNET, forgetKey, keyDir, storedKey } from '../lib/mainnet.mjs';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
@@ -15,9 +15,18 @@ test('the library is on testnet unless a script points it at mainnet, and Friend
   assert.equal(network, TESTNET);
   assert.equal(xlmToken(), Asset.native().contractId(Networks.TESTNET));
   const testnetId = toHex(networkId());
+  // The bid for a place in a ledger: the minimum on testnet, more on mainnet, whose ledgers are busy.
+  const from = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
+  const feeOfTwo = async () => {
+    useRpcServer({ getAccount: async () => new Account(from, '1'), getLatestLedger: async () => ({ closeTime: '1797894212' }) });
+    const op = Operation.bumpSequence({ bumpTo: '2' });
+    return Number((await prepareClassic(from, [op, op])).tx.fee);
+  };
+  assert.equal(await feeOfTwo(), 200);
   useNetwork(MAINNET);
   try {
     assert.equal(MAINNET.passphrase, Networks.PUBLIC);
+    assert.equal(await feeOfTwo(), 80_000, 'and closing the old account still fits in the 100,000 stroops kept for it');
     assert.equal(xlmToken(), Asset.native().contractId(Networks.PUBLIC));
     assert.notEqual(toHex(networkId()), testnetId);
     assert.match(txUrl('ab'), /^https:\/\/stellar\.expert\/explorer\/public\/tx\/ab$/);

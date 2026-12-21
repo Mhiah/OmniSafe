@@ -34,11 +34,11 @@ export const BASE_RESERVE = 5_000_000n; // 0.5 XLM
 export let network = TESTNET;
 export let rpcServer = new rpc.Server(TESTNET.rpcUrl);
 /** Points the library at another RPC server (the offline tests pass a fake one). */
-export const useRpcServer = (server) => { rpcServer = server; newestSeen = 0; };
+export const useRpcServer = (server) => { rpcServer = server; newestSeen = 0; landed.clear(); };
 export let horizon = new Horizon.Server(TESTNET.horizonUrl);
 /**
  * Points the library at another network: `{ rpcUrl, horizonUrl, passphrase,
- * explorer }`. Only scripts/mainnet-proof.mjs and scripts/deploy-release.mjs
+ * explorer, inclusionFee }`. Only scripts/mainnet-proof.mjs and scripts/deploy-release.mjs
  * use it, for the one mainnet proof run; nothing under web/ may (a test checks).
  */
 export function useNetwork(net) {
@@ -46,7 +46,14 @@ export function useNetwork(net) {
   rpcServer = new rpc.Server(net.rpcUrl);
   horizon = new Horizon.Server(net.horizonUrl);
   newestSeen = 0;
+  landed.clear();
 }
+/**
+ * The most to bid per operation for a place in a ledger, in stroops, as text.
+ * The network's minimum unless the network sets its own; what is charged is
+ * the going rate, not the bid.
+ */
+const inclusionFee = () => network.inclusionFee ?? BASE_FEE;
 export const LEDGERS_PER_DAY = 17_280;
 export const networkId = () => sha256(new TextEncoder().encode(network.passphrase));
 export const xlmToken = () => Asset.native().contractId(network.passphrase);
@@ -144,7 +151,9 @@ export async function sourceAccount(publicKey, tries = 4) {
   let most = tries;
   for (let i = 1; ; i++) {
     try {
-      return await rpcServer.getAccount(publicKey);
+      const acct = await rpcServer.getAccount(publicKey);
+      const used = landed.get(publicKey);
+      return used !== undefined && BigInt(acct.sequenceNumber()) < used ? new Account(publicKey, String(used)) : acct;
     } catch (e) {
       const notFound = /Account not found/.test(e?.message ?? '');
       const noAnswer = e?.isAxiosError === true && !e.response;
@@ -179,7 +188,7 @@ async function sourceAndLimit(publicKey) {
 
 async function build(source, op) {
   const [acct, maxTime] = await sourceAndLimit(source);
-  return new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: network.passphrase })
+  return new TransactionBuilder(acct, { fee: inclusionFee(), networkPassphrase: network.passphrase })
     .addOperation(op).setTimebounds(0, maxTime).build();
 }
 
@@ -210,10 +219,17 @@ export function contractErrorCode(res) {
 /**
  * The newest ledger a transaction sent here was seen in. RPC is several
  * servers, and one can answer from before a transaction another has already
- * confirmed; reads (simulateRead) don't accept an answer older than this.
+ * confirmed; simulations (`simulate`) don't accept an answer older than this.
  */
 let newestSeen = 0;
 const sawLedger = (res) => { newestSeen = Math.max(newestSeen, Number(res?.ledger) || 0); };
+/**
+ * The sequence number of the last transaction included for each account that
+ * sent one here. RPC can also answer with an account from before that
+ * transaction; the next one is then built on this number instead (a sequence
+ * number never goes back). Mainnet's public RPC did this on 2026-12-21.
+ */
+const landed = new Map();
 
 /** Wall clock and waiting, replaceable so the offline tests don't really wait. */
 let clock = { now: () => Date.now(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
@@ -235,7 +251,14 @@ export const useClock = (c) => { clock = c; };
  * `notApplied: true`: it was never accepted, so nothing happened.
  */
 export async function sendAndWait(tx, { attempts = 60 } = {}) {
-  const sent = await rpcServer.sendTransaction(tx);
+  let sent = await rpcServer.sendTransaction(tx);
+  // A server still behind our last transaction calls the next one's sequence
+  // number wrong. The same signed transaction is offered again: it can only
+  // ever be included once.
+  for (let i = 0; i < 8 && sent.status === 'ERROR' && sent.errorResult?.result?.type === 'txBadSeq' && Number(sent.latestLedger) < newestSeen; i++) {
+    await clock.sleep(1_500);
+    sent = await rpcServer.sendTransaction(tx);
+  }
   const hash = sent.hash;
   const envelopeBytes = tx.toEnvelope().toXDR().length;
   if (sent.status === 'ERROR' || sent.status === 'TRY_AGAIN_LATER') {
@@ -256,6 +279,7 @@ export async function sendAndWait(tx, { attempts = 60 } = {}) {
     }
   }
   sawLedger(res);
+  landed.set(tx.source, BigInt(tx.sequence));
   return { hash, status: res.status, res, envelopeBytes };
 }
 
@@ -319,7 +343,7 @@ export async function invoke(signer, op, { checkSimulation } = {}) {
  */
 export async function prepareCall(source, op, { checkSimulation, maxFee = null } = {}) {
   const raw = await build(source, op);
-  const sim = await rpcServer.simulateTransaction(raw);
+  const sim = await simulate(raw);
   if (rpc.Api.isSimulationRestore(sim)) throw new TxError('testnet must restore archived contract data before this call; nothing was signed', { sim, restoreNeeded: true });
   if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`simulation failed: ${sim.error}`, sim);
   const problems = checkSimulation ? [...checkSimulation(sim)] : [];
@@ -357,12 +381,12 @@ export const lookUpTransaction = (hash, maxTime = 0) => lookUp(hash, maxTime).th
  */
 export async function simulateReady(signer, makeRaw) {
   let raw = await makeRaw();
-  let sim = await rpcServer.simulateTransaction(raw);
+  let sim = await simulate(raw);
   let restored;
   if (rpc.Api.isSimulationRestore(sim)) {
     restored = await restoreEntries(signer, sim.restorePreamble);
     raw = await makeRaw();
-    sim = await rpcServer.simulateTransaction(raw);
+    sim = await simulate(raw);
     if (rpc.Api.isSimulationRestore(sim)) throw new TxError('still needs a restore after restoring', sim);
   }
   return { raw, sim, restored };
@@ -373,7 +397,7 @@ export async function restoreEntries(signer, preamble) {
   const [acct, maxTime] = await sourceAndLimit(signer.publicKey());
   const data = preamble.transactionData instanceof SorobanDataBuilder ? preamble.transactionData.build() : preamble.transactionData;
   const tx = await signWith(signer, new TransactionBuilder(acct, {
-    fee: (BigInt(BASE_FEE) + BigInt(preamble.minResourceFee)).toString(),
+    fee: (BigInt(inclusionFee()) + BigInt(preamble.minResourceFee)).toString(),
     networkPassphrase: network.passphrase,
   }).setSorobanData(data).addOperation(Operation.restoreFootprint({})).setTimebounds(0, maxTime).build());
   const out = await sendAndWait(tx);
@@ -385,7 +409,7 @@ export async function restoreEntries(signer, preamble) {
 /** An unsigned classic transaction from `source` carrying `ops`, for a wallet to sign: { tx }. Nothing is signed or sent. */
 export async function prepareClassic(source, ops) {
   const [acct, maxTime] = await sourceAndLimit(source);
-  let b = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: network.passphrase }).setTimebounds(0, maxTime);
+  let b = new TransactionBuilder(acct, { fee: inclusionFee(), networkPassphrase: network.passphrase }).setTimebounds(0, maxTime);
   ops.forEach((o) => (b = b.addOperation(o)));
   return { tx: b.build() };
 }
@@ -450,14 +474,14 @@ export async function fund(publicKey, tries = 3) {
 }
 
 /**
- * Simulates a read-only call. A read never moves anything, so if the
- * connection drops before any answer arrives it is safe to ask again (up to
+ * Simulates a read, or a transaction about to be signed. Simulating never moves
+ * anything, so if the connection drops before any answer arrives it is safe to ask again (up to
  * `tries` times). An answer from the network, refusal included, is never
  * retried, unless it comes from before the last transaction sent here: that
  * would show an old balance as today's, so it is asked again for about 12
  * seconds and then refused.
  */
-async function simulateRead(raw, tries = 4) {
+async function simulate(raw, tries = 4) {
   for (let i = 1, old = 0; ; i++) {
     try {
       const sim = await rpcServer.simulateTransaction(raw);
@@ -478,7 +502,7 @@ async function simulateRead(raw, tries = 4) {
 /** Reads a token balance with a simulation (no fee, nothing signed). */
 export async function tokenBalance(token, holder, reader) {
   const raw = buildRead(reader, new Contract(token).call('balance', new Address(holder).toScVal()));
-  const sim = await simulateRead(raw);
+  const sim = await simulate(raw);
   if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError('balance read failed', sim);
   return BigInt(scValToNative(sim.result.retval));
 }
@@ -486,7 +510,7 @@ export async function tokenBalance(token, holder, reader) {
 /** Calls a read-only contract function with a simulation. */
 export async function read(contract, fn, args, reader) {
   const raw = buildRead(reader, new Contract(contract).call(fn, ...args));
-  const sim = await simulateRead(raw);
+  const sim = await simulate(raw);
   if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`${fn} read failed: ${sim.error}`, sim);
   return scValToNative(sim.result.retval);
 }
@@ -531,7 +555,13 @@ export const deploymentEntries = (d) => [
 
 /** How many ledgers each entry has left; `null` if it is archived or gone. */
 export async function ledgersLeft(keys) {
-  const [{ entries }, latest] = await Promise.all([rpcServer.getLedgerEntries(...keys), rpcServer.getLatestLedger()]);
+  let got = await rpcServer.getLedgerEntries(...keys);
+  for (let i = 0; i < 8 && Number(got.latestLedger) < newestSeen; i++) { // from before our last transaction
+    await clock.sleep(1_500);
+    got = await rpcServer.getLedgerEntries(...keys);
+  }
+  const { entries } = got;
+  const latest = await rpcServer.getLatestLedger();
   const live = new Map(entries.map((e) => [e.key.toXDR('base64'), e.liveUntilLedgerSeq]));
   return keys.map((k) => {
     const until = live.get(k.toXDR('base64'));
@@ -546,11 +576,11 @@ export async function ledgersLeft(keys) {
 export async function extendEntries(signer, keys, ledgers) {
   const extendTo = ledgers ?? (await maxEntryTtl()) - 1;
   const [acct, maxTime] = await sourceAndLimit(signer.publicKey());
-  const raw = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: network.passphrase })
+  const raw = new TransactionBuilder(acct, { fee: inclusionFee(), networkPassphrase: network.passphrase })
     .setSorobanData(new SorobanDataBuilder().setReadOnly(keys).build())
     .addOperation(Operation.extendFootprintTtl({ extendTo }))
     .setTimebounds(0, maxTime).build();
-  const sim = await rpcServer.simulateTransaction(raw);
+  const sim = await simulate(raw);
   if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`extend simulation failed: ${sim.error}`, sim);
   if (rpc.Api.isSimulationRestore(sim)) throw new TxError('an entry is archived: restore it before extending', sim);
   const tx = await signWith(signer, rpc.assembleTransaction(raw, sim).build());
@@ -854,7 +884,7 @@ export const checkMigrateAuth = (expect) => (sim) => migrateAuthProblems(sim.res
  */
 export async function planXlm(args, inv, closeBuffer = 100_000n) {
   const raw = await build(args.owner, migrateOp({ ...args, xlmAmount: 1n }));
-  const sim = await rpcServer.simulateTransaction(raw);
+  const sim = await simulate(raw);
   if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`migrate simulation failed: ${sim.error}`, sim);
   const declaredFee = BigInt(rpc.assembleTransaction(raw, sim).build().fee);
   const amount = inv.xlm - inv.minBalance - declaredFee - closeBuffer;
@@ -908,7 +938,7 @@ export async function spendFromSafe({ safe, token, to, amount, key, feePayer, ex
  */
 export async function prepareSafeCall(source, safe, op, key) {
   const raw = await build(source, op);
-  const rec = await rpcServer.simulateTransaction(raw);
+  const rec = await simulate(raw);
   if (rpc.Api.isSimulationRestore(rec)) throw new TxError('testnet must restore archived contract data before this call; nothing was signed', { sim: rec, restoreNeeded: true });
   if (!rpc.Api.isSimulationSuccess(rec)) throw new TxError(`simulation failed: ${rec.error}`, rec);
   const entries = rec.result?.auth ?? [];
@@ -929,7 +959,7 @@ export async function prepareSafeCall(source, safe, op, key) {
   const expiry = (await rpcServer.getLatestLedger()).sequence + 100;
   const auth = await Promise.all(entries.map((e) => signSafeEntry(e, key, expiry)));
   const signed = await build(source, Operation.invokeHostFunction({ func: raw.operations[0].func, auth }));
-  const sim = await rpcServer.simulateTransaction(signed);
+  const sim = await simulate(signed);
   if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`signed simulation failed: ${sim.error}`, sim);
   return { tx: rpc.assembleTransaction(signed, sim).build(), sim };
 }
@@ -956,7 +986,7 @@ export async function callAsSafe({ op, key, feePayer, expectFailure = false, goo
   // 2. Sign with ML-DSA-87 and simulate again, so the fee covers __check_auth.
   const sizing = await Promise.all(entries.map((e) => signSafeEntry(e, expectFailure ? goodKey : key, expiry)));
   const sizedTx = await withAuth(sizing);
-  const sim2 = await rpcServer.simulateTransaction(sizedTx);
+  const sim2 = await simulate(sizedTx);
   if (!rpc.Api.isSimulationSuccess(sim2)) throw new TxError(`signed simulation failed: ${sim2.error}`, sim2);
   let tx;
   if (expectFailure) {
