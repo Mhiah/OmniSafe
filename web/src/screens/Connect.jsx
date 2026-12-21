@@ -1,7 +1,7 @@
 // Screen 1, Connect: two ways in, a real wallet or a labelled test account.
 // Pattern: affectUI Checkpoints, rebuilt as a quiet numbered line of steps.
 import { faCircleInfo, faCode, faFolderOpen, faTriangleExclamation, faVial, faWallet } from '@fortawesome/free-solid-svg-icons';
-import { Button, Card, CardTitle, Icon, Logo, Notice, Screen, TestnetPill } from '../ui.jsx';
+import { Button, Card, CardTitle, Icon, Notice, Screen, TestnetPill } from '../ui.jsx';
 
 const STEPS = [
   ['See what your account holds', 'Every balance, and anything that would block the move.'],
@@ -18,8 +18,8 @@ export function Connect({ busy = null, testStage = null, error = null, onWallet,
   return (
     <Screen label="Connect">
       <header className="s-head flex min-h-11 items-center gap-3">
-        <a href="../" aria-label="OmniSafe, about this app" className="inline-flex min-h-11 items-center gap-2.5 text-lg font-semibold tracking-[-0.01em] text-ink no-underline">
-          <Logo />OmniSafe
+        <a href="../" aria-label="OmniSafe, about this app" className="inline-flex min-h-11 items-center text-lg font-semibold tracking-[-0.01em] text-ink no-underline">
+          OmniSafe
         </a>
         <span className="flex-1" />
         <TestnetPill />
@@ -55,7 +55,7 @@ export function Connect({ busy = null, testStage = null, error = null, onWallet,
           <ol className="m-0 flex list-none flex-col p-0">
             {STEPS.map(([title, detail], i) => (
               <li key={title} className="relative flex gap-3 pb-[18px] last:pb-0 [&:not(:last-child)]:before:absolute [&:not(:last-child)]:before:top-[30px] [&:not(:last-child)]:before:bottom-1 [&:not(:last-child)]:before:left-[13px] [&:not(:last-child)]:before:w-px [&:not(:last-child)]:before:bg-line [&:not(:last-child)]:before:content-['']">
-                <span className="num grid size-[27px] flex-none place-items-center rounded-full border border-line bg-ground text-[13px]">{i + 1}</span>
+                <span className="num grid size-[27px] flex-none place-items-center rounded-btn border border-line bg-ground text-[13px]">{i + 1}</span>
                 <div>
                   <strong className="block font-semibold tracking-[-0.01em]">{title}</strong>
                   <small className="block text-sm text-muted">{detail}</small>

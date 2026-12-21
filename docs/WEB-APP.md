@@ -189,15 +189,15 @@ else (no sources, no tests, no esbuild metafile). Fonts and the split-off
 wallet code have a content hash in their file names, so they are cached
 for good; the page and `main.js` are not.
 
-The logo, the Sliding O, is the O of OmniSafe as two halves sliding into
-place: everything moving into one safe. It is drawn once, in
-[`web/src/logo.js`](../web/src/logo.js), and used by the Connect screen and
-by `node web/brand/make-images.mjs`, which draws the link-preview image
-([`web/og.png`](../web/og.png), 1200 × 630) and the icons
-([`web/favicon.svg`](../web/favicon.svg),
-[`web/apple-touch-icon.png`](../web/apple-touch-icon.png)) in the page's own
-look. They are committed, and a test fails if the tab icon stops matching
-the logo.
+The logo, two linked frames in black and orange, is only the browser tab
+and home-screen icon; the website itself shows the name and no logo. It is
+drawn once, in [`web/brand/logo.js`](../web/brand/logo.js), and
+`node web/brand/make-images.mjs` makes the icons from it
+([`web/favicon.svg`](../web/favicon.svg), with heavier lines so it reads at
+16 pixels, and [`web/apple-touch-icon.png`](../web/apple-touch-icon.png)),
+as well as the link-preview image ([`web/og.png`](../web/og.png),
+1200 × 630). They are committed, and tests fail if the tab icon stops
+matching the logo or a logo appears on the website.
 
 Two checks run against the live site:
 

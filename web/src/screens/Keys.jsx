@@ -58,10 +58,10 @@ export function KeyCard({ which, store, fingerprint, checked, onMade, onChecked,
   return (
     <Card aria-labelledby={`${which}-title`}>
       <div className="flex items-center gap-3">
-        <span className="grid size-10 flex-none place-items-center rounded-[10px] bg-accent-soft text-accent-ink"><Icon icon={about.icon} /></span>
+        <span className="grid size-10 flex-none place-items-center rounded-btn border border-line bg-accent-soft text-accent-ink"><Icon icon={about.icon} /></span>
         <h3 id={`${which}-title`} className="min-w-0 flex-1 text-[17px] font-semibold">{about.title}</h3>
         {stage === 'saved'
-          ? <span className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-accent-soft px-2.5 text-[13px] font-semibold text-accent-ink"><Icon icon={faCircleCheck} />Saved</span>
+          ? <span className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-btn border border-accent bg-accent-soft px-2.5 text-[13px] font-semibold text-accent-ink"><Icon icon={faCircleCheck} />Saved</span>
           : stage !== 'none' && <Pill>Not saved yet</Pill>}
       </div>
       <small className="-mt-1 block text-sm text-muted">{about.role}</small>
@@ -85,7 +85,7 @@ export function KeyCard({ which, store, fingerprint, checked, onMade, onChecked,
           </div>
           <ol aria-label={`${about.title}: 24 words`} className="m-0 grid list-none grid-cols-2 gap-x-2 gap-y-1.5 p-0 min-[460px]:grid-cols-3">
             {words.map((w, i) => (
-              <li key={i} className="flex items-baseline gap-1.5 rounded-md border border-line px-2 py-1.5">
+              <li key={i} className="flex items-baseline gap-1.5 rounded-btn border border-line px-2 py-1.5">
                 <span className="num w-5 shrink-0 text-right text-[12px] text-muted">{i + 1}</span>
                 <span className="font-semibold select-none">{w}</span>
               </li>

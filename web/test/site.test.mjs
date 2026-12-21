@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { logoSvg } from '../src/logo.js';
+import { tabIconSvg } from '../brand/logo.js';
 
 const web = new URL('../', import.meta.url);
 const html = fs.readFileSync(new URL('index.html', web), 'utf8');
@@ -28,7 +28,14 @@ test('the page has link-preview tags, an image of the right size and its icons',
     assert.match(html, new RegExp(`<link rel="${rel}" href="\\./${file.replace('.', '\\.')}"`));
     assert.ok(fs.statSync(new URL(file, web)).size > 0, `${file} exists`);
   }
-  assert.equal(fs.readFileSync(new URL('favicon.svg', web), 'utf8'), `${logoSvg()}\n`, 'the tab icon is the logo in web/src/logo.js; run node web/brand/make-images.mjs');
+  assert.equal(fs.readFileSync(new URL('favicon.svg', web), 'utf8'), `${tabIconSvg()}\n`, 'the tab icon is the logo in web/brand/logo.js; run node web/brand/make-images.mjs');
+});
+
+test('the website shows no logo, only the name: the logo is the tab and home-screen icon', () => {
+  assert.match(html, /<a class="brand"[^>]*>\s*OmniSafe\s*<\/a>/, 'the landing page header is the name alone');
+  assert.doesNotMatch(html, /<svg|<img[^>]*(?:logo|icon)/i, 'no drawing or logo picture on the landing page');
+  const src = new URL('src/', web);
+  for (const f of fs.readdirSync(src, { recursive: true }).filter((x) => /\.jsx?$/.test(x))) assert.doesNotMatch(fs.readFileSync(new URL(f, src), 'utf8'), /brand\/logo|<Logo|favicon/, `${f} draws no logo`);
 });
 
 test('Vercel builds site/, which holds only what the page serves', () => {

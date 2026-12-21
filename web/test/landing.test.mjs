@@ -19,7 +19,7 @@ test('the landing page runs no scripts, and its own policy allows none', () => {
 test('it has the app\'s colours', () => {
   const colours = (css) => Object.fromEntries([...css.matchAll(/(--color-[a-z-]+): (#[0-9A-F]{6});/g)].map((m) => [m[1], m[2]]));
   const app = colours(read('web/src/app.css'));
-  assert.ok(Object.keys(app).length >= 11);
+  assert.ok(Object.keys(app).length >= 10);
   assert.deepEqual(colours(read('web/src/landing.css')), app);
 });
 

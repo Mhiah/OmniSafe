@@ -11,7 +11,7 @@ import { Button, Card, Header, Icon, Notice, Pill, Screen, short } from '../ui.j
 import { Problem, TxLink } from './tx.jsx';
 
 const sentence = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const BTN = 'flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-btn border border-line bg-card px-[18px] font-semibold text-ink';
+const BTN = 'flex min-h-[52px] w-full items-center justify-center gap-2.5 glass rounded-btn border border-line px-[18px] font-semibold text-ink';
 
 function AssetRow({ row }) {
   return (
@@ -85,7 +85,7 @@ export function Verify({ address, accountKind, view, loading, error, hashes, onR
               </ul>
             </Card>
 
-            <details className="group rounded-card border border-line bg-card">
+            <details className="glass group rounded-card border border-line">
               <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">
                 <span className="flex-1">How every XLM is accounted for</span>
                 <span className="text-muted transition-transform group-open:rotate-90"><Icon icon={faChevronRight} /></span>

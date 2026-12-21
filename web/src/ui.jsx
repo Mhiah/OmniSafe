@@ -2,7 +2,6 @@
 // One button pair, one card style, one radius scale.
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faCircleNotch, faFlask } from '@fortawesome/free-solid-svg-icons';
-import { LOGO_BACK_OPACITY, LOGO_PLANES } from './logo.js';
 
 /** An icon beside text. Decorative unless given a label. */
 export function Icon({ icon, label, className = '', spin = false }) {
@@ -32,7 +31,7 @@ const BTN = 'flex items-center justify-center gap-2.5 rounded-btn border font-se
 
 /** fit: as wide as its label and 44 px tall (beside a field), instead of full width and 52 px. */
 export function Button({ primary = false, fit = false, icon, busy = false, busyText, children, className = '', ...props }) {
-  const look = primary ? 'border-accent bg-accent text-on-accent' : 'border-line bg-card text-ink';
+  const look = primary ? 'glass border-2 border-accent text-accent-ink' : 'glass border-line text-ink';
   const size = fit ? 'min-h-11 shrink-0 px-3.5' : 'min-h-[52px] w-full px-[18px]';
   return (
     <button type="button" className={`${BTN} ${size} ${look} ${className}`} disabled={busy || props.disabled} aria-busy={busy || undefined} {...props}>
@@ -44,26 +43,13 @@ export function Button({ primary = false, fit = false, icon, busy = false, busyT
 
 export function Pill({ icon, children, className = '' }) {
   return (
-    <span className={`inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-card px-[11px] text-[12px] font-medium uppercase tracking-[.12em] text-muted max-[359px]:tracking-[.06em] ${className}`}>
+    <span className={`inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-btn border border-line bg-card px-[11px] text-[12px] font-medium uppercase tracking-[.12em] text-muted max-[359px]:tracking-[.06em] ${className}`}>
       {icon && <Icon icon={icon} />}{children}
     </span>
   );
 }
 
 export const TestnetPill = () => <Pill icon={faFlask}>Testnet</Pill>;
-
-/** OmniSafe's logo, the Sliding O, on its green square (web/src/logo.js). Decorative: the name is beside it. */
-export function Logo({ size = 28 }) {
-  return (
-    <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true" className="flex-none">
-      <rect width="64" height="64" rx="14" fill="var(--color-accent)" />
-      <svg x="14" y="14" width="36" height="36" viewBox="0 0 24 24">
-        <path fill="var(--color-on-accent)" d={LOGO_PLANES.front} />
-        <path fill="var(--color-on-accent)" fillOpacity={LOGO_BACK_OPACITY} d={LOGO_PLANES.back} />
-      </svg>
-    </svg>
-  );
-}
 
 /**
  * The top row of every screen after Connect: back, then which account and
@@ -89,7 +75,7 @@ export function Header({ onBack, backLabel, accountKind, address }) {
 /** flush: no padding or gap, for a list whose rows carry their own. */
 export function Card({ children, className = '', flush = false, ...props }) {
   const inner = flush ? '' : 'gap-3.5 p-4';
-  return <section className={`flex flex-col rounded-card border border-line bg-card ${inner} ${className}`} {...props}>{children}</section>;
+  return <section className={`glass flex flex-col rounded-card border border-line ${inner} ${className}`} {...props}>{children}</section>;
 }
 
 export const CardTitle = ({ children }) => <h3 className="text-[12px] font-medium uppercase tracking-[.12em] text-muted">{children}</h3>;

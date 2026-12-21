@@ -1,21 +1,21 @@
 // Makes the site's icons and its link-preview image from the page's own look
 // (direction A, Ledger: web/src/app.css), and writes them into web/:
-//   favicon.svg           the logo (web/src/logo.js), as in the page header
+//   favicon.svg           the logo (web/brand/logo.js), with heavier lines for its size
 //   apple-touch-icon.png  180 x 180, for a phone's home screen
-//   og.png                1200 x 630, shown when the link is shared
+//   og.png                1200 x 630, shown when the link is shared; the name, no logo
 // Run with `node web/brand/make-images.mjs` after changing the look, the logo
 // or the words; the results are committed. Uses Playwright's Chromium.
 import fs from 'node:fs';
 import { chromium } from '@playwright/test';
-import { logoSvg } from '../src/logo.js';
+import { logoSvg, tabIconSvg } from './logo.js';
 
 const web = new URL('../', import.meta.url);
 const font = (f) => `data:font/woff2;base64,${fs.readFileSync(new URL(`../../node_modules/@fontsource-variable/${f}`, import.meta.url)).toString('base64')}`;
 
 const C = { ground: '#F9FAFA', card: '#FFFFFF', ink: '#15171A', muted: '#585D65', line: '#E1E1DA', accent: '#0D6A4D', accentInk: '#0B5C42', warnSoft: '#FBF1DC', warn: '#7A4F00' };
 
-// The tab icon: the logo as it is in the page header, on its rounded square.
-fs.writeFileSync(new URL('favicon.svg', web), `${logoSvg()}\n`);
+// The tab icon: the logo, on a white square.
+fs.writeFileSync(new URL('favicon.svg', web), `${tabIconSvg()}\n`);
 
 const css = `
 @font-face { font-family: Inter; src: url(${font('inter/files/inter-latin-wght-normal.woff2')}) format('woff2'); font-weight: 100 900; }
@@ -34,23 +34,23 @@ const steps = [
 const og = `<!doctype html><html><head><meta charset="utf-8"><style>${css}
 .wrap { position: absolute; inset: 0; padding: 60px 64px 56px; display: flex; flex-direction: column; }
 .top { display: flex; align-items: center; gap: 14px; }
-.brand { display: flex; align-items: center; gap: 16px; font-size: 34px; font-weight: 600; letter-spacing: -0.02em; }
-.pill { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; border: 1.5px solid ${C.line}; background: ${C.card}; border-radius: 999px; padding: 8px 20px; font-size: 18px; font-weight: 500; text-transform: uppercase; letter-spacing: .12em; color: ${C.muted}; }
+.brand { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; }
+.pill { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; border: 1.5px solid ${C.line}; background: ${C.card}; border-radius: 0; padding: 8px 20px; font-size: 18px; font-weight: 500; text-transform: uppercase; letter-spacing: .12em; color: ${C.muted}; }
 .main { flex: 1; display: flex; gap: 40px; align-items: center; padding: 26px 0 10px; }
 .left { flex: 1; display: flex; flex-direction: column; gap: 22px; }
 h1 { text-transform: uppercase; font-size: 52px; line-height: 1.08; font-weight: 700; letter-spacing: -0.03em; text-wrap: balance; }
 .sub { font-size: 25px; line-height: 1.4; color: ${C.muted}; max-width: 620px; text-wrap: pretty; }
-.card { width: 400px; background: ${C.card}; border: 1.5px solid ${C.line}; border-radius: 18px; padding: 24px 26px 26px; display: flex; flex-direction: column; gap: 18px; }
+.card { width: 400px; background: ${C.card}; border: 1.5px solid ${C.line}; border-radius: 0; padding: 24px 26px 26px; display: flex; flex-direction: column; gap: 18px; }
 .card h2 { font-size: 16px; font-weight: 500; text-transform: uppercase; letter-spacing: .12em; color: ${C.muted}; }
 .step { display: flex; gap: 16px; }
-.n { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid ${C.line}; background: ${C.ground}; display: grid; place-items: center; font-size: 18px; }
+.n { flex: none; width: 38px; height: 38px; border-radius: 0; border: 1.5px solid ${C.line}; background: ${C.ground}; display: grid; place-items: center; font-size: 18px; }
 .step strong { display: block; font-size: 19px; font-weight: 600; line-height: 1.3; letter-spacing: -0.02em; }
 .step small { display: block; font-size: 18px; line-height: 1.35; color: ${C.muted}; margin-top: 3px; }
 .foot { display: flex; align-items: center; justify-content: space-between; font-size: 22px; color: ${C.muted}; }
 .foot b { color: ${C.accentInk}; font-weight: 600; }
 </style></head><body><div class="wrap">
   <div class="top">
-    <span class="brand">${logoSvg({ size: 46 })}OmniSafe</span>
+    <span class="brand">OmniSafe</span>
     <span class="pill">Testnet</span>
   </div>
   <div class="main">
@@ -67,7 +67,7 @@ h1 { text-transform: uppercase; font-size: 52px; line-height: 1.08; font-weight:
 </div></body></html>`;
 
 // The home-screen icon fills its square: phones round the corners themselves.
-const touch = `<!doctype html><html><head><style>${css} svg { display: block; }</style></head><body>${logoSvg({ size: 180, radius: 0 })}</body></html>`;
+const touch = `<!doctype html><html><head><style>${css} svg { display: block; }</style></head><body>${logoSvg({ size: 180, side: 800 })}</body></html>`;
 
 const browser = await chromium.launch();
 try {

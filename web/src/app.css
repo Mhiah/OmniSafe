@@ -10,16 +10,15 @@
   --color-muted: #585D65;
   --color-line: #E1E1DA;
   --color-accent: #0D6A4D;
-  --color-on-accent: #FFFFFF;
-  --color-accent-soft: #E2F0EA;
+  --color-accent-soft: #F9FAFA;
   --color-accent-ink: #0B5C42;
   --color-warn: #7A4F00;
   --color-warn-soft: #FBF1DC;
 
   --font-sans: "Inter Variable", system-ui, sans-serif;
 
-  --radius-card: 12px;
-  --radius-btn: 10px;
+  --radius-card: 0px;
+  --radius-btn: 0px;
 
   --text-h1: 31px;
   --text-h1--line-height: 1.08;
@@ -41,6 +40,17 @@
 @utility num {
   font-variant-numeric: tabular-nums;
 }
+
+/* Glass (Mia, 2026-12-21): #F9FAFA, see-through, lit along its edges, with
+   square corners. The same as on the landing page (landing.css). Dialogs stay
+   solid, so nothing shows through what someone is about to sign. */
+@utility glass {
+  background: linear-gradient(135deg, rgb(255 255 255 / .92), rgb(249 250 250 / .4) 45%, rgb(255 255 255 / .8)) rgb(249 250 250 / .62);
+  box-shadow: inset 0 1px 0 #FFFFFF, inset 0 -1px 0 rgb(255 255 255 / .7), 0 6px 16px -10px rgb(21 23 26 / .16);
+}
+
+/* A button inside a box casts no shadow of its own. */
+.glass .glass { box-shadow: none; }
 
 /* The page's own font, set below <body> and outside any layer. A style sheet
    a browser extension adds (body { font-family: … }) beats the layered rule

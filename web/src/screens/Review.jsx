@@ -35,7 +35,7 @@ function DelayCard({ delay, onDelay }) {
   return (
     <Card className="gap-3">
       <div className="flex items-center gap-3">
-        <span className="grid size-10 flex-none place-items-center rounded-[10px] bg-accent-soft text-accent-ink"><Icon icon={faClock} /></span>
+        <span className="grid size-10 flex-none place-items-center rounded-btn border border-line bg-accent-soft text-accent-ink"><Icon icon={faClock} /></span>
         <strong className="min-w-0 flex-1 font-semibold">Recovery delay</strong>
         <span className="num whitespace-nowrap font-semibold">{delayText(delay)}</span>
       </div>
@@ -92,7 +92,7 @@ export function Review({ address, accountKind, view, loading, error, delay, onDe
         {view && (
           <>
             {view.changed && view.move && (
-              <div role="status" className="flex gap-3 rounded-card border border-line bg-card p-4">
+              <div role="status" className="flex gap-3 glass rounded-card border border-line p-4">
                 <span className="pt-0.5 text-accent-ink"><Icon icon={faCircleInfo} /></span>
                 <p className="text-sm">Your account changed since it was last read. These are the amounts as they are now.</p>
               </div>
