@@ -15,34 +15,45 @@ const KIND = { classic: 'trustline', soroban: 'Soroban token' };
 
 /**
  * `inv` is inventory()'s result; `approvals` is checkApprovals()'s
- * { blockers, warnings } (empty when there are no classic tokens).
+ * { blockers, warnings } (empty when there are no classic tokens). `movedTo`
+ * is the safe this account already moved into, if it has: it can't move
+ * again, so nothing else is worked out about it.
  */
-export function holdingsView(inv, approvals = { blockers: [], warnings: [] }) {
+export function holdingsView(inv, approvals = { blockers: [], warnings: [] }, movedTo = null) {
+  if (!inv.exists && movedTo) {
+    const blockers = ['this account has already moved into a safe, and is closed'];
+    return { missing: false, closed: true, movedTo, rows: [], reserve: amountText(0n), blockers: [], warnings: [], canContinue: false, onlyXlm: false, forFlow: { xlm: '0', tokens: [], blockers } };
+  }
   if (!inv.exists) {
     const blockers = ['this account is not on testnet yet: fund it with Friendbot, then check again'];
-    return { missing: true, rows: [], reserve: amountText(0n), blockers, warnings: [], canContinue: false, onlyXlm: false, forFlow: { xlm: '0', tokens: [], blockers } };
+    return { missing: true, movedTo: null, rows: [], reserve: amountText(0n), blockers, warnings: [], canContinue: false, onlyXlm: false, forFlow: { xlm: '0', tokens: [], blockers } };
   }
   const rows = [
     { code: 'XLM', kind: 'native', amount: amountText(inv.xlm, 7), contract: null },
     ...inv.tokens.map((t) => ({ code: t.code, kind: KIND[t.kind] ?? t.kind, amount: amountText(t.balance, t.decimals), contract: t.contract })),
   ];
-  const blockers = [...inv.blockers, ...approvals.blockers];
+  const blockers = movedTo ? [] : [...inv.blockers, ...approvals.blockers];
   return {
     missing: false,
+    movedTo,
     rows,
     reserve: amountText(inv.minBalance ?? 0n, 7),
     blockers,
-    warnings: [...approvals.warnings],
-    canContinue: blockers.length === 0,
+    warnings: movedTo ? [] : [...approvals.warnings],
+    canContinue: !movedTo && blockers.length === 0,
     onlyXlm: inv.tokens.length === 0,
+    noContract: movedTo ? [] : (approvals.noContract ?? []).map((t) => t.code),
     // Plain data for the step flow: strings, no BigInt, no Asset objects.
     forFlow: {
       xlm: String(inv.xlm),
       tokens: inv.tokens.map((t) => ({ kind: t.kind, code: t.code, contract: t.contract, decimals: t.decimals, balance: String(t.balance) })),
-      blockers,
+      blockers: movedTo ? ['this account has already moved into a safe'] : blockers,
     },
   };
 }
+
+/** Why tokens whose own contract nobody has created can't move yet, one sentence each. */
+export const noContractBlockers = (tokens) => tokens.map((t) => `${t.code} has no contract on Soroban yet, and only a token with one can move into a safe. It has to be created once, by anyone`);
 
 /** Why `input` can't be added as a Soroban token, or null if it can. */
 export function contractIdProblem(input, listed) {

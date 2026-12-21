@@ -69,6 +69,7 @@ export function reviewView({ inv, plan, safe, approvals = { blockers: [], warnin
       tokens: inv.tokens.map((t) => t.contract),
       amounts: new Map(inv.tokens.map((t) => [t.contract, t.balance])),
       xlmAmount: plan.amount,
+      maxFee: plan.declaredFee, // the most shown above: signing stops if it could cost more
     },
   };
 }

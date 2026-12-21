@@ -2,9 +2,9 @@
 // (no network). Run: npm test
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { Account, Address, Contract, Keypair, Networks, Operation, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { Account, Address, Asset, Contract, Keypair, Networks, Operation, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
 import {
-  NULL_ACCOUNT, TIME_LIMIT, TxError, codeKey, horizon, instanceKey, ledgersLeft, lookUpTransaction, memoRequired, migratedEvents, newKey, prepareCall, prepareClassic, prepareSafeCall, read, rpcServer, safeTransferOp,
+  NULL_ACCOUNT, TIME_LIMIT, TxError, codeKey, contractsMissing, horizon, instanceKey, ledgersLeft, lookUpTransaction, memoRequired, migratedEvents, newKey, prepareCall, prepareClassic, prepareSafeCall, read, rpcServer, safeTransferOp,
   sendAndWait, simulateReady, sourceAccount, tokenBalance, useClock, useRpcServer, walletSigner, wasmHashOf, xlmToken,
 } from '../lib/omnisafe.mjs';
 
@@ -354,6 +354,27 @@ test('preparing a call for a wallet assembles it unsigned and sends nothing', as
   assert.equal(out.signatures.length, 0, 'unsigned');
   assert.equal(out.operations[0].type, 'invokeHostFunction', 'the contract call, assembled');
   assert.equal(fake.sent.length, 0, 'nothing sent');
+});
+
+test('a call that could cost more than the user was shown is refused unsigned; the same or less is not', async () => {
+  const pk = Keypair.random().publicKey();
+  const op = () => new Contract(xlmToken()).call('decimals');
+  const sim = () => ({ ...ok(), minResourceFee: '5000' });
+  const fake = fakeServer({ sims: [sim(), sim(), sim()] });
+  useRpcServer(fake);
+  const fee = BigInt((await prepareCall(pk, op())).tx.fee);
+  await prepareCall(pk, op(), { maxFee: fee });
+  await assert.rejects(prepareCall(pk, op(), { maxFee: fee - 1n }), (e) => e instanceof TxError && /^the fee could now reach .* XLM, more than the .* XLM you were shown$/.test(e.detail.problems[0]));
+  assert.equal(fake.sent.length, 0);
+});
+
+test('contracts nobody has created are told apart from those that exist, in one read', async () => {
+  const gone = new Asset('NEWT', Keypair.random().publicKey()).contractId(Networks.TESTNET);
+  let reads = 0;
+  useRpcServer({ getLedgerEntries: async (...keys) => { reads++; return { entries: keys.slice(0, 1).map((k) => ({ val: { contractData: { contract: k.contractData.contract } } })) }; } });
+  assert.deepEqual(await contractsMissing([xlmToken(), gone]), [gone]);
+  assert.deepEqual(await contractsMissing([]), []);
+  assert.equal(reads, 1);
 });
 
 test('preparing a call refuses a failed simulation, a needed restore and a failed check, and sends nothing', async () => {

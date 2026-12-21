@@ -66,7 +66,7 @@ function OpenedNotes({ opened }) {
     <>
       {opened.oldOpen && (
         <Notice icon={faTriangleExclamation} title="The old account is still open">
-          <span className="num">{short(opened.owner, 4, 4)}</span> still exists on testnet, so anything left in it is not in this safe. This page can't close it after a reload yet.
+          <span className="num">{short(opened.owner, 4, 4)}</span> still exists on testnet, so anything left in it is not in this safe. To close it, go back to the start and connect that account. A test account can't be: its key was only ever in the page, and is gone after a reload.
         </Notice>
       )}
       {(!opened.listed || opened.unread > 0) && (

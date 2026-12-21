@@ -19,6 +19,17 @@ export async function makeMakers({ fund: friendbot } = { fund }) {
 }
 
 /**
+ * Creates the contracts of classic `tokens` ({ asset }) that nobody has
+ * created yet. Anyone may, so a throwaway Friendbot account does and pays:
+ * the user's wallet is not asked.
+ */
+export async function createContracts(tokens, net = { fund, invoke }) {
+  const payer = Keypair.random();
+  await net.fund(payer.publicKey());
+  for (const { asset } of tokens) await net.invoke(payer, Operation.createStellarAssetContract({ asset }));
+}
+
+/**
  * Gives `owner` (a signer) TUSD, TEUR and DSOR, made by `makers`. Returns the contract IDs of
  * those that live only on Soroban, which no account listing shows. Each of
  * the three accounts sends its own transactions, so they run side by side.

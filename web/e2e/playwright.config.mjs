@@ -1,5 +1,6 @@
-// Playwright, for the one end-to-end test (journey.spec.mjs): the whole
-// journey on testnet with the page's own test account. Run with
+// Playwright, for the end-to-end tests on testnet: journey.spec.mjs, the whole
+// journey with the page's own test account, and interrupted.spec.mjs, a move
+// whose page was reloaded before the answer. Run with
 // `npm run e2e:web`.
 //
 // No traces, screenshots, videos or page snapshots: the journey puts
@@ -20,7 +21,7 @@ export default defineConfig({
   timeout: 12 * 60_000,
   expect: { timeout: 15_000 },
   retries: 0,
-  workers: 1,
+  workers: 2, // the two files side by side; the tests in each run in order
   reporter: 'list',
   use: {
     ...devices['Pixel 7'],

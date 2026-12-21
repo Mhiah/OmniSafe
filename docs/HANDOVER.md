@@ -46,8 +46,8 @@
 > client, which recheck every amount, fee and signature in a record. 67 tests,
 > 95.2% of lines. Before and after, decisions and limits: [RUST-SDK.md](RUST-SDK.md).
 >
-> **Results on 2026-12-17:** `cargo test` 109/109 (42 contracts, 67 SDK and command line; 2026-12-18), `npm test` 151/151 (49 client,
-> 102 web app; 2026-12-21), `npm run e2e:web` 2/2 on testnet (2026-12-21), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
+> **Results on 2026-12-17:** `cargo test` 109/109 (42 contracts, 67 SDK and command line; 2026-12-18), `npm test` 161/161 (51 client,
+> 110 web app; 2026-12-21), `npm run e2e:web` 3/3 on testnet (2026-12-21), `npm run demo` 24/24, issuer approval 5/5, browser proof 18/18,
 > replay 3/3, wallet spike 7/7 with Freighter and 7/7 with the test signer,
 > Scout 29 findings all reviewed (3 are "soroban-sdk 30.1.0 is out", accepted for that version only), `npm run verify` 18/18 (2026-12-18), CI green.
 >
@@ -161,7 +161,16 @@
 > `web/src/screens/Open.jsx`, and `wasmHashOf`, `migratedEvents` and
 > `operationsOf` in the client. Connect has "Already have a safe? Open it",
 > which takes the safe's address or the old account's; screen 8 then works as
-> after a move. Still missing: closing an old account after a reload.
+> after a move.
+>
+> **An interrupted move can be finished** (2026-12-21): `readAccount` in
+> `web/src/App.jsx` notices that an account's safe already exists, and
+> `web/src/resume.js` rebuilds what the move was signed for from Horizon's
+> record of it (`moveFromRecord` in the client), so the close and the check run
+> as usual and nothing is stored. A classic token with no contract yet is
+> named (`contractsMissing`) and can be given one. Signing stops if the fee
+> could go above the most shown (`maxFee` in `prepareCall`).
+> `web/e2e/interrupted.spec.mjs` covers the first two on testnet.
 >
 > **Plan step 5, the end-to-end test, is done.**
 > - `web/e2e/journey.spec.mjs` (Playwright 1.66.0, headless Chromium at

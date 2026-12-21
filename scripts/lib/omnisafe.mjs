@@ -291,16 +291,20 @@ export async function invoke(signer, op, { checkSimulation } = {}) {
  * neither signs nor sends it: for a wallet, whose signature is asked for
  * separately. Refuses (TxError) when the simulation fails, when it needs
  * archived entries restored first (that would be a second transaction to
- * sign), or when `checkSimulation(sim)` returns problems. Returns { tx, sim }.
+ * sign), when `checkSimulation(sim)` returns problems, or when the most it
+ * can charge is over `maxFee` (stroops), the most the user was shown.
+ * Returns { tx, sim }.
  */
-export async function prepareCall(source, op, { checkSimulation } = {}) {
+export async function prepareCall(source, op, { checkSimulation, maxFee = null } = {}) {
   const raw = await build(source, op);
   const sim = await rpcServer.simulateTransaction(raw);
   if (rpc.Api.isSimulationRestore(sim)) throw new TxError('testnet must restore archived contract data before this call; nothing was signed', { sim, restoreNeeded: true });
   if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`simulation failed: ${sim.error}`, sim);
-  const problems = checkSimulation ? checkSimulation(sim) : [];
+  const problems = checkSimulation ? [...checkSimulation(sim)] : [];
+  const tx = rpc.assembleTransaction(raw, sim).build();
+  if (maxFee !== null && BigInt(tx.fee) > BigInt(maxFee)) problems.push(`the fee could now reach ${fmt(BigInt(tx.fee))} XLM, more than the ${fmt(BigInt(maxFee))} XLM you were shown`);
   if (problems.length) throw new TxError(`refused to sign: ${problems.join('; ')}`, { problems, sim });
-  return { tx: rpc.assembleTransaction(raw, sim).build(), sim };
+  return { tx, sim };
 }
 
 /**
@@ -761,6 +765,38 @@ export function migrateAuthProblems(entries, { mover, owner, safe, amounts, xlmA
   return problems;
 }
 
+/**
+ * What a past move was signed for, from Horizon's record `t` of its
+ * transaction, which outlives RPC's: { hash, at (ledger time), xlmBefore (the
+ * old account's balance just before it), xlmAmount, amounts (contract ID to
+ * amount, for every token it named), problems }. The amounts are the ones the
+ * owner's signature authorized, which the mover then had to match exactly;
+ * `problems` is migrateAuthProblems for that same signature.
+ */
+export function moveFromRecord(t, { mover, owner, safe }) {
+  const tx = TransactionBuilder.fromXDR(t.envelope_xdr, TESTNET.passphrase);
+  const auth = tx.operations?.length === 1 ? tx.operations[0].auth ?? [] : [];
+  const root = auth.length === 1 ? decodeInvocation(field(auth[0], 'rootInvocation')) : {};
+  if (t.successful !== true || tx.source !== owner || root.contract !== mover || root.fn !== 'migrate' || root.args.length !== 8) {
+    throw new TxError(`${t.hash} is not a completed move by ${owner}`);
+  }
+  const amounts = new Map(root.args[6].map((c) => [String(c), 0n]));
+  for (const s of root.subs) if (s.fn === 'transfer' && amounts.has(s.contract)) amounts.set(s.contract, BigInt(s.args[2]));
+  const xlmAmount = BigInt(root.args[7]);
+  // fee_meta_xdr is a list of ledger entry changes, encoded as an
+  // OperationMeta is; its first is the account before the fee was taken.
+  const before = xdr.OperationMeta.fromXDR(t.fee_meta_xdr, 'base64').changes
+    .map((c) => (c.type === 'ledgerEntryState' ? c.state.data.account : null)).find(Boolean);
+  if (!before) throw new TxError(`${t.hash} has no record of the balance before it`);
+  return {
+    hash: t.hash, at: new Date(t.created_at).toISOString(), xlmBefore: BigInt(before.balance), xlmAmount, amounts,
+    problems: migrateAuthProblems(auth, { mover, owner, safe, amounts, xlmAmount }),
+  };
+}
+
+/** Horizon's record of the transaction `hash`. */
+export const transactionRecord = (hash) => horizon.transactions().transaction(hash).call();
+
 /** `invoke` hook for the move: checks the simulated authorization with `migrateAuthProblems`. */
 export const checkMigrateAuth = (expect) => (sim) => migrateAuthProblems(sim.result?.auth ?? [], expect);
 
@@ -922,6 +958,18 @@ export async function wasmHashOf(contract) {
   if (!entries.length) return null;
   const { executable } = entries[0].val.contractData.val.instance;
   return executable.type === 'contractExecutableWasm' ? toHex(executable.wasmHash.value) : '';
+}
+
+/**
+ * Which of `contracts` nobody has created on testnet. A classic asset's own
+ * contract has a known address before it exists, but can't be called, so a
+ * token can't move into a safe, until someone creates it. One read.
+ */
+export async function contractsMissing(contracts) {
+  if (!contracts.length) return [];
+  const { entries } = await rpcServer.getLedgerEntries(...contracts.map(instanceKey));
+  const found = new Set(entries.map((e) => Address.fromScAddress(e.val.contractData.contract).toString()));
+  return contracts.filter((c) => !found.has(c));
 }
 
 /**

@@ -4,7 +4,7 @@
 // migration record to download.
 import { useMemo } from 'react';
 import {
-  faArrowRight, faArrowsRotate, faChevronRight, faCircleCheck, faCircleExclamation, faCircleXmark, faDownload, faTriangleExclamation,
+  faArrowRight, faArrowsRotate, faChevronRight, faCircleCheck, faCircleExclamation, faCircleXmark, faDownload, faFolderOpen, faTriangleExclamation,
 } from '@fortawesome/free-solid-svg-icons';
 import { recordFileName, recordJson } from '../verify.js';
 import { Button, Card, Header, Icon, Notice, Pill, Screen, short } from '../ui.jsx';
@@ -40,7 +40,7 @@ function Line({ label, value, strong = false }) {
 }
 
 /** view: verifyView(), or null while testnet is read. hashes: { move, close }. */
-export function Verify({ address, accountKind, view, loading, error, hashes, onRefresh, onNext }) {
+export function Verify({ address, accountKind, view, loading, error, hashes, onRefresh, onOpenSafe, onNext }) {
   // The record is a few KB of public data, so the link carries it whole: no
   // object URL to create, revoke or lose.
   const file = useMemo(() => (view
@@ -70,12 +70,14 @@ export function Verify({ address, accountKind, view, loading, error, hashes, onR
                 <Pill className="border-accent text-accent-ink">Pass</Pill>
               </Card>
             ) : (
-              <Problem icon={faTriangleExclamation} title="Something was left behind">
+              <Problem icon={faTriangleExclamation} title={view.onlyMore ? 'More XLM came in after the move' : 'Something was left behind'}>
                 <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm break-words">
                   {view.problems.map((p) => <li key={p}>{sentence(p)}.</li>)}
                 </ul>
               </Problem>
             )}
+
+            {view.fromMove && <p className="text-sm text-muted">Your safe doesn't hold exactly what moved in, so it may have been used since. "In the safe" shows what the move itself transferred.</p>}
 
             <Card flush>
               <ul className="m-0 list-none p-0" aria-label="Each asset, before and after">
@@ -114,6 +116,7 @@ export function Verify({ address, accountKind, view, loading, error, hashes, onR
           </a>
         )}
         {(error || (view && !view.pass)) && <Button icon={faArrowsRotate} busy={loading} busyText="Reading…" onClick={onRefresh}>Check again</Button>}
+        {view && !view.pass && <Button icon={faFolderOpen} disabled={loading} onClick={onOpenSafe}>Open your safe</Button>}
         {view?.pass && <Button primary icon={faArrowRight} onClick={onNext}>Next: open your safe</Button>}
       </div>
     </Screen>

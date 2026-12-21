@@ -38,11 +38,17 @@ export function verifyView(m) {
     else if (a.inSafe !== a.before) problems.push(`the safe holds ${text(a.inSafe, d)} ${a.code}, not the ${text(a.before, d)} the old account had`);
   }
   if (!nlb.xlmInSafe) problems.push(`the safe holds ${text(x.inSafeAfterMove)} XLM, not the ${text(x.movedToSafe)} that moved`);
-  if (!nlb.everyXlmAccountedFor) problems.push(`the XLM doesn't add up: ${text(x.accountedFor)} of ${text(x.before)} accounted for`);
+  // More XLM than before can only have arrived after the move: it left with
+  // the last XLM, so nothing was left behind, but the sums don't match.
+  const surplus = BigInt(x.accountedFor) - BigInt(x.before);
+  const onlyMore = surplus > 0n && closed && nlb.everyAssetMoved && nlb.xlmInSafe;
+  if (onlyMore) problems.push(`${text(surplus)} XLM reached the old account after the move, and went with its last XLM when it closed. Everything it held before is accounted for`);
+  else if (!nlb.everyXlmAccountedFor) problems.push(`the XLM doesn't add up: ${text(x.accountedFor)} of ${text(x.before)} accounted for`);
 
   return {
     record,
     pass: nlb.pass,
+    onlyMore,
     rows,
     sum: { before: text(x.before), moved: text(x.movedToSafe), moveFee: text(x.moveFee), sentAtClose: text(x.sentAtClose), closeFee: text(x.closeFee), to: x.sentAtCloseTo, accounted: text(x.accountedFor) },
     problems,

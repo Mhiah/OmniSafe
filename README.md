@@ -730,7 +730,7 @@ They cover 95.2% of the lines of the two crates
 ([`docs/coverage-sdk.json`](docs/coverage-sdk.json)), measured apart from the
 contracts. What they don't reach is mostly text for rare answers.
 
-`npm test` runs 151 offline tests: 49 of the JavaScript client and 102 of the web app's step flow, key handling, wallet connection, holdings view, review, signing, close, check, safe, security headers, site files and desktop layout (`npm run test:web` runs only those 88). The client tests cover:
+`npm test` runs 161 offline tests: 51 of the JavaScript client and 110 of the web app's step flow, key handling, wallet connection, holdings view, review, signing, close, check, safe, security headers, site files and desktop layout (`npm run test:web` runs only those 110). The client tests cover:
 - ML-DSA-87 key and signature sizes, the `omnisafe/v1` context, a flipped bit failing, and the signed messages (setup, rotate, backup change and its cancel) matching the same vectors the Rust tests check.
 - The safe's `rotate` call (`rotateOp`, used to replace the main key) carries exactly the new key and its signature, which is valid at the safe's current nonce and at no other. The backup change and recovery calls (start, stop, finish) carry exactly the keys and signatures the safe checks, at its nonce: a stop is signed over the waiting key's fingerprint, and a recovery by both the backup key and the new key; a call that should ask no approval is refused if it asks the fee account for one.
 - Balances parse exactly, including the largest possible classic balance, which floating point would round.
@@ -758,6 +758,8 @@ The web app tests (`web/test/`) cover:
 - The security headers (`web/test/headers.test.mjs`): the Content-Security-Policy in `web/index.html` and the one `vercel.json` sends are the same, the header adding only what a page can't set itself (no framing, HTTPS only); scripts come from the site only, with no inline scripts or eval; the page may contact only the testnet RPC, Horizon and Friendbot; fonts come from the site; and the other headers (HSTS, no sniffing, no framing, no referrer, camera, microphone, location, payment and USB off) are sent.
 - The test account (`web/src/test-tokens.js`, `web/src/test-signer.js`, against a stand-in network): it gets two classic tokens, TUSD and TEUR, and DSOR, which lives only on Soroban, all made fresh by throwaway accounts whose secrets are never handed out; if any of them can't be made within a minute, a new account with only XLM is used and the page says so, never one that has some of them;
 - Opening a safe again (`web/src/open.js`, against a stand-in testnet): the old account's address or the safe's own finds the safe and every token the move named; only a contract running exactly the released safe code is opened; a typed secret key is refused with a warning; when testnet no longer says what moved in, the safe still opens and says so; and no step of a move can run beside an opened safe. Also checked on testnet on 2026-12-21: the browser journey reloads the page, opens the same safe both ways, and sends from it; and a separate run opened a safe holding a token while its old account was still open and a recovery was waiting, both ways, saw all three, and finished the recovery from the page ([`74b6fe5a…`](https://stellar.expert/explorer/testnet/tx/74b6fe5a00d7512d7220484b7e48cdf76cb4469d1c72ddda4c6898d390aed329));
+- An interrupted move (`web/src/resume.js`, against [the record Horizon keeps of a real move](web/test/fixtures/move-record.json)): the amounts, the XLM balance before the move and what the one signature allowed are read back exactly from the move's own transaction, and another account's transaction or a failed one is refused; the account then goes straight to its close, with no way to start a second move; if the safe was used since, the page says so and shows what the move transferred; XLM that arrived after the move is called extra, not lost; and a classic token whose contract nobody has created is named, and its contract is created by a throwaway account, not the user's;
+- The fee limit (`prepareCall`): a call whose fee could go above the most the user was shown is refused before signing. On testnet the fee never went above it, so the refusal itself is only tested offline;
 - The site files (`web/test/site.test.mjs`): the page has its link-preview tags, with the full address of a 1200 × 630 preview image that exists, plus its tab and home-screen icons, the tab icon being exactly the logo in `web/src/logo.js`; and Vercel builds `site/` with `npm run build:site`, leaving out esbuild's metafile, while only files with a content hash in their name are cached for good.
 
 `npm run demo` runs 24 checks on testnet, all listed in
@@ -768,14 +770,14 @@ can reach the safe.
 [tokens that need the issuer's approval](#tokens-that-need-the-issuers-approval).
 `npm run browser-proof` runs 18 in a web page, testnet move included
 ([Run it in a browser](#run-it-in-a-browser)).
-`npm run e2e:web` drives the web app itself through the whole journey on
-testnet in a headless browser ([Build and test](#build-and-test)).
+`npm run e2e:web` drives the web app itself through the whole journey, and
+through an interrupted one, on testnet in a headless browser ([Build and test](#build-and-test)).
 
 GitHub runs the builds, all the offline tests and the coverage measurement on
 every push (the Build, Tests and Coverage badges at the top). The Build workflow also checks the contracts it
 builds are byte for byte the Wasm deployed on testnet. A tag starting with `v`
 runs the Release workflow instead ([Verified build](#verified-build)), which
-first runs the web app's end-to-end journey on testnet and builds nothing if
+first runs the web app's end-to-end tests on testnet and builds nothing if
 it fails.
 
 ## Security scan (Scout)
@@ -969,7 +971,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 109 tests, about 4 minutes with the first build
 npm install
-npm test                 # 151 offline tests
+npm test                 # 161 offline tests
 ```
 
 The web app was built screen by screen (plan in
@@ -1071,9 +1073,23 @@ with no wallet installed: the wallet code loads within the CSP, the page
 says "No wallet was found", and only the wallets kit's own entries are
 written (see [The page's security](#the-pages-security)).
 
+A third test ([`web/e2e/interrupted.spec.mjs`](web/e2e/interrupted.spec.mjs))
+interrupts a move. It connects a wallet, a stand-in that answers the page as
+the Freighter extension does and signs with the test's own key, to an account
+that also holds a token whose contract nobody has created. The page names that
+token and creates its contract without asking the wallet. The test then signs
+the move and reloads the page as soon as the move is sent, before any answer.
+Connected again, the page says the account has already moved, closes it, and
+finds nothing left behind for all five assets, with two wallet signatures in
+all: one for the move and one for the close. On 2026-12-21 the move was
+[8e886e…](https://stellar.expert/explorer/testnet/tx/8e886edaea8bb7f78d093d552180dd88889484619a48f78b581a63c318b258b2)
+and the close
+[9b35ac…](https://stellar.expert/explorer/testnet/tx/9b35ac0b346b6432a6507c1d5bfb3a3148112a89aeb6e401d6017c2ffce600c8).
+
 The keys are throwaway testnet keys. Their words are typed into the page
-without appearing in step names or logs, and the test saves no traces,
-screenshots, videos or page snapshots. It took 52 to 54 seconds in each of
+without appearing in step names or logs, and the tests save no traces,
+screenshots, videos or page snapshots. The first journey, then shorter, took
+52 to 54 seconds in each of
 two runs in a row on 2026-12-18 (moves
 [f39241…](https://stellar.expert/explorer/testnet/tx/f39241ccbabb3e820d9f8151f05d8cbaece2f74bf63334932d5f5ad49f754285)
 and
@@ -1083,7 +1099,7 @@ workflow) and before every release, not on every push.
 
 ```bash
 npx playwright install --with-deps --only-shell chromium   # once
-npm run e2e:web          # about a minute
+npm run e2e:web          # about 2 minutes
 ```
 
 ### The page's security
@@ -1155,7 +1171,7 @@ Two checks run against the live site:
 
 ```bash
 npm run check:live                                   # headers, preview tags and image, icons, caching, HTTPS, nothing extra served
-E2E_BASE_URL=https://omnisafe.myacxt.site npm run e2e:web   # the whole journey, on the live site
+E2E_BASE_URL=https://omnisafe.myacxt.site npm run e2e:web   # the same browser tests, on the live site
 ```
 
 Both passed on 2026-12-18. The journey on the live site made a
@@ -1328,7 +1344,7 @@ times); a check that still can't run counts as a failure. Its output on
 
 2. The tests pass
    PASS  cargo test: every contract, SDK and command-line test passes (109 passed)
-   PASS  npm test: every client test passes (151 passed)
+   PASS  npm test: every client test passes (161 passed)
 
 3. Testnet runs exactly that code, built and attested by GitHub
    PASS  the deployed mover has the mover hash (CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A)
@@ -1425,18 +1441,19 @@ Said plainly, so nothing here is mistaken for finished:
   ([Keeping the deployment alive](#keeping-the-deployment-alive)). Nothing on
   testnet can be made to expire within the hackathon, so this path is checked
   against a simulated network response only.
-- **Closing the old account after a reload.** The web app can open a safe again
-  after a reload or on another computer, from the safe's address or the old
-  account's, and use it as before, including finishing a recovery that was
-  waiting. It can't yet close an old account that was moved but not closed: the
-  safe's screen says when the old account is still open, and the client library
-  can close it. Opened by its own address more than about a week after the
+- **After a reload.** The web app can open a safe again after a reload or on
+  another computer, from the safe's address or the old account's, and use it as
+  before, including finishing a recovery that was waiting. An account that
+  moved but was never closed can be connected again and closed, with the same
+  check that nothing was left behind; this was tested with a stand-in wallet,
+  not the real Freighter extension. The page's own test account can't be: its
+  key was only ever in the page. Opened by its own address more than about a week after the
   move, a safe lists only XLM until its other tokens are added by contract ID;
   the old account's address finds them all.
 - **A token whose contract nobody has created yet.** Every classic Stellar
-  token can have a contract on Soroban, but someone has to create it once.
-  Until then the move can't be worked out, so nothing is signed or sent, and
-  the page doesn't yet say that this is why.
+  token can have a contract on Soroban, but someone has to create it once, and
+  until then it can't move. The page names the token and creates the contract
+  with a Friendbot-funded account, which only testnet has.
 - **Smaller gaps:** offers and unclaimed balances are read up to 200 with no
   paging; the web app accepts an exchange's muxed (`M...`) address for the
   close, but that has only been tested offline, and it can't send from the safe

@@ -36,9 +36,10 @@ function Row({ label, note, value }) {
  * view: closeView() of the old account, or null while it is read. tx: the
  * page's hold on the close (stage, result, info, seconds, checking). sent:
  * the XLM the close sent, once it landed. onCheck(destination) resolves to a
- * problem or null; onConfirm(destination) starts the close.
+ * problem or null; onConfirm(destination) starts the close. onBack: only for
+ * an account that moved before this page was loaded.
  */
-export function Close({ address, accountKind, view, loading, error, funder, tx, sent, onCheck, onConfirm, onRefresh, onRetry, onCheckAgain, onNext }) {
+export function Close({ address, accountKind, view, loading, error, funder, tx, sent, onBack = null, onCheck, onConfirm, onRefresh, onRetry, onCheckAgain, onNext }) {
   const [destination, setDestination] = useState('');
   const [problem, setProblem] = useState(null);
   const [checking, setChecking] = useState(false);
@@ -62,7 +63,7 @@ export function Close({ address, accountKind, view, loading, error, funder, tx, 
 
   return (
     <Screen label="Close the old account">
-      <Header onBack={null} accountKind={accountKind} address={address} />
+      <Header onBack={onBack} backLabel="Back to the start" accountKind={accountKind} address={address} />
 
       <div className="s-intro flex flex-col gap-1">
         <small className="font-mono text-[12px] font-medium uppercase tracking-[.12em] text-muted">Step 6 of 7</small>

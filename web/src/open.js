@@ -16,23 +16,29 @@ export function openTarget(input) {
 /** Token contracts from a list of addresses, once each, without XLM (always read). */
 const tokensOf = (list) => [...new Set(list.map(String))].filter((t) => StrKey.isValidContract(t) && t !== xlmToken());
 
-/**
- * The tokens `owner` moved with `mover`, from Horizon's record of its
- * operations (newest first), or null if no such move is among them. The
- * move's arguments name every token, including those only on Soroban.
- */
-export function movedByOwner(operations, { mover, owner }) {
+/** `owner`'s own successful move through `mover` among Horizon's records of its operations: { op, tokens }, or null. */
+function findMove(operations, { mover, owner }) {
   for (const op of operations) {
     if (op.type !== 'invoke_host_function' || op.transaction_successful === false || op.source_account !== owner) continue;
     try {
       const args = (op.parameters ?? []).map((p) => p.value);
       const at = (i) => scValToNative(xdr.ScVal.fromXDR(args[i], 'base64'));
       if (args.length !== 10 || at(0) !== mover || String(at(1)) !== 'migrate' || at(2) !== owner) continue;
-      return tokensOf(at(8));
+      return { op, tokens: tokensOf(at(8)) };
     } catch { /* not a call this page can read: not the move */ }
   }
   return null;
 }
+
+/**
+ * The tokens `owner` moved with `mover`, from Horizon's record of its
+ * operations (newest first), or null if no such move is among them. The
+ * move's arguments name every token, including those only on Soroban.
+ */
+export const movedByOwner = (operations, at) => findMove(operations, at)?.tokens ?? null;
+
+/** The hash of that move's transaction, or null. */
+export const moveOf = (operations, at) => findMove(operations, at)?.op.transaction_hash ?? null;
 
 /** { owner, tokens } from the mover's `migrated` events ([{ topic, value }], decoded) about `safe`, or null. */
 export function movedIntoSafe(events, safe) {

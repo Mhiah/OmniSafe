@@ -7,14 +7,16 @@ import {
   TxError, accountExists, chargedFee, checkApprovals, checkMigrateAuth, closeOps, fingerprint, fund, funderOf, inventory, lookUpTransaction, memoRequired, migrateOp,
   planXlm, prepareCall, prepareClassic, prepareSafeCall, rotateOp, safeAddressFor, safeState, safeTransferOp, sendAndWait, toHex, tokenBalance, xlmToken,
   cancelBackupChangeOp, cancelRecoveryOp, finishBackupChangeOp, finishRecoveryOp, networkTime, noApprovalAsked, startBackupChangeOp, startRecoveryOp,
-  migratedEvents, operationsOf, sorobanToken, wasmHashOf,
+  contractsMissing, migratedEvents, operationsOf, sorobanToken, transactionRecord, wasmHashOf,
 } from '../../scripts/lib/omnisafe.mjs';
 import { createKeyStore, wipeOnLeave, withKeyFromWords } from './keys.js';
 import dep from '../../deployments/testnet.json' with { type: 'json' };
 import { blockedBy, initialState, next } from './flow.js';
 import { connectWallet, WalletError } from './wallet.js';
 import { createTestAccount, createTestAccountWithTokens } from './test-signer.js';
-import { amountText, contractIdProblem, holdingsView } from './holdings.js';
+import { createContracts } from './test-tokens.js';
+import { ResumeError, pastMove, safeAfterMove } from './resume.js';
+import { amountText, contractIdProblem, holdingsView, noContractBlockers } from './holdings.js';
 import { Connect } from './screens/Connect.jsx';
 import { Open } from './screens/Open.jsx';
 import { OpenError, findSafe } from './open.js';
@@ -58,13 +60,28 @@ const plain = (e) => (e instanceof WalletError ? e.message : 'something went wro
 const sentence = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const READ_FAILED = 'Testnet did not answer, or answered with an error. Nothing was sent. Check your connection and try again.';
 
+/**
+ * The account as it is now: { inv, safe (the address its safe has, or would
+ * have), movedTo (that address if the safe exists: the account has already
+ * moved), approvals (the issuer checks, and classic tokens whose own
+ * contract nobody has created) }. Reads only.
+ */
+async function readAccount(address, sorobanTokens) {
+  const [inv, safe] = await Promise.all([inventory(address, { sorobanTokens }), safeAddressFor(dep.mover, address)]);
+  const none = { blockers: [], warnings: [], noContract: [] };
+  if (await wasmHashOf(safe) !== null) return { inv, safe, movedTo: safe, approvals: none };
+  const classic = inv.exists ? inv.tokens.filter((t) => t.kind === 'classic') : [];
+  if (!classic.length) return { inv, safe, movedTo: null, approvals: none };
+  const missing = await contractsMissing(classic.map((t) => t.contract));
+  const noContract = classic.filter((t) => missing.includes(t.contract));
+  const { blockers, warnings } = await checkApprovals(classic.filter((t) => !missing.includes(t.contract)), safe, address);
+  return { inv, safe, movedTo: null, approvals: { blockers: [...noContractBlockers(noContract), ...blockers], warnings, noContract } };
+}
+
 /** Everything screen 2 shows, read from testnet. Reads only: nothing is signed or sent. */
 async function readHoldings(address, sorobanTokens) {
-  const inv = await inventory(address, { sorobanTokens });
-  if (!inv.exists) return { view: holdingsView(inv), safe: null };
-  const safe = await safeAddressFor(dep.mover, address);
-  const approvals = inv.tokens.some((t) => t.kind === 'classic') ? await checkApprovals(inv.tokens, safe, address) : { blockers: [], warnings: [] };
-  return { view: holdingsView(inv, approvals), safe };
+  const { inv, movedTo, approvals } = await readAccount(address, sorobanTokens);
+  return { view: holdingsView(inv, approvals, movedTo) };
 }
 
 /**
@@ -74,10 +91,11 @@ async function readHoldings(address, sorobanTokens) {
  * wallet or sent.
  */
 async function workOutMove(address, sorobanTokens, keyStore, recoveryDelay, seen) {
-  const inv = await inventory(address, { sorobanTokens });
+  const { inv, safe, movedTo, approvals } = await readAccount(address, sorobanTokens);
+  if (movedTo) return { movedTo }; // moved meanwhile, perhaps by a signature whose answer never came
   if (!inv.exists) return { view: reviewView({ inv, plan: null, safe: null, seen }), inv, approvals: null };
-  const safe = await safeAddressFor(dep.mover, address);
-  const approvals = inv.tokens.some((t) => t.kind === 'classic') ? await checkApprovals(inv.tokens, safe, address) : { blockers: [], warnings: [] };
+  // Without a token's contract the plan can't be simulated: say what is missing.
+  if (approvals.noContract.length) return { view: reviewView({ inv, plan: { amount: 0n, declaredFee: 0n, closeBuffer: 0n }, safe, approvals, seen }), inv, approvals };
   const tokens = inv.tokens.map((t) => t.contract);
   const plan = await keyStore.use(({ main, backup }) => planXlm({ mover: dep.mover, owner: address, main, backup, recoveryDelay, tokens }, inv));
   return { view: reviewView({ inv, plan, safe, approvals, seen }), inv, approvals };
@@ -92,6 +110,7 @@ const NO_NEW_KEY = { fingerprint: null, checked: false };
 const hexOf = (b) => (b ? toHex(b) : null);
 const NO_FEE = { address: null, kind: null, busy: null, problem: null };
 const NO_OPENING = { asked: false, busy: false, problem: null };
+const NO_RESUMING = { busy: false, problem: null };
 
 /** What findSafe (open.js) reads from testnet. */
 const SAFE_FINDER = {
@@ -103,6 +122,9 @@ const SAFE_FINDER = {
   migratedEvents: (safe) => migratedEvents(dep.mover, safe),
   accountExists,
 };
+
+/** What pastMove (resume.js) reads from testnet. */
+const PAST_MOVE = { mover: dep.mover, operations: operationsOf, transaction: transactionRecord, tokenInfo: sorobanToken, wasmHashOf };
 
 /**
  * Everything screen 7 shows, read from testnet after the close: the old
@@ -120,7 +142,10 @@ async function checkNothingLeft({ address, sorobanTokens, moved, closed, hashes 
     tokenBalance(xlmToken(), safe),
     Promise.all(before.tokens.map(async (t) => [t.contract, await tokenBalance(t.contract, safe)])).then(Object.fromEntries),
   ]);
-  return verifyView({
+  // After a reload the safe may have been used before this check.
+  const safeNow = { xlm: inSafeXlm, tokens: inSafeTokens };
+  const { same, inSafe } = moved.resumed ? safeAfterMove(moved, safeNow) : { same: true, inSafe: safeNow };
+  const view = verifyView({
     network: 'testnet',
     startedAt: moved.startedAt,
     finishedAt: new Date().toISOString(),
@@ -129,13 +154,19 @@ async function checkNothingLeft({ address, sorobanTokens, moved, closed, hashes 
     oldAccount: address,
     safe,
     before: { xlm: before.xlm, tokens: before.tokens.map((t) => ({ code: t.code, kind: t.kind, contract: t.contract, balance: t.balance, decimals: t.decimals })) },
-    inSafe: { xlm: inSafeXlm, tokens: inSafeTokens },
+    inSafe,
     leftInOld: { exists: after.exists, tokens: Object.fromEntries(after.tokens.map((t) => [t.contract, t.balance])) },
     xlm: { moved: moved.xlmAmount, moveFee, lastXlm: closed.xlm - closeFee, closeFee, closedTo: closed.to },
     tx: hashes,
-    // The move is only ever signed after this check passes (screen 5).
-    checks: [{ check: 'the one signature authorized only the move, checked against testnet\'s simulation before the wallet was asked', pass: true }],
+    checks: moved.resumed
+      ? [
+        { check: 'the one signature authorized only the move, read back from the move\'s own transaction', pass: moved.problems.length === 0, detail: moved.problems.join('; ') },
+        { check: 'the safe still held exactly what moved in when this was checked', pass: same, detail: same ? '' : 'it did not, so the amounts in the safe are the ones the move transferred' },
+      ]
+      // The move is only ever signed after this check passes (screen 5).
+      : [{ check: 'the one signature authorized only the move, checked against testnet\'s simulation before the wallet was asked', pass: true }],
   });
+  return { ...view, fromMove: !same };
 }
 
 export function App({ keyStore }) {
@@ -163,6 +194,8 @@ export function App({ keyStore }) {
   // ({ code, contract, decimals }), oldAccount (if known to be closed) }.
   const home = useRef(null);
   const [opening, setOpening] = useState(NO_OPENING);
+  const [resuming, setResuming] = useState(NO_RESUMING); // an account that moved before this page was loaded
+  const [creating, setCreating] = useState(NO_RESUMING); // a token's missing contract being created
   const [opened, setOpened] = useState(null); // what Safe.jsx says of a safe made earlier
   // Screen 8: the safe's balances, the account that pays its fees (a G...
   // account: the old one is closed, and the safe can't pay), and one send at a time.
@@ -238,8 +271,15 @@ export function App({ keyStore }) {
     const seen = state.holdings;
     setReview((r) => ({ ...r, loading: true, error: null, delay })); // the old numbers stay, dimmed, until the new ones land
     try {
-      const { view, inv, approvals } = await workOutMove(state.address, sorobanTokens, keyStore, delay, seen);
+      const { view, inv, approvals, movedTo } = await workOutMove(state.address, sorobanTokens, keyStore, delay, seen);
       if (run !== reviewRun.current) return;
+      if (movedTo) { // back to Assets, which reads the account again and says so
+        keyStore.wipeAll();
+        setReview(NO_REVIEW);
+        setHoldings({ view: null, loading: false, error: null, funding: false });
+        dispatch({ type: 'open', step: 'assets' });
+        return;
+      }
       // The flow keeps the account as it is now, so a new blocker also stops signing there.
       dispatch({ type: 'holdings', holdings: holdingsView(inv, approvals ?? undefined).forFlow });
       setReview({ view, inv, loading: false, error: null, delay });
@@ -267,7 +307,7 @@ export function App({ keyStore }) {
     moveTx.run({
       prepare: () => keyStore.use(({ main, backup }) => prepareCall(owner, migrateOp({
         mover: dep.mover, owner, main, backup, recoveryDelay: state.recoveryDelay, tokens: move.tokens, xlmAmount: move.xlmAmount,
-      }), { checkSimulation: checkMigrateAuth(expect) })),
+      }), { checkSimulation: checkMigrateAuth(expect), maxFee: move.maxFee })),
       sign: (tx) => account.current.signer.signTransaction(tx),
       send: (signed) => sendAndWait(signed),
       onSigned: ({ hash }) => dispatch({ type: 'moveSent', hash }),
@@ -282,6 +322,41 @@ export function App({ keyStore }) {
   useEffect(() => {
     if (state.step === 'sign' && !moveTx.stage && !moveTx.result && !moveTx.outstanding() && !moveTx.busy()) signTheMove();
   }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** For an account that moved before this page was loaded: reads its move back, then goes on to close it. Reads only. */
+  async function resumeMove() {
+    const { address } = state;
+    setResuming({ busy: true, problem: null });
+    try {
+      const m = await pastMove(address, holdings.view.movedTo, PAST_MOVE);
+      if (account.current?.address !== address) return; // left meanwhile
+      moveSigned.current = m.moved;
+      setSorobanTokens((added) => [...new Set([...added, ...m.sorobanTokens])]);
+      dispatch({ type: 'resumed', hash: m.hash });
+      setResuming(NO_RESUMING);
+    } catch (e) {
+      setResuming({ busy: false, problem: e instanceof ResumeError ? e.message : 'testnet did not answer, or answered with an error. Nothing was signed or sent. Check your connection and try again' });
+    }
+  }
+
+  /** Leaves the move and opens `safe` as one made earlier. */
+  function leaveForSafe(safe) {
+    startAgain();
+    openSafe(safe);
+  }
+
+  /** Creates the missing contracts of the account's tokens, then reads the account again. */
+  async function createMissing() {
+    setCreating({ busy: true, problem: null });
+    try {
+      const { approvals } = await readAccount(state.address, sorobanTokens);
+      if (approvals.noContract.length) await createContracts(approvals.noContract);
+      setCreating(NO_RESUMING);
+    } catch {
+      setCreating({ busy: false, problem: 'the contract could not be created just now. Your account was not touched. Try again in a minute' });
+    }
+    await load(sorobanTokens);
+  }
 
   /** The old account as it is now, for screen 6, and (for a test account) who funded it. Reads only. */
   const readClose = useCallback(async () => {
@@ -586,6 +661,10 @@ export function App({ keyStore }) {
     home.current = null;
     setOpened(null);
     setOpening(NO_OPENING);
+    setResuming(NO_RESUMING);
+    setCreating(NO_RESUMING);
+    moveSigned.current = null;
+    closeSent.current = null;
     setSpent(null);
     spendTx.reset({ startAgain: true });
     feeAccount.current = null;
@@ -641,7 +720,12 @@ export function App({ keyStore }) {
         loading={holdings.loading}
         error={holdings.error}
         funding={holdings.funding}
-        blockedReason={!holdings.view ? null : holdings.view.blockers.length ? 'fix the things listed above first' : blockedBy(state, 'keys')}
+        resuming={resuming}
+        creating={creating}
+        onResume={resumeMove}
+        onOpenSafe={() => leaveForSafe(holdings.view.movedTo)}
+        onCreateContracts={createMissing}
+        blockedReason={!holdings.view ? null : holdings.view.blockers.length ? 'fix what is listed first' : blockedBy(state, 'keys')}
         onBack={startAgain}
         onRefresh={() => load(sorobanTokens)}
         onFund={fundAccount}
@@ -727,6 +811,7 @@ export function App({ keyStore }) {
       <Close
         address={state.address}
         accountKind={account.current?.kind}
+        onBack={state.resumed && !closeTx.stage && !closeTx.outstanding() && closeTx.result?.status !== 'SUCCESS' ? startAgain : null}
         view={closing.view}
         loading={closing.loading}
         error={closing.error}
@@ -753,6 +838,7 @@ export function App({ keyStore }) {
         error={verify.error}
         hashes={{ move: state.move.hash, close: state.close.hash }}
         onRefresh={readVerify}
+        onOpenSafe={() => leaveForSafe(moveSigned.current.safe)}
         onNext={() => {
           const { safe, before } = moveSigned.current;
           home.current = { safe, tokens: before.tokens.map(({ code, contract, decimals }) => ({ code, contract, decimals })), oldAccount: state.address };

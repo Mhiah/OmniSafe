@@ -27,6 +27,7 @@ export function initialState() {
     keys: { main: { fingerprint: null, checked: false }, backup: { fingerprint: null, checked: false } },
     recoveryDelay: DEFAULT_DELAY,
     reviewed: false,
+    resumed: false, // the move was made before this page was loaded: only its close is left
     move: { hash: null, status: null, last: null },
     close: { destination: null, hash: null, status: null },
     nothingLeftBehind: null,
@@ -64,8 +65,9 @@ export function blockedBy(state, step) {
   const i = STEPS.indexOf(step);
   if (i < 0) return `no such step: ${step}`;
   if (state.opened) return step === 'safe' ? null : 'a safe made earlier is open: go back to the start first';
+  if (state.resumed && i < STEPS.indexOf('close')) return 'this account has already moved: go back to the start first';
   if (moveStarted(state) && i < STEPS.indexOf('sign')) return 'the move has been sent, so the earlier steps are closed';
-  for (const s of STEPS.slice(0, i + 1)) {
+  for (const s of STEPS.slice(state.resumed ? STEPS.indexOf('close') : 0, i + 1)) {
     const why = NEEDS[s](state);
     if (why) return why;
   }
@@ -154,6 +156,11 @@ export function next(state, event) {
       s.reviewed = true;
       return s;
     }
+    case 'resumed': // the move landed earlier (resume.js): straight to closing the old account
+      lockedAfterMove(s, 'the account');
+      if (s.step !== 'assets') refuse('connect the old account first');
+      if (!HEX32.test(event.hash ?? '')) refuse('a transaction hash is 64 hex characters');
+      return { ...initialState(), step: 'close', address: s.address, resumed: true, move: { hash: event.hash, status: 'SUCCESS', last: null } };
     case 'moveSent': {
       if (moveStarted(s)) refuse('a move transaction is already out: wait for its answer, never sign a second one');
       const why = blockedBy(s, 'sign');
