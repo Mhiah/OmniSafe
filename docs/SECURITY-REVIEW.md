@@ -145,9 +145,10 @@ npm packages.
 
 ## Source, release and deployment
 
-`npm run verify` was run in full on 2026-12-22: 18 of 18 claims held. It builds
+`npm run verify` was run in full on 2026-12-22: 23 of 23 claims held. It builds
 the contracts, compares them with the hashes on testnet, checks GitHub's
-attestations and rechecks every linked transaction. The separate Rust checker
+attestations, rechecks every linked transaction and reads the one mainnet run
+back from mainnet. The separate Rust checker
 recomputed all 3 published records: 62 checks held, the same results as the
 JavaScript client wrote. A search of the whole git history found no secret key.
 

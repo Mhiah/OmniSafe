@@ -286,6 +286,7 @@ once at deployment. The move dropped to 0.41 XLM (with 2 tokens; 0.55 to
 | `plans/web-app/` | The web app plan: screens, design rules, build order and decisions |
 | `.npmrc` | `ignore-scripts=true`: no package runs its own install script |
 | `scripts/verify-claims.mjs` | Rechecks the claims in the README and these pages with no keys (`npm run verify`) |
+| `scripts/lib/mainnet-check.mjs` | Its mainnet part: compares the record of the one mainnet run with the chain |
 | `scripts/scout-check.mjs` | Fails CI on any Scout finding not yet reviewed |
 | `scripts/coverage-check.mjs` | Fails CI if `docs/coverage.json` (the coverage badge) no longer matches the tests |
 | `scripts/snapshot-account.mjs` | Makes the real testnet account and saves its snapshot (`npm run snapshot-account`) |

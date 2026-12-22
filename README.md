@@ -38,7 +38,7 @@ None of these needs a Stellar account, a wallet or a key.
 | The same contracts on mainnet with real XLM | 1 min | [Also run once on mainnet](#also-run-once-on-mainnet) |
 | The same journey made by hand with a real Freighter wallet | 1 min | [Results](docs/RESULTS.md#the-web-app-with-a-real-wallet) |
 | The code on testnet is this repo's code, built and signed by GitHub | 2 min | [Verified build](docs/VERIFY.md#verified-build) and [release v0.1.0](https://github.com/Mhiah/OmniSafe/releases/tag/v0.1.0) |
-| This README's claims about the code and testnet, rechecked on your machine | 2 to 3 min, plus a first build | `npm run verify` ([what it checks](docs/VERIFY.md#recheck-the-claims-in-one-command)) |
+| This README's claims about the code, testnet and the mainnet run, rechecked on your machine | 2 to 3 min, plus a first build | `npm run verify` ([what it checks](docs/VERIFY.md#recheck-the-claims-in-one-command)) |
 | Every amount, fee and signature in the published records, rechecked by separate Rust code | seconds, plus a first build | `cargo run -p omnisafe-cli -- verify-record --all` (needs only Rust) |
 
 ## The result on testnet
@@ -91,7 +91,8 @@ it held is accounted for. The run cost 0.24 XLM on top of the deployment.
 Mainnet mover:
 [`CA4ILQGUWS54JN5UQHL7N3Z3FI3NNTXEWOHAASFBG4XSAHJ23QXSTREL`](https://stellar.expert/explorer/public/contract/CA4ILQGUWS54JN5UQHL7N3Z3FI3NNTXEWOHAASFBG4XSAHJ23QXSTREL).
 Every hash, fee and check: [mainnet.json](deployments/mainnet.json) and
-[mainnet-proof.json](deployments/mainnet-proof.json).
+[mainnet-proof.json](deployments/mainnet-proof.json). `npm run verify` checks
+both files against mainnet.
 
 This shows the contracts work on the real network. They are still **not
 audited**, so don't send anything to them. The run's keys are gone;
@@ -234,7 +235,7 @@ is audited and ours is not
 | Forged signatures | 600 refused. Two independent ML-DSA libraries agree. | [Fuzz test](docs/TESTING.md#forged-signatures) |
 | A copy of a real testnet account | All 7 of its tokens moved in full | [Replay test](docs/TESTING.md#replayed-on-a-real-testnet-account) |
 | Rust tests | 115: contracts 48, SDK and command line 67. 93.5% of contract lines run. | [Testing](docs/TESTING.md) |
-| JavaScript tests | 178 offline: client 58, web app 120 | [Testing](docs/TESTING.md#the-javascript-client-and-the-web-app) |
+| JavaScript tests | 179 offline: client 59, web app 120 | [Testing](docs/TESTING.md#the-javascript-client-and-the-web-app) |
 | The live site | 3 browser tests on testnet, one of them a move interrupted by a reload | [Web app](docs/WEB-APP.md#browser-tests-on-testnet) |
 | Security scan (Scout) | Every finding read and decided. A new one fails CI. It is a scanner, not an audit. | [Scout](docs/TESTING.md#security-scan-scout) |
 | Formal proof | Not done: no Soroban tool we found can model the ML-DSA check | [Why](docs/TESTING.md#formal-verification-not-done-and-why) |
@@ -254,7 +255,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 115 tests, about 4 minutes with the first build
 npm install
-npm test                 # 178 offline tests
+npm test                 # 179 offline tests
 
 npm run verify           # rechecks this README's claims; needs no keys, sends nothing
 npm run demo             # the whole move on testnet with throwaway accounts, about 8 minutes

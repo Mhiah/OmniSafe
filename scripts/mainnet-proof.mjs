@@ -1,5 +1,5 @@
 // The one mainnet proof run, for the judges. The website and the app stay on
-// testnet; this script is the only thing that touches mainnet. Nothing here is
+// testnet; only this script and deploy-release.mjs send anything to mainnet. Nothing here is
 // audited: it moves a few XLM between throwaway accounts, and every XLM left
 // at the end goes back to an address the repo's owner names.
 //

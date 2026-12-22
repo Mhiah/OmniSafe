@@ -39,7 +39,8 @@ export let horizon = new Horizon.Server(TESTNET.horizonUrl);
 /**
  * Points the library at another network: `{ rpcUrl, horizonUrl, passphrase,
  * explorer, inclusionFee }`. Only scripts/mainnet-proof.mjs and scripts/deploy-release.mjs
- * use it, for the one mainnet proof run; nothing under web/ may (a test checks).
+ * use it, for the one mainnet proof run, and scripts/verify-claims.mjs, to read
+ * that run back; nothing under web/ may (a test checks).
  */
 export function useNetwork(net) {
   network = net;

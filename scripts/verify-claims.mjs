@@ -1,15 +1,24 @@
-// Rechecks what the README and docs/ say about the code and testnet, with no keys and no account:
-//   npm run verify            # everything (about 2 minutes once the contracts have built)
+// Rechecks what the README and docs/ say about the code, testnet and the one mainnet run, with no keys and no account:
+//   npm run verify            # everything (about 3 minutes once the contracts have built)
 //   npm run verify -- --quick # skip the offline test suites (about 1.5 minutes)
 //
-// It only reads: it builds the contracts, runs the tests, and asks testnet
-// (RPC, Horizon), GitHub's attestation store and the public records repo.
+// It only reads: it builds the contracts, runs the tests, and asks testnet and
+// mainnet (RPC, Horizon), GitHub's attestation store and the public records repo.
 // Nothing is signed, sent or written anywhere. Needs Rust (rust-toolchain.toml),
 // Stellar CLI 30.0.1 and Node.js, as in the README's requirements.
 import { readFileSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { LEDGERS_PER_DAY, TESTNET, deploymentEntries, ledgersLeft, tokenBalance } from './lib/omnisafe.mjs';
+import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
+import {
+  LEDGERS_PER_DAY, TESTNET, accountExists, deploymentEntries, ledgersLeft, moveFromRecord, tokenBalance, useNetwork, wasmHashOf,
+} from './lib/omnisafe.mjs';
+import { MAINNET } from './lib/mainnet.mjs';
+import { checkMainnetRun } from './lib/mainnet-check.mjs';
 import { RECORDS_REPO, RECORD_SCHEMA } from './lib/record.mjs';
+
+// Node gives up on an address after 0.25 seconds, too soon on a slow
+// connection: every address then fails and the request says "fetch failed".
+setDefaultAutoSelectFamilyAttemptTimeout(5_000);
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const quick = process.argv.includes('--quick');
@@ -29,8 +38,10 @@ const runAll = (cmd, args) => {
   return { ok: r.status === 0, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.replace(/\x1b\[[0-9;]*m/g, '') };
 };
 // Asked again, up to 4 times, only when the request got no answer at all
-// (testnet RPC sometimes drops a connection: "fetch failed").
-const noAnswer = (e) => (e?.isAxiosError === true && !e.response) || /fetch failed|ECONNRESET|ETIMEDOUT/.test(String(e?.message ?? e));
+// (testnet RPC sometimes drops a connection: "fetch failed") or the server
+// said it was too busy to give one.
+const busy = (e) => e?.response?.status === 429 || e?.response?.status >= 500;
+const noAnswer = (e) => (e?.isAxiosError === true && !e.response) || busy(e) || /fetch failed|ECONNRESET|ETIMEDOUT/.test(String(e?.message ?? e));
 async function retry(fn, tries = 4) {
   for (let i = 1; ; i++) {
     try { return await fn(); } catch (e) {
@@ -59,6 +70,10 @@ const getJson = async (url, { allow404 = false } = {}) => {
     }
   }
 };
+
+/** The README, docs and landing page in one text, to find the transactions they link. */
+const allPages = () => ['README.md', 'web/index.html', ...readdirSync(`${ROOT}docs`).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)]
+  .map((f) => readFileSync(`${ROOT}${f}`, 'utf8')).join('\n');
 
 // ---------------------------------------------------------------- 1. build
 head('1. The code in this repo is the deployed code');
@@ -115,9 +130,7 @@ for (const f of evidenceFiles) {
   }
 }
 for (const h of Object.values(dep.transactions)) expected.set(h, true);
-const pages = ['README.md', 'web/index.html', ...readdirSync(`${ROOT}docs`).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)];
-const text = pages.map((f) => readFileSync(`${ROOT}${f}`, 'utf8')).join('\n');
-const linked = [...new Set([...text.matchAll(/stellar\.expert\/explorer\/testnet\/tx\/([0-9a-f]{64})/g)].map((m) => m[1]))];
+const linked = [...new Set([...allPages().matchAll(/stellar\.expert\/explorer\/testnet\/tx\/([0-9a-f]{64})/g)].map((m) => m[1]))];
 for (const h of linked) if (!expected.has(h)) expected.set(h, null); // in the pages only: must exist
 let found = 0; const missing = []; const wrong = [];
 for (const [h, want] of expected) {
@@ -174,6 +187,32 @@ const v = omnisafe('verify-record', '--all');
 const all = v.reports.flatMap((r) => r.checks);
 check('omnisafe verify-record --all: every amount, fee and signature in every record matches the chain', v.pass,
   bad(all) || `${v.reports.length} records, ${all.length} checks`);
+});
+
+// ------------------------------------------------------- 7. mainnet
+// The one proof run of 2026-12-21, read again from mainnet itself. Reading
+// only: this script never touches a key, and the run's keys no longer exist.
+await part('7. The one mainnet run happened as its published record says', async () => {
+const file = (f) => JSON.parse(readFileSync(`${ROOT}deployments/${f}`, 'utf8'));
+const linkedOnMainnet = [...new Set([...allPages().matchAll(/stellar\.expert\/explorer\/public\/tx\/([0-9a-f]{64})/g)].map((m) => m[1]))];
+useNetwork(MAINNET);
+try {
+  const found = await checkMainnetRun({
+    dep: file('mainnet.json'), proof: file('mainnet-proof.json'), testnet: dep, linked: linkedOnMainnet,
+    chain: {
+      wasmHash: (c) => retry(() => wasmHashOf(c)),
+      daysLeft: async (d) => (await retry(() => ledgersLeft(deploymentEntries(d).map((e) => e.key)))).map((l) => (l === null ? null : l / LEDGERS_PER_DAY)),
+      tx: (h) => getJson(`${MAINNET.horizonUrl}/transactions/${h}`, { allow404: true }),
+      effects: async (h) => (await getJson(`${MAINNET.horizonUrl}/transactions/${h}/effects?limit=200`))._embedded.records,
+      exists: (a) => retry(() => accountExists(a)),
+      balance: (token, holder) => retry(() => tokenBalance(token, holder)),
+      decodeMove: moveFromRecord,
+    },
+  });
+  for (const c of found) check(c.claim, c.ok, c.detail);
+} finally {
+  useNetwork(TESTNET);
+}
 });
 
 // ---------------------------------------------------------------- summary

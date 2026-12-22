@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { Account, Asset, Networks, Operation } from '@stellar/stellar-sdk';
 import { TESTNET, fund, network, networkId, prepareClassic, toHex, txUrl, useNetwork, useRpcServer, xlmToken } from '../lib/omnisafe.mjs';
 import { MAINNET, forgetKey, keyDir, patientFetch, storedKey } from '../lib/mainnet.mjs';
+import { checkMainnetRun, toStroops } from '../lib/mainnet-check.mjs';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
 
@@ -87,5 +88,67 @@ test('the website and the app never reach mainnet: nothing under web/ imports ma
   assert.deepEqual(bad, []);
   const scripts = readdirSync(join(ROOT, 'scripts')).filter((f) => f.endsWith('.mjs'))
     .filter((f) => /useNetwork\(/.test(readFileSync(join(ROOT, 'scripts', f), 'utf8')));
-  assert.deepEqual(scripts.sort(), ['deploy-release.mjs', 'mainnet-proof.mjs']);
+  assert.deepEqual(scripts.sort(), ['deploy-release.mjs', 'mainnet-proof.mjs', 'verify-claims.mjs']);
+  // verify-claims.mjs only reads mainnet: it can't reach a key, sign or send.
+  const verify = readFileSync(join(ROOT, 'scripts/verify-claims.mjs'), 'utf8');
+  assert.match(verify, /import \{ MAINNET \} from '\.\/lib\/mainnet\.mjs'/);
+  assert.doesNotMatch(verify, /deployerKey|storedKey|Keypair|\b(invoke|classic|sendAndWait|spendFromSafe|callAsSafe)\b/);
+});
+
+test('the mainnet recheck accepts the published record only when the chain agrees with it', async () => {
+  const file = (f) => JSON.parse(readFileSync(join(ROOT, 'deployments', f), 'utf8'));
+  const [dep, proof, testnet] = [file('mainnet.json'), file('mainnet-proof.json'), file('testnet.json')];
+  const at = (name) => proof.steps.find((s) => s.step.startsWith(name));
+  const { oldAccount, issuer } = at('create the old account');
+  const token = at("create PROOF's").contract;
+  // A chain that agrees with the record; `change` makes it disagree.
+  const chain = (change = {}) => {
+    const fees = new Map([
+      ...Object.entries(dep.transactions).map(([k, h]) => [h, toStroops(dep.feesXlm[k])]),
+      ...proof.steps.map((s) => [s.hash, s.fee ?? 1]),
+      [proof.returned.hash, toStroops(proof.returned.fee)],
+    ]);
+    const xlm = BigInt(at('move').xlmMoved);
+    const good = {
+      wasmHash: async (c) => (c === dep.mover ? testnet.moverWasmHash : testnet.safeWasmHash),
+      daysLeft: async () => [119, 119, 119],
+      tx: async (h) => (fees.has(h) ? { hash: h, successful: h !== at('try to').hash, fee_charged: String(fees.get(h)), signatures: ['s'] } : null),
+      effects: async () => [
+        { type: 'account_debited', account: oldAccount, asset_type: 'native', amount: '1.5371412' },
+        { type: 'account_removed', account: oldAccount },
+      ],
+      exists: async () => false,
+      balance: async () => 1_000_000_000n,
+      decodeMove: () => ({ problems: [], amounts: new Map([[token, 1_000_000_000n]]), xlmAmount: xlm, xlmBefore: 50_000_800n }),
+    };
+    return { ...good, ...Object.fromEntries(Object.entries(change).map(([k, f]) => [k, f(good[k])])) };
+  };
+  const run = async (change, more = {}) => (await checkMainnetRun({ dep, proof, testnet, chain: chain(change), ...more })).filter((c) => !c.ok);
+  assert.deepEqual(await run({}), []);
+  assert.deepEqual(await run({}, { linked: [at('move').hash] }), []);
+
+  const move = at('move').hash;
+  const wrong = [
+    [{ wasmHash: () => async () => '00' }, /the mover runs 00; the safe runs 00/],
+    [{ daysLeft: () => async () => [null, 5, 5] }, /archived/],
+    [{ tx: (f) => async (h) => (h === move ? null : f(h)) }, /17637d not found/],
+    [{ tx: (f) => async (h) => ({ ...await f(h), successful: true }) }, /8eeca8 succeeded/],
+    [{ tx: (f) => async (h) => ({ ...await f(h), fee_charged: '7' }) }, /17637d was charged 7 stroops, not 1553220/],
+    [{ tx: (f) => async (h) => ({ ...await f(h), signatures: ['s', 't'] }) }, /2 signatures/],
+    [{ decodeMove: (f) => () => ({ ...f(), problems: ['a call hidden inside the transfer'] }) }, /a call hidden/],
+    [{ decodeMove: (f) => () => ({ ...f(), amounts: new Map([[token, 999_999_999n]]) }) }, /the PROOF amount differs/],
+    [{ decodeMove: (f) => () => ({ ...f(), xlmAmount: 1n }) }, /the XLM amount differs/],
+    [{ decodeMove: (f) => () => ({ ...f(), xlmBefore: 50_000_801n }) }, /50000800 of 50000801 stroops/],
+    [{ exists: () => async (a) => a === oldAccount }, /the old account still exists/],
+    [{ exists: () => async (a) => a === issuer }, /issuer still exists/],
+    [{ balance: () => async () => 999_999_999n }, /the safe holds 999999999 of 1000000000/],
+    [{ effects: (f) => async () => (await f()).slice(0, 1) }, /did not remove the old account/],
+  ];
+  for (const [change, why] of wrong) {
+    const failed = await run(change);
+    assert.ok(failed.length > 0 && why.test(failed.map((c) => c.detail).join(' | ')), `${why}: ${JSON.stringify(failed)}`);
+  }
+  // A page that links a mainnet transaction the record doesn't have.
+  assert.match((await run({ tx: () => async (h) => ({ hash: h, successful: true, fee_charged: '1', signatures: ['s'] }) }, { linked: ['ab'.repeat(32)] }))[0].detail, /ababab is linked in the pages but not in the record/);
+  assert.throws(() => toStroops('1e7'), /not an XLM amount/);
 });

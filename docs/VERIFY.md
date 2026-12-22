@@ -51,7 +51,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 115 tests, about 4 minutes with the first build
 npm install
-npm test                 # 178 offline tests
+npm test                 # 179 offline tests
 ```
 
 The web app's commands and browser tests are on [its own page](WEB-APP.md).
@@ -89,9 +89,10 @@ build first and updates that file.
 
 ## Recheck the claims in one command
 
-One command rechecks what the README and these pages say about the code and testnet, with
-no keys, no account and nothing sent: it only builds, runs the tests and reads
-testnet, GitHub's attestations and the records repo.
+One command rechecks what the README and these pages say about the code, testnet
+and the one mainnet run, with no keys, no account and nothing sent: it only
+builds, runs the tests and reads testnet, mainnet, GitHub's attestations and the
+records repo.
 
 ```bash
 npm ci
@@ -99,9 +100,10 @@ npm run verify              # or: npm run verify -- --quick, to skip the test su
 ```
 
 It needs the [requirements](#requirements), and exits with an error if
-any claim fails. If testnet drops a connection, it asks again (up to 4
-times); a check that still can't run counts as a failure. Its output on
-2026-12-21, which takes 2 to 3 minutes with everything already built:
+any claim fails. If a network drops a connection, it asks again (up to 4
+times); a check that still can't run counts as a failure. Mainnet is read
+through the public server `mainnet.sorobanrpc.com`; set `OMNISAFE_MAINNET_RPC`
+to use another. Its output on 2026-12-22, which takes 2 to 3 minutes with everything already built:
 
 ```text
 1. The code in this repo is the deployed code
@@ -111,17 +113,17 @@ times); a check that still can't run counts as a failure. Its output on
 
 2. The tests pass
    PASS  cargo test: every contract, SDK and command-line test passes (115 passed)
-   PASS  npm test: every client test passes (178 passed)
+   PASS  npm test: every client test passes (179 passed)
 
 3. Testnet runs exactly that code, built and attested by GitHub
    PASS  the deployed mover has the mover hash (CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A)
    PASS  a safe it created runs the safe hash (CBIM75RRPRLRTK2A3QTWA2NY3GZNYXR33PMRQDBE63OMFJQZ6EETVQGC)
    PASS  GitHub's attestation for the mover names release v0.1.0, built by release.yml from Mhiah/OmniSafe (cec39f2)
    PASS  GitHub's attestation for the safe code names release v0.1.0, built by release.yml from Mhiah/OmniSafe (cec39f2)
-   PASS  the mover and the safe code are live on testnet (not archived) (176 days left, 176 days left, 176 days left)
+   PASS  the mover and the safe code are live on testnet (not archived) (175 days left, 175 days left, 175 days left)
 
 4. Every transaction linked in the README, docs and evidence happened, as described
-   PASS  all 72 transactions exist on testnet (56 linked in the README and docs, the rest in docs/evidence and deployments) (72 found on Horizon)
+   PASS  all 74 transactions exist on testnet (58 linked in the README, docs and landing page, the rest in docs/evidence and deployments) (74 found on Horizon)
    PASS  each succeeded or was refused exactly as the evidence says (refused spends failed on-chain, everything else succeeded)
 
 5. Every migration record in Mhiah/omnisafe-records still holds on-chain
@@ -134,12 +136,22 @@ times); a check that still can't run counts as a failure. Its output on
    PASS  omnisafe status: testnet runs the published contracts (6 checks)
    PASS  omnisafe verify-record --all: every amount, fee and signature in every record matches the chain (3 records, 62 checks)
 
-18 of 18 claims rechecked and true.
+7. The one mainnet run happened as its published record says
+   PASS  the mainnet mover and the safe it made run the same code as testnet (CA4ILQGUWS54JN5UQHL7N3Z3FI3NNTXEWOHAASFBG4XSAHJ23QXSTREL)
+   PASS  the mover and the safe code are live on mainnet (not archived) (119 days left, 119 days left, 119 days left)
+   PASS  all 13 mainnet transactions happened as recorded: the backup key's spend failed, the rest succeeded and every recorded fee matches (13 found on Horizon)
+   PASS  the move carries one signature and it allowed only the move: all 100 PROOF and the recorded XLM, into the safe (17637d…)
+   PASS  nothing was left behind on mainnet: the old account is gone, the safe holds the 100 PROOF and every XLM is accounted for (50000800 of 50000800 stroops)
+
+23 of 23 claims rechecked and true.
 ```
 
 What it doesn't recheck, said plainly:
 - the Scout scan (it needs Docker or Scout's own install) and coverage (it
   needs `cargo-llvm-cov`): GitHub runs both on every push; see their badges;
+- why mainnet refused the backup key's spend: the chain shows that it failed, but
+  servers keep the reason (`WrongKey`) for only about a week, so it is in
+  [mainnet-proof.json](../deployments/mainnet-proof.json), recorded during the run;
 - the measured costs, which `cargo test cost` and each transaction's fee on
   stellar.expert show;
 - statements about other projects (the comparison, OpenZeppelin, the formal
