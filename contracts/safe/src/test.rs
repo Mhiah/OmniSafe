@@ -100,7 +100,7 @@ fn created_with_both_keys_proven() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "Error(Crypto, InvalidInput)")]
 fn creation_fails_if_the_backup_key_did_not_sign() {
     let env = env();
     let (main, backup, other) = (Key::new(1), Key::new(2), Key::new(3));
@@ -118,7 +118,7 @@ fn creation_fails_if_the_backup_key_did_not_sign() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "Error(Contract, #2)")] // KeyInUse
 fn creation_fails_if_main_and_backup_are_the_same_key() {
     let env = env();
     let k = Key::new(1);
@@ -370,7 +370,68 @@ fn a_finished_recovery_drops_the_old_main_keys_backup_change() {
     assert_eq!(safe.state().backup_key, owners_backup.fp(&env));
 }
 
+#[test]
+fn a_backup_change_cannot_finish_if_its_key_became_the_main_key() {
+    let env = env();
+    let (main, backup, new) = (Key::new(1), Key::new(2), Key::new(7));
+    let (_, safe) = create(&env, &main, &backup);
+    env.mock_all_auths();
+    start_backup_change(&env, &safe, &new);
+    let m = safe.rotate_message(&new.fp(&env));
+    safe.rotate(&new.public(&env), &new.sign(&env, &m));
+    env.ledger().set_timestamp(START + DELAY);
+    assert_eq!(safe.try_finish_backup_change(), Err(Ok(Error::KeyInUse)));
+    let st = safe.state();
+    assert_eq!((st.main_key, st.backup_key), (new.fp(&env), backup.fp(&env)));
+}
+
 // ----------------------------------------------------------------- recovery
+
+#[test]
+fn recovery_refuses_a_key_the_safe_already_uses() {
+    let env = env();
+    let (main, backup) = (Key::new(1), Key::new(2));
+    let (_, safe) = create(&env, &main, &backup);
+    for k in [&main, &backup] {
+        assert_eq!(try_recovery_with(&env, &safe, &backup, k), Err(Error::KeyInUse));
+    }
+    assert_eq!(safe.state().recovery_key, None);
+}
+
+#[test]
+fn cancelling_a_recovery_that_was_never_started_is_refused() {
+    let env = env();
+    let (_, safe) = create(&env, &Key::new(1), &Key::new(2));
+    env.mock_all_auths();
+    assert_eq!(safe.try_cancel_recovery(), Err(Ok(Error::NoRecovery)));
+    assert_eq!(safe.state().nonce, 0);
+}
+
+/// A known limit, kept here so it can't change unnoticed
+/// (docs/SECURITY-REVIEW.md): if the owner names one new key for both a
+/// recovery and a backup change, both can finish and that key is then main
+/// and backup. It takes signatures by the main key, the backup key and the
+/// new key, and a rotation separates them again.
+#[test]
+fn known_limit_one_new_key_named_twice_can_end_up_as_both_keys() {
+    let env = env();
+    let (main, backup, new) = (Key::new(1), Key::new(2), Key::new(7));
+    let (_, safe) = create(&env, &main, &backup);
+    env.mock_all_auths();
+    assert!(try_recovery_with(&env, &safe, &backup, &new).is_ok());
+    start_backup_change(&env, &safe, &new);
+    env.ledger().set_timestamp(START + DELAY);
+    safe.finish_backup_change();
+    safe.finish_recovery();
+    let st = safe.state();
+    assert_eq!((st.main_key, st.backup_key), (new.fp(&env), new.fp(&env)));
+
+    let next = Key::new(9);
+    let m = safe.rotate_message(&next.fp(&env));
+    safe.rotate(&next.public(&env), &next.sign(&env, &m));
+    let st = safe.state();
+    assert_eq!((st.main_key, st.backup_key), (next.fp(&env), new.fp(&env)));
+}
 
 #[test]
 fn recovery_waits_out_the_delay_then_moves_authorization() {

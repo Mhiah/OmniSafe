@@ -119,8 +119,8 @@ ML-DSA-87 signature by the owner's main key, made with the context string
 
 - **Keys proven at creation.** Both keys sign a setup message before the safe
   exists, so a mistyped key can't lock the money away. Main and backup must
-  differ at creation (see [Known limits](../README.md#limits) for the one way they
-  could later match).
+  differ at creation (the [security review](SECURITY-REVIEW.md#4-one-key-can-become-both-main-and-backup)
+  shows the one way they could later match).
 - **Rotation.** The main key can replace itself at once. The new key must sign too.
 - **Backup change, with a wait.** The main key can replace the backup key, but
   the change only takes effect after the same waiting period as a recovery,

@@ -28,10 +28,10 @@ jobs:
     needs: e2e
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Rust 1.97.0 + wasm32v1-none, read from rust-toolchain.toml.
       - run: rustup toolchain install && rustc --version
-      - uses: stellar/stellar-cli@v30.0.1
+      - uses: stellar/stellar-cli@f2a7b74175c34585f3b30a1abf42a2d41cbcc390 # v30.0.1
       - name: Build the contracts
         run: |
           stellar contract build --package omnisafe-safe
@@ -44,7 +44,7 @@ jobs:
           for w in dist/*.wasm; do
             stellar contract info meta --wasm "$w" --output json | tee /dev/stderr | grep -q 'github:Mhiah/OmniSafe'
           done
-      - uses: actions/attest-build-provenance@v4.2.2
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             dist/omnisafe_safe.wasm

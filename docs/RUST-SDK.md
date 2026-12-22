@@ -26,9 +26,9 @@ the safe's address and compares every amount and fee.
 | Recheck a published record | Old account closed, old address empty, move found on-chain | Also every amount, fee, signature and the safe's address (62 checks over 3 records) |
 | Machine-readable report | None | `--json`, schema `omnisafe-verification-report/1` |
 | `npm run verify` | 16 claims | 18 claims |
-| Rust tests | 42 | 109 (42 contracts, 54 SDK, 10 command line, 3 README examples) |
+| Rust tests | 42 | 115 (48 contracts, 54 SDK, 10 command line, 3 README examples) |
 | JavaScript tests | 133 | 133 |
-| Contract line coverage | 92.7% | 92.7% (unchanged, and still measured alone) |
+| Contract line coverage | 92.7% | 93.5% (more contract tests since; still measured alone) |
 | SDK and command-line line coverage | None | 95.2% (1179 of 1238 lines) |
 | Rust, by size of tracked code | 17.8% (105 kB) | 36.6% (281 kB) |
 | JavaScript | 80.8% (476 kB) | 62.3% (478 kB) |
@@ -56,7 +56,7 @@ in git, tests included. They follow from the work; they were not a target.
 
 ## Known advisories in its dependencies
 
-Checked against [osv.dev](https://osv.dev) on 2026-12-18. Four packages in
+Checked against [osv.dev](https://osv.dev) on 2026-12-22. Four packages in
 `Cargo.lock` have an advisory. All four were there before, through
 soroban-sdk's test tools; one of them is also used by the new crates.
 

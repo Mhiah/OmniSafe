@@ -320,6 +320,55 @@ fn moves_a_soroban_only_token_in_full_with_the_classic_ones() {
     assert_eq!((t.bal(&t.usdc, &safe), t.bal(&t.eurc, &safe)), (250_0000000, 90_0000000));
 }
 
+/// Test only: a token that keeps 1% of every transfer. All of it leaves the
+/// old account, but less arrives.
+#[contract]
+pub struct CutToken;
+
+#[contractimpl]
+impl CutToken {
+    pub fn set(env: Env, id: Address, amount: i128) {
+        env.storage().persistent().set(&id, &amount);
+    }
+    pub fn balance(env: Env, id: Address) -> i128 {
+        env.storage().persistent().get(&id).unwrap_or(0)
+    }
+    pub fn transfer(env: Env, from: Address, to: Address, amount: i128) {
+        from.require_auth();
+        let s = env.storage().persistent();
+        let have: i128 = s.get(&from).unwrap_or(0);
+        let got: i128 = s.get(&to).unwrap_or(0);
+        s.set(&from, &(have - amount));
+        s.set(&to, &(got + amount - amount / 100));
+    }
+}
+
+/// A known limit, kept here so it can't change unnoticed
+/// (docs/SECURITY-REVIEW.md): the mover checks that every token left the old
+/// account, not how much arrived. A token whose own code keeps a cut of each
+/// transfer still moves, with the cut gone. The client reads the safe back
+/// and its record then says not everything moved.
+#[test]
+fn known_limit_a_token_that_keeps_a_cut_still_moves() {
+    let t = setup();
+    let env = &t.env;
+    let cut = env.register(CutToken, ());
+    CutTokenClient::new(env, &cut).set(&t.owner, &500);
+    let safe = t.migrate(&Key::new(1), &Key::new(2), vec![env, t.usdc.clone(), cut.clone()], 0);
+    assert_eq!((t.bal(&cut, &t.owner), t.bal(&cut, &safe)), (0, 495));
+    assert_eq!(t.bal(&t.usdc, &safe), 250_0000000, "no other token is affected");
+}
+
+#[test]
+fn a_negative_xlm_amount_is_refused() {
+    let t = setup();
+    let env = &t.env;
+    let (mk, ms, bk, bs) = t.proofs(&Key::new(1), &Key::new(2));
+    let r = t.mover.try_migrate(&t.owner, &mk, &ms, &bk, &bs, &DELAY, &vec![env, t.usdc.clone()], &-1);
+    assert_eq!(r, Err(Ok(Error::BadAmount)));
+    assert_eq!(t.bal(&t.usdc, &t.owner), 250_0000000);
+}
+
 #[test]
 fn a_token_that_does_not_fully_leave_fails_the_whole_move() {
     let t = setup();

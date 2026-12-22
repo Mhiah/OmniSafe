@@ -233,8 +233,8 @@ is audited and ours is not
 | Nothing is left behind | Holds for 96 generated accounts each run, with up to 12 classic and 4 Soroban-only tokens | [Invariant test](docs/TESTING.md#the-invariant-nothing-is-left-behind) |
 | Forged signatures | 600 refused. Two independent ML-DSA libraries agree. | [Fuzz test](docs/TESTING.md#forged-signatures) |
 | A copy of a real testnet account | All 7 of its tokens moved in full | [Replay test](docs/TESTING.md#replayed-on-a-real-testnet-account) |
-| Rust tests | 109: contracts 42, SDK and command line 67. 92.7% of contract lines run. | [Testing](docs/TESTING.md) |
-| JavaScript tests | 175 offline: client 57, web app 118 | [Testing](docs/TESTING.md#the-javascript-client-and-the-web-app) |
+| Rust tests | 115: contracts 48, SDK and command line 67. 93.5% of contract lines run. | [Testing](docs/TESTING.md) |
+| JavaScript tests | 176 offline: client 58, web app 118 | [Testing](docs/TESTING.md#the-javascript-client-and-the-web-app) |
 | The live site | 3 browser tests on testnet, one of them a move interrupted by a reload | [Web app](docs/WEB-APP.md#browser-tests-on-testnet) |
 | Security scan (Scout) | Every finding read and decided. A new one fails CI. It is a scanner, not an audit. | [Scout](docs/TESTING.md#security-scan-scout) |
 | Formal proof | Not done: no Soroban tool we found can model the ML-DSA check | [Why](docs/TESTING.md#formal-verification-not-done-and-why) |
@@ -252,9 +252,9 @@ You need Linux (or WSL), [Rust](https://rustup.rs),
 git clone https://github.com/Mhiah/OmniSafe
 cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
-cargo test               # 109 tests, about 4 minutes with the first build
+cargo test               # 115 tests, about 4 minutes with the first build
 npm install
-npm test                 # 175 offline tests
+npm test                 # 176 offline tests
 
 npm run verify           # rechecks this README's claims; needs no keys, sends nothing
 npm run demo             # the whole move on testnet with throwaway accounts, about 8 minutes
@@ -266,6 +266,7 @@ npm run dev:web          # the web app at http://127.0.0.1:8790
 | [Results](docs/RESULTS.md) | Every testnet run, the real-wallet run, migration records, tokens that need the issuer's approval |
 | [Design](docs/DESIGN.md) | How the move and the contracts work, the security model, costs, project layout, what it's built with |
 | [Testing](docs/TESTING.md) | What each test proves, what no test reaches, Scout, formal verification |
+| [Security review](docs/SECURITY-REVIEW.md) | A self-review, not an audit: what was found, fixed and left open |
 | [Verify](docs/VERIFY.md) | Running it, rechecking every claim, the verified build, the Rust command line |
 | [Web app](docs/WEB-APP.md) | Its screens, browser tests, the page's security, the live site |
 | [Messages](docs/MESSAGES.md), [Rust SDK](docs/RUST-SDK.md), [Contributing](AGENTS.md) | The exact bytes each key signs; the read-only Rust library; building and changing this repo |
@@ -288,6 +289,9 @@ What Stellar or the design doesn't allow:
   time.
 - **A Soroban-only token nobody lists is not moved.** The check can't know it
   exists.
+- **A Soroban-only token that keeps a cut of each transfer arrives short.**
+  The mover contract checks that all of it left the old account, not how much
+  reached the safe.
 - **Some tokens wait for their issuer.** If an issuer must approve holders,
   OmniSafe says who must approve which address and moves nothing until then.
 - **Some accounts must be tidied up first:** open offers, pool shares,

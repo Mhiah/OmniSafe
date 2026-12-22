@@ -17,7 +17,7 @@ jobs:
     name: Scout security scan
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # CoinFabrik's Scout action (v3.2, pinned by commit): the full report.
       # It fails on any finding, including ones we have reviewed, so the step
       # below decides pass or fail instead.
@@ -52,7 +52,7 @@ jobs:
           # Again only if it could not reach GitHub, never because of what it found.
           scan || { grep -q "Failed to connect to github.com" scout-output.txt && scan; } || exit 1
           node scripts/scout-check.mjs scout-json/scout.json scout-output.txt
-      - uses: actions/upload-artifact@v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: scout-report

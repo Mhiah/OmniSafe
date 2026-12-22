@@ -1,6 +1,7 @@
 // Offline tests for the JavaScript client (no network). Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { ml_dsa87 } from '@noble/post-quantum/ml-dsa.js';
 import { Address, Keypair, Operation, StrKey, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
@@ -11,6 +12,17 @@ import {
 
 const vectors = JSON.parse(readFileSync(new URL('./vectors.json', import.meta.url), 'utf8'));
 const hex = (b) => Buffer.from(b).toString('hex');
+
+test('keys are derived from a seed exactly as NIST\'s ML-DSA-87 vectors say', () => {
+  const { cases } = JSON.parse(readFileSync(new URL('./nist-ml-dsa-87-keygen.json', import.meta.url), 'utf8'));
+  assert.equal(cases.length, 25);
+  const sha = (b) => createHash('sha256').update(b).digest('hex');
+  for (const c of cases) {
+    const k = newKey(Uint8Array.from(Buffer.from(c.seed, 'hex')));
+    assert.equal(sha(k.publicKey), c.pkSha256, `public key, NIST case ${c.tcId}`);
+    assert.equal(sha(k.secretKey), c.skSha256, `secret key, NIST case ${c.tcId}`);
+  }
+});
 
 test('ML-DSA-87 keys and signatures have the FIPS 204 sizes', () => {
   const k = newKey(Buffer.alloc(32, 7));

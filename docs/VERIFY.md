@@ -49,9 +49,9 @@ Friendbot.
 git clone https://github.com/Mhiah/OmniSafe
 cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
-cargo test               # 109 tests, about 4 minutes with the first build
+cargo test               # 115 tests, about 4 minutes with the first build
 npm install
-npm test                 # 175 offline tests
+npm test                 # 176 offline tests
 ```
 
 The web app's commands and browser tests are on [its own page](WEB-APP.md).
@@ -110,8 +110,8 @@ times); a check that still can't run counts as a failure. Its output on
    PASS  the mover builds to the Wasm hash in deployments/testnet.json (eec90f2141f54be7…)
 
 2. The tests pass
-   PASS  cargo test: every contract, SDK and command-line test passes (109 passed)
-   PASS  npm test: every client test passes (175 passed)
+   PASS  cargo test: every contract, SDK and command-line test passes (115 passed)
+   PASS  npm test: every client test passes (176 passed)
 
 3. Testnet runs exactly that code, built and attested by GitHub
    PASS  the deployed mover has the mover hash (CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A)

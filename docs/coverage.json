@@ -1,8 +1,8 @@
 {
   "about": "Line coverage of the contract code by cargo test, measured with cargo-llvm-cov (test files excluded). Checked by .github/workflows/coverage.yml.",
-  "lines": 92.7,
+  "lines": 93.5,
   "functions": 76.3,
-  "regions": 93.1,
+  "regions": 93.5,
   "files": {
     "contracts/demo-token/src/lib.rs": {
       "lines": 86.2,
@@ -10,13 +10,13 @@
       "of": 123
     },
     "contracts/mover/src/lib.rs": {
-      "lines": 95.5,
-      "covered": 63,
+      "lines": 97,
+      "covered": 64,
       "of": 66
     },
     "contracts/safe/src/lib.rs": {
-      "lines": 94.8,
-      "covered": 274,
+      "lines": 95.8,
+      "covered": 277,
       "of": 289
     }
   }
