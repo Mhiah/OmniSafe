@@ -72,7 +72,7 @@ const getJson = async (url, { allow404 = false } = {}) => {
 };
 
 /** The README, docs and landing page in one text, to find the transactions they link. */
-const allPages = () => ['README.md', 'web/index.html', ...readdirSync(`${ROOT}docs`).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)]
+const allPages = () => ['README.md', 'JUDGING.md', 'web/index.html', ...readdirSync(`${ROOT}docs`).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)]
   .map((f) => readFileSync(`${ROOT}${f}`, 'utf8')).join('\n');
 
 // ---------------------------------------------------------------- 1. build

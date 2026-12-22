@@ -300,6 +300,9 @@ once at deployment. The move dropped to 0.41 XLM (with 2 tokens; 0.55 to
 | `.github/workflows/` | Build, Tests, Scout and Coverage on every branch push; Release (build, attest, publish) on a `v` tag |
 | `docs/coverage.json` | Contract coverage, read by the badge and checked by CI |
 | `docs/coverage-sdk.json` | The same for the Rust SDK and command line |
+| `JUDGING.md`, `docs/EVIDENCE.md` | Each official criterion and each main claim, with its proof |
+| `docs/EXTERNAL-VALIDATION.md` | Outside reviews (none yet) and what a reviewer needs |
+| `docs/SECURITY-REVIEW.md`, `docs/BENCHMARKS.md` | The self-review and the measured moves |
 | `docs/RESULTS.md`, `docs/DESIGN.md`, `docs/TESTING.md`, `docs/VERIFY.md`, `docs/WEB-APP.md` | The README's detail: testnet results, design, tests, how to check it all, and the web app |
 | `docs/RUST-SDK.md` | The Rust SDK: before and after, decisions and limits |
 | `docs/scout/reviewed.json` | Every Scout finding, with the decision and the reason |

@@ -29,7 +29,8 @@ The app runs on testnet only. **Not audited.** MIT licensed.
 
 ## For judges, start here
 
-None of these needs a Stellar account, a wallet or a key.
+None of these needs a Stellar account, a wallet or a key. [Judging](JUDGING.md)
+takes the official criteria one by one, weak spots included.
 
 | What you'll see | Time | Where |
 | --- | --- | --- |
@@ -235,7 +236,7 @@ is audited and ours is not
 | Forged signatures | 600 refused. Two independent ML-DSA libraries agree. | [Fuzz test](docs/TESTING.md#forged-signatures) |
 | A copy of a real testnet account | All 7 of its tokens moved in full | [Replay test](docs/TESTING.md#replayed-on-a-real-testnet-account) |
 | Rust tests | 118: contracts 48, SDK and command line 70. 93.5% of contract lines run. | [Testing](docs/TESTING.md) |
-| JavaScript tests | 186 offline: client 66, web app 120 | [Testing](docs/TESTING.md#the-javascript-client-and-the-web-app) |
+| JavaScript tests | 188 offline: client 68, web app 120 | [Testing](docs/TESTING.md#the-javascript-client-and-the-web-app) |
 | The live site | 5 browser tests on testnet, among them a move interrupted by a reload and one at a very high fee | [Web app](docs/WEB-APP.md#browser-tests-on-testnet) |
 | Security scan (Scout) | Every finding read and decided. A new one fails CI. It is a scanner, not an audit. | [Scout](docs/TESTING.md#security-scan-scout) |
 | Formal proof | Not done: no Soroban tool we found can model the ML-DSA check | [Why](docs/TESTING.md#formal-verification-not-done-and-why) |
@@ -268,18 +269,21 @@ The tests, the checks and the web app:
 
 ```bash
 cargo test               # 118 tests, about 4 minutes with the first build
-npm test                 # 186 offline tests
+npm test                 # 188 offline tests
 npm run verify           # rechecks this README's claims; needs no keys, sends nothing
 npm run dev:web          # the web app at http://127.0.0.1:8790
 ```
 
 | Page | What's in it |
 | --- | --- |
+| [Judging](JUDGING.md) | Each official criterion, its proof and its weak spots |
+| [Evidence](docs/EVIDENCE.md) | Each main claim with its test, transaction or file and the command that checks it |
 | [Results](docs/RESULTS.md) | Every testnet run, the real-wallet run, migration records, tokens that need the issuer's approval |
 | [Design](docs/DESIGN.md) | How the move and the contracts work, the security model, costs, project layout, what it's built with |
 | [Testing](docs/TESTING.md) | What each test proves, what no test reaches, Scout, formal verification |
 | [Benchmarks](docs/BENCHMARKS.md) | 25 measured moves on testnet: times, fees, the one that failed and why fees jumped |
 | [Security review](docs/SECURITY-REVIEW.md) | A self-review, not an audit: what was found, fixed and left open |
+| [External validation](docs/EXTERNAL-VALIDATION.md) | No outside review yet. What a reviewer needs to do one |
 | [Verify](docs/VERIFY.md) | Running it, rechecking every claim, the verified build, the Rust command line |
 | [Web app](docs/WEB-APP.md) | Its screens, browser tests, the page's security, the live site |
 | [Messages](docs/MESSAGES.md), [Rust SDK](docs/RUST-SDK.md), [Contributing](AGENTS.md) | The exact bytes each key signs; the read-only Rust library; building and changing this repo |
@@ -333,7 +337,8 @@ What isn't done or proven yet:
   into an exchange's `M...` address is tested only offline and the safe can't
   send to one. The fee doesn't adjust when the network is busy. A few refusals
   have no test of their own ([which ones](docs/TESTING.md#contract-coverage)).
-- **An independent review.** All evidence so far is from the builder's own runs.
+- **An independent review.** All evidence so far is from the builder's own runs
+  ([review it yourself](docs/EXTERNAL-VALIDATION.md)).
 
 ## Deployed on testnet
 

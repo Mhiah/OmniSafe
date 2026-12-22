@@ -141,3 +141,5 @@ node scripts/coverage-check.mjs sdk.json --sdk   # --write to update docs/covera
   the transaction when there is one.
 - When code or the deployment changes, keep the numbers and quoted output in the
   README and `docs/` current. `npm run verify` checks them.
+- A new claim in the README gets a row in
+  [docs/EVIDENCE.md](docs/EVIDENCE.md), with its proof.

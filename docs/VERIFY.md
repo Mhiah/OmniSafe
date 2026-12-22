@@ -53,7 +53,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 118 tests, about 4 minutes with the first build
 npm install
-npm test                 # 186 offline tests
+npm test                 # 188 offline tests
 ```
 
 The web app's commands and browser tests are on [its own page](WEB-APP.md).
@@ -115,7 +115,7 @@ to use another. Its output on 2026-12-22, which takes 2 to 3 minutes with everyt
 
 2. The tests pass
    PASS  cargo test: every contract, SDK and command-line test passes (118 passed)
-   PASS  npm test: every client test passes (186 passed)
+   PASS  npm test: every client test passes (188 passed)
 
 3. Testnet runs exactly that code, built and attested by GitHub
    PASS  the deployed mover has the mover hash (CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A)
