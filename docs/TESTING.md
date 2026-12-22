@@ -155,7 +155,7 @@ run) work offline on real testnet answers saved in
 - The command line has no command that signs, sends or takes a key, its exit
   statuses are fixed, and a secret key pasted by mistake is never printed.
 
-They cover 95.2% of the lines of the two crates
+They cover 95.4% of the lines of the two crates
 ([`docs/coverage-sdk.json`](coverage-sdk.json)), measured apart from the
 contracts. What they don't reach is mostly text for rare answers.
 
