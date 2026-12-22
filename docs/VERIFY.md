@@ -125,7 +125,7 @@ to use another. Its output on 2026-12-22, which takes 2 to 3 minutes with everyt
    PASS  the mover and the safe code are live on testnet (not archived) (175 days left, 175 days left, 175 days left)
 
 4. Every transaction linked in the README, docs and evidence happened, as described
-   PASS  all 162 transactions exist on testnet (59 linked in the README, docs and landing page, the rest in docs/evidence and deployments) (162 found on Horizon)
+   PASS  all 164 transactions exist on testnet (61 linked in the README, docs and landing page, the rest in docs/evidence and deployments) (164 found on Horizon)
    PASS  each succeeded or was refused exactly as the evidence says (refused spends failed on-chain, everything else succeeded)
 
 5. Every migration record in Mhiah/omnisafe-records still holds on-chain

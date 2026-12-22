@@ -72,8 +72,10 @@ from testnet.
   contract ID; the old account's address finds them all.
 - **An account that moved but was never closed** can be connected again and
   closed, with the same check that nothing was left behind. What the move was
-  signed for is read back from its own transaction. This was tested with a
-  stand-in wallet, not the real Freighter extension.
+  signed for is read back from its own transaction. This was done
+  with a real Freighter wallet on 2026-12-22
+  ([result](RESULTS.md#closing-after-a-reload)), and a browser test repeats it
+  with a stand-in wallet.
 - **The page's own test account** can't be closed after a reload: its key was
   only ever in the page.
 

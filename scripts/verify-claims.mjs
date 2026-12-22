@@ -121,7 +121,7 @@ check('the mover and the safe code are live on testnet (not archived)', left.eve
 await part('4. Every transaction linked in the README, docs and evidence happened, as described', async () => {
 const expected = new Map(); // hash -> expected success, where the evidence says
 // The current runs: the README's and docs' tables and the deployment point at these.
-const evidenceFiles = ['demo-latest.json', 'demo-2026-12-17T15-16.json', 'browser-proof.json', 'issuer-approval.json', 'wallet-run-2026-12-18.json', 'demo-2026-12-22T11-52.json'];
+const evidenceFiles = ['demo-latest.json', 'demo-2026-12-17T15-16.json', 'browser-proof.json', 'issuer-approval.json', 'wallet-run-2026-12-18.json', 'wallet-run-2026-12-22.json', 'demo-2026-12-22T11-52.json'];
 const refused = (s) => s.status === 'FAILED' || /(wrong|replaced)[ _]key/.test(s.step ?? '');
 for (const f of evidenceFiles) {
   const e = JSON.parse(readFileSync(`${ROOT}docs/evidence/${f}`, 'utf8'));

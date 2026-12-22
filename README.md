@@ -321,9 +321,8 @@ What Stellar or the design doesn't allow:
 
 What isn't done or proven yet:
 
-- **Wallets:** Freighter is the only extension tried, on one computer. Closing
-  an account after a reload was tested with a stand-in wallet. The page's own
-  test account can't be closed after a reload.
+- **Wallets:** Freighter is the only extension tried, on one computer. The
+  page's own test account can't be closed after a reload.
 - **A classic token whose contract nobody has created yet** can't move until
   someone creates it. The page does that with a Friendbot-funded account, which
   only testnet has.

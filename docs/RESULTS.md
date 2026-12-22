@@ -96,6 +96,21 @@ and dealt with since:
   keeps its font when that happens, which the browser test checks, and it now
   shows correctly on that computer.
 
+### Closing after a reload
+
+On 2026-12-22 the builder did it again with a new Freighter account on testnet,
+and reloaded the page after signing the move. A reload clears everything the
+page knew, so it had to read the move back from testnet.
+
+| Step | What happened | Transaction |
+| --- | --- | --- |
+| Move | Freighter signed once, and 9,785.4489552 XLM moved into a new safe, [`CAGA2VYF…`](https://stellar.expert/explorer/testnet/contract/CAGA2VYFRTC7F5BZUKPWGADFOKJY2R7RVTZWGO2YCVGGVMSICZSH72QY). Fee 185.6879133 XLM ([why so high](BENCHMARKS.md#why-the-fees-are-so-high)). | [4f835b…](https://stellar.expert/explorer/testnet/tx/4f835b4914a0dd4afe6fd67bfbee5482c949e1793e4d31aef23151a5bbe70628) |
+| Reload | Connected again, the page said the account had already moved and offered only to close it. | |
+| Close | The old account was deleted, and its last 28.8631215 XLM went to another testnet account. | [327941…](https://stellar.expert/explorer/testnet/tx/3279412580fd1765ebcd2166debb1b9e06d88f0025b8b91ab0a96d2550e20842) |
+| Check | The page found nothing left behind: moved, sent and fees add up to exactly 10,000 XLM. The Rust checker agreed on all 20 of its checks. | [evidence](evidence/wallet-run-2026-12-22.json) |
+
+It held XLM only.
+
 ## Migration records
 
 Every demo migration also writes a **migration record**, and

@@ -1,0 +1,25 @@
+{
+  "what": "The web app at https://omnisafe.myacxt.site used by hand by the builder with their own Freighter wallet on testnet: the page was reloaded after the move was signed and sent, then the old account was closed",
+  "date": "2026-12-22",
+  "oldAccount": "GCE34AARSC6247HMVHLHFSBF6IVIUWPOQJAVJSRXHU4B2OTM63S3XVXW",
+  "safe": "CAGA2VYFRTC7F5BZUKPWGADFOKJY2R7RVTZWGO2YCVGGVMSICZSH72QY",
+  "steps": [
+    {
+      "step": "move",
+      "status": "SUCCESS",
+      "hash": "4f835b4914a0dd4afe6fd67bfbee5482c949e1793e4d31aef23151a5bbe70628",
+      "url": "https://stellar.expert/explorer/testnet/tx/4f835b4914a0dd4afe6fd67bfbee5482c949e1793e4d31aef23151a5bbe70628",
+      "movedXlm": "9785.4489552",
+      "feeXlm": "185.6879133"
+    },
+    {
+      "step": "close, after the page was reloaded",
+      "status": "SUCCESS",
+      "hash": "3279412580fd1765ebcd2166debb1b9e06d88f0025b8b91ab0a96d2550e20842",
+      "url": "https://stellar.expert/explorer/testnet/tx/3279412580fd1765ebcd2166debb1b9e06d88f0025b8b91ab0a96d2550e20842",
+      "sentXlm": "28.8631215",
+      "feeXlm": "0.0000100"
+    }
+  ],
+  "checkedAfter": "A migration record rebuilt from testnet alone passed all 20 checks of the Rust checker (omnisafe verify-record). The page said the account had already moved after the reload, and that nothing was left behind after the close."
+}
