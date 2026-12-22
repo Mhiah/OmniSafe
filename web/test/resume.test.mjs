@@ -63,9 +63,21 @@ test('the past move gives the close and the check all they need, with nothing st
 test('a safe used since the move is not called short: the move\'s own amounts are shown, and the page says so', async () => {
   const { moved } = await pastMove(OWNER, SAFE, net());
   const now = { xlm: moved.xlmAmount, tokens: Object.fromEntries(moved.before.tokens.map((t) => [t.contract, t.balance])) };
-  assert.deepEqual(safeAfterMove(moved, now), { same: true, inSafe: now });
+  assert.deepEqual(safeAfterMove(moved, now), { same: true, inSafe: now, unsure: [] });
   const spent = safeAfterMove(moved, { ...now, xlm: now.xlm - 1n });
-  assert.deepEqual(spent, { same: false, inSafe: now });
+  assert.deepEqual(spent, { same: false, inSafe: now, unsure: [] });
+  // A classic asset always arrives in full, so less of one can only have been spent.
+  assert.deepEqual(safeAfterMove(moved, { ...now, tokens: { ...now.tokens, [TUSD]: 1n } }), { same: false, inSafe: now, unsure: [] });
+});
+
+test('after a reload, a Soroban token the safe holds less of is never called moved in full', async () => {
+  const { moved } = await pastMove(OWNER, SAFE, net());
+  const dsor = moved.before.tokens.find((t) => t.kind === 'soroban');
+  const tokens = Object.fromEntries(moved.before.tokens.map((t) => [t.contract, t.balance]));
+  const short = { ...tokens, [dsor.contract]: dsor.balance - 1n };
+  assert.deepEqual(safeAfterMove(moved, { xlm: moved.xlmAmount, tokens: short }), { same: false, inSafe: { xlm: moved.xlmAmount, tokens: short }, unsure: [dsor.contract] });
+  const more = { ...tokens, [dsor.contract]: dsor.balance + 1n };
+  assert.deepEqual(safeAfterMove(moved, { xlm: moved.xlmAmount, tokens: more }).unsure, [], 'more than moved is a later deposit');
 });
 
 test('a resumed account goes straight to its close: no key, review or second signature on the way', () => {

@@ -8,10 +8,12 @@ import { amountText } from './holdings.js';
 
 /**
  * `m` is buildRecord's input. Its before.tokens may carry `decimals` (7 if
- * not). Returns { record, pass, rows: [{ code, before, inSafe, left, ok }],
- * sum (the XLM accounting, as text), problems }.
+ * not). `unsure`: contracts of tokens the safe holds less of after a reload,
+ * for a reason this page can't know (safeAfterMove). Returns { record, pass,
+ * onlyMore, onlyUnsure, rows: [{ code, before, inSafe, left, ok }], sum (the
+ * XLM accounting, as text), problems }.
  */
-export function verifyView(m) {
+export function verifyView(m, { unsure = [] } = {}) {
   const record = buildRecord(m);
   const decimals = new Map(m.before.tokens.map((t) => [t.contract, t.decimals ?? 7]));
   const nlb = record.nothingLeftBehind;
@@ -35,6 +37,7 @@ export function verifyView(m) {
     const d = decimals.get(a.contract);
     // What is still at the old address is also missing from the safe: say it once.
     if (BigInt(a.leftInOldAccount) > 0n) problems.push(`${text(a.leftInOldAccount, d)} ${a.code} is still at the old address`);
+    else if (unsure.includes(a.contract)) problems.push(`${text(a.before, d)} ${a.code} moved and the safe holds ${text(a.inSafe, d)}. ${a.code} runs its own code, so after a reload this page can't tell whether you spent some or the token kept a cut`);
     else if (a.inSafe !== a.before) problems.push(`the safe holds ${text(a.inSafe, d)} ${a.code}, not the ${text(a.before, d)} the old account had`);
   }
   if (!nlb.xlmInSafe) problems.push(`the safe holds ${text(x.inSafeAfterMove)} XLM, not the ${text(x.movedToSafe)} that moved`);
@@ -49,6 +52,7 @@ export function verifyView(m) {
     record,
     pass: nlb.pass,
     onlyMore,
+    onlyUnsure: problems.length > 0 && problems.length === record.assets.filter((a) => unsure.includes(a.contract) && a.leftInOldAccount === '0').length,
     rows,
     sum: { before: text(x.before), moved: text(x.movedToSafe), moveFee: text(x.moveFee), sentAtClose: text(x.sentAtClose), closeFee: text(x.closeFee), to: x.sentAtCloseTo, accounted: text(x.accountedFor) },
     problems,

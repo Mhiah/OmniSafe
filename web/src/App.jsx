@@ -147,7 +147,7 @@ async function checkNothingLeft({ address, sorobanTokens, moved, closed, hashes 
   ]);
   // After a reload the safe may have been used before this check.
   const safeNow = { xlm: inSafeXlm, tokens: inSafeTokens };
-  const { same, inSafe } = moved.resumed ? safeAfterMove(moved, safeNow) : { same: true, inSafe: safeNow };
+  const { same, inSafe, unsure } = moved.resumed ? safeAfterMove(moved, safeNow) : { same: true, inSafe: safeNow, unsure: [] };
   const view = verifyView({
     network: 'testnet',
     startedAt: moved.startedAt,
@@ -164,11 +164,11 @@ async function checkNothingLeft({ address, sorobanTokens, moved, closed, hashes 
     checks: moved.resumed
       ? [
         { check: 'the one signature authorized only the move, read back from the move\'s own transaction', pass: moved.problems.length === 0, detail: moved.problems.join('; ') },
-        { check: 'the safe still held exactly what moved in when this was checked', pass: same, detail: same ? '' : 'it did not, so the amounts in the safe are the ones the move transferred' },
+        { check: 'the safe still held exactly what moved in when this was checked', pass: same, detail: same ? '' : `it did not, so the amounts in the safe are the ones the move transferred${unsure.length ? ', except for a Soroban token that holds less: its amount is what the safe holds now' : ''}` },
       ]
       // The move is only ever signed after this check passes (screen 5).
       : [{ check: 'the one signature authorized only the move, checked against testnet\'s simulation before the wallet was asked', pass: true }],
-  });
+  }, { unsure });
   return { ...view, fromMove: !same };
 }
 

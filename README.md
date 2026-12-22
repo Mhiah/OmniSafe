@@ -234,7 +234,7 @@ is audited and ours is not
 | Forged signatures | 600 refused. Two independent ML-DSA libraries agree. | [Fuzz test](docs/TESTING.md#forged-signatures) |
 | A copy of a real testnet account | All 7 of its tokens moved in full | [Replay test](docs/TESTING.md#replayed-on-a-real-testnet-account) |
 | Rust tests | 115: contracts 48, SDK and command line 67. 93.5% of contract lines run. | [Testing](docs/TESTING.md) |
-| JavaScript tests | 176 offline: client 58, web app 118 | [Testing](docs/TESTING.md#the-javascript-client-and-the-web-app) |
+| JavaScript tests | 178 offline: client 58, web app 120 | [Testing](docs/TESTING.md#the-javascript-client-and-the-web-app) |
 | The live site | 3 browser tests on testnet, one of them a move interrupted by a reload | [Web app](docs/WEB-APP.md#browser-tests-on-testnet) |
 | Security scan (Scout) | Every finding read and decided. A new one fails CI. It is a scanner, not an audit. | [Scout](docs/TESTING.md#security-scan-scout) |
 | Formal proof | Not done: no Soroban tool we found can model the ML-DSA check | [Why](docs/TESTING.md#formal-verification-not-done-and-why) |
@@ -254,7 +254,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 115 tests, about 4 minutes with the first build
 npm install
-npm test                 # 176 offline tests
+npm test                 # 178 offline tests
 
 npm run verify           # rechecks this README's claims; needs no keys, sends nothing
 npm run demo             # the whole move on testnet with throwaway accounts, about 8 minutes

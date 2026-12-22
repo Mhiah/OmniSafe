@@ -58,6 +58,15 @@ test('a Soroban token left at the old address fails, read from its contract', ()
   assert.equal(v.rows[2].ok, false);
 });
 
+test('a token that may have kept a cut is said to be unconfirmed: the record fails, and the page doesn\'t call it left behind', () => {
+  const inSafe = { xlm: 99983140888n, tokens: { [USDC]: 2500000000n, [DEMO]: 12000n } };
+  const v = verifyView(input({ inSafe }), { unsure: [DEMO] });
+  assert.deepEqual([v.pass, v.record.nothingLeftBehind.pass, v.onlyUnsure, v.rows[2].ok], [false, false, true, false]);
+  assert.match(v.problems[0], /^123\.45 DEMO moved and the safe holds 120\.00\. DEMO runs its own code/);
+  assert.equal(verifyView(input({ inSafe })).onlyUnsure, false, 'in the same visit it is simply short');
+  assert.equal(verifyView(input({ inSafe, leftInOld: { exists: true, tokens: { [USDC]: 0n, [DEMO]: 0n } } }), { unsure: [DEMO] }).onlyUnsure, false);
+});
+
 test('an old account still open fails, and its classic tokens are read, not assumed', () => {
   const v = verifyView(input({ leftInOld: { exists: true, tokens: { [USDC]: 0n, [DEMO]: 0n } } }));
   assert.equal(v.pass, false);

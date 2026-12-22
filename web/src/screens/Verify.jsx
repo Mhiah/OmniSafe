@@ -70,7 +70,7 @@ export function Verify({ address, accountKind, view, loading, error, hashes, onR
                 <Pill className="border-accent text-accent-ink">Pass</Pill>
               </Card>
             ) : (
-              <Problem icon={faTriangleExclamation} title={view.onlyMore ? 'More XLM came in after the move' : 'Something was left behind'}>
+              <Problem icon={faTriangleExclamation} title={view.onlyMore ? 'More XLM came in after the move' : view.onlyUnsure ? 'One amount can\'t be confirmed' : 'Something was left behind'}>
                 <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm break-words">
                   {view.problems.map((p) => <li key={p}>{sentence(p)}.</li>)}
                 </ul>

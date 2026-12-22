@@ -19,7 +19,7 @@ the code. Severity is what it could cost an owner, weighed with how likely it is
 | | Severity | Finding | Status |
 | --- | --- | --- | --- |
 | [1](#1-a-hostile-token-could-empty-the-safe-when-sent) | High | Sending a hostile token could also take the safe's other money | **Fixed** in `97fe128` |
-| [2](#2-after-a-reload-a-record-could-overstate-what-arrived) | Medium | After a page reload, the check could say a token arrived in full when it didn't | Open |
+| [2](#2-after-a-reload-a-record-could-overstate-what-arrived) | Medium | After a page reload, the check could say a token arrived in full when it didn't | **Fixed** |
 | [3](#3-the-mover-checks-what-left-not-what-arrived) | Low | A token that keeps a cut of each transfer arrives short and the mover allows it | Known limit |
 | [4](#4-one-key-can-become-both-main-and-backup) | Low | One new key named for two changes at once can become main and backup | Known limit |
 | [5](#5-no-fee-limit-on-sends-from-the-safe) | Low | The move has a fee limit, but sends from the safe don't | Known limit |
@@ -50,7 +50,16 @@ If the page is reloaded between the move and the close, the check reads the
 move back from testnet. When the safe then holds less than was sent, the page
 assumes the owner has spent some since. For a token that kept a cut (finding
 3) that is wrong: with 500 sent and 495 in the safe, the record said "nothing
-left behind" and 500 in the safe. Without a reload it says no, correctly.
+left behind" and 500 in the safe. Without a reload it said no, correctly.
+
+- **Fix:** if the safe holds less of a token with its own code, the record uses
+  what the safe holds now and doesn't pass. The page says that amount can't be
+  confirmed: the owner may have spent some or the token may have kept a cut.
+  XLM and classic assets always arrive in full, so they are not affected.
+- **Test:** the short token, offline, in
+  [`web/test/resume.test.mjs`](../web/test/resume.test.mjs) and
+  [`web/test/verify.test.mjs`](../web/test/verify.test.mjs). An ordinary reload
+  still passes on testnet in the browser tests.
 
 ### 3. The mover checks what left, not what arrived
 

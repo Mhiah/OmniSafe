@@ -44,10 +44,17 @@ export async function pastMove(owner, safe, net) {
  * What a check after a reload can say about the safe. `inSafe` is what it
  * holds now ({ xlm, tokens }). If that is what moved in, it is used as it is.
  * If not, the safe may have been used since, so the amounts the move itself
- * transferred are used, and `same` is false for the page to say so.
+ * transferred are used, and `same` is false for the page to say so. XLM and
+ * classic assets always arrive in full. A Soroban token's own code decides
+ * what arrives, so if the safe holds less of one, that is what is used, and
+ * its contract is in `unsure`: nothing here can tell a later send from a cut
+ * the token kept.
  */
 export function safeAfterMove(moved, inSafe) {
   const sent = { xlm: moved.xlmAmount, tokens: Object.fromEntries(moved.before.tokens.map((t) => [t.contract, t.balance])) };
   const same = inSafe.xlm === sent.xlm && moved.before.tokens.every((t) => inSafe.tokens[t.contract] === t.balance);
-  return { same, inSafe: same ? inSafe : sent };
+  if (same) return { same, inSafe, unsure: [] };
+  const unsure = moved.before.tokens.filter((t) => t.kind === 'soroban' && inSafe.tokens[t.contract] < t.balance).map((t) => t.contract);
+  for (const c of unsure) sent.tokens[c] = inSafe.tokens[c];
+  return { same, inSafe: sent, unsure };
 }
