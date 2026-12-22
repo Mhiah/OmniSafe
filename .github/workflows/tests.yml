@@ -21,6 +21,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install && rustc --version
       - uses: stellar/stellar-cli@f2a7b74175c34585f3b30a1abf42a2d41cbcc390 # v30.0.1
+        with:
+          version: v30.0.1 # it reads its version from the tag, which a commit doesn't give
       # The mover's tests deploy the built safe, so build first.
       - run: stellar contract build
       - name: cargo test
