@@ -242,7 +242,13 @@ is audited and ours is not
 | Verified build | GitHub built and attested the deployed Wasm. A build from this repo gives the same bytes. | [Verified build](docs/VERIFY.md#verified-build) |
 | Cost | Full move 0.76 XLM and 2.6% of the CPU limit. A spend 0.0027 XLM. | [Measured cost](docs/DESIGN.md#measured-cost) |
 
-## Run it yourself
+## How to run
+
+**In your browser:** open [omnisafe.myacxt.site](https://omnisafe.myacxt.site),
+press **Open the app**, then **Try it with a test account**. Nothing to install.
+
+**On your computer:** after the setup below, `npm run demo` runs the whole move
+on testnet. It takes about 8 minutes.
 
 You need Linux (or WSL), [Rust](https://rustup.rs),
 [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30.0.1 and Node.js
@@ -252,13 +258,17 @@ You need Linux (or WSL), [Rust](https://rustup.rs),
 ```bash
 git clone https://github.com/Mhiah/OmniSafe
 cd OmniSafe
-stellar contract build   # first: the mover's tests deploy the built safe
-cargo test               # 115 tests, about 4 minutes with the first build
+stellar contract build
 npm install
-npm test                 # 179 offline tests
+npm run demo             # the whole move on testnet with throwaway accounts
+```
 
+The tests, the checks and the web app:
+
+```bash
+cargo test               # 115 tests, about 4 minutes with the first build
+npm test                 # 179 offline tests
 npm run verify           # rechecks this README's claims; needs no keys, sends nothing
-npm run demo             # the whole move on testnet with throwaway accounts, about 8 minutes
 npm run dev:web          # the web app at http://127.0.0.1:8790
 ```
 
