@@ -235,12 +235,13 @@ is audited and ours is not
 | Forged signatures | 600 refused. Two independent ML-DSA libraries agree. | [Fuzz test](docs/TESTING.md#forged-signatures) |
 | A copy of a real testnet account | All 7 of its tokens moved in full | [Replay test](docs/TESTING.md#replayed-on-a-real-testnet-account) |
 | Rust tests | 115: contracts 48, SDK and command line 67. 93.5% of contract lines run. | [Testing](docs/TESTING.md) |
-| JavaScript tests | 179 offline: client 59, web app 120 | [Testing](docs/TESTING.md#the-javascript-client-and-the-web-app) |
+| JavaScript tests | 180 offline: client 60, web app 120 | [Testing](docs/TESTING.md#the-javascript-client-and-the-web-app) |
 | The live site | 3 browser tests on testnet, one of them a move interrupted by a reload | [Web app](docs/WEB-APP.md#browser-tests-on-testnet) |
 | Security scan (Scout) | Every finding read and decided. A new one fails CI. It is a scanner, not an audit. | [Scout](docs/TESTING.md#security-scan-scout) |
 | Formal proof | Not done: no Soroban tool we found can model the ML-DSA check | [Why](docs/TESTING.md#formal-verification-not-done-and-why) |
 | Verified build | GitHub built and attested the deployed Wasm. A build from this repo gives the same bytes. | [Verified build](docs/VERIFY.md#verified-build) |
-| Cost | Full move 0.76 XLM and 2.6% of the CPU limit. A spend 0.0027 XLM. | [Measured cost](docs/DESIGN.md#measured-cost) |
+| Repeated moves | 24 of 25 worked on testnet, holding up to 12 tokens, in about 20 to 25 seconds each. Nothing was left behind. The other stopped before signing because testnet's server was busy. | [Benchmarks](docs/BENCHMARKS.md) |
+| Cost | Full move 0.76 XLM on 17 December and 2.6% of the CPU limit. On 22 December testnet's storage price jumped and the same move cost 161 test XLM. | [Why](docs/BENCHMARKS.md#why-the-fees-are-so-high) |
 
 ## How to run
 
@@ -267,7 +268,7 @@ The tests, the checks and the web app:
 
 ```bash
 cargo test               # 115 tests, about 4 minutes with the first build
-npm test                 # 179 offline tests
+npm test                 # 180 offline tests
 npm run verify           # rechecks this README's claims; needs no keys, sends nothing
 npm run dev:web          # the web app at http://127.0.0.1:8790
 ```
@@ -277,6 +278,7 @@ npm run dev:web          # the web app at http://127.0.0.1:8790
 | [Results](docs/RESULTS.md) | Every testnet run, the real-wallet run, migration records, tokens that need the issuer's approval |
 | [Design](docs/DESIGN.md) | How the move and the contracts work, the security model, costs, project layout, what it's built with |
 | [Testing](docs/TESTING.md) | What each test proves, what no test reaches, Scout, formal verification |
+| [Benchmarks](docs/BENCHMARKS.md) | 25 measured moves on testnet: times, fees, the one that failed and why fees jumped |
 | [Security review](docs/SECURITY-REVIEW.md) | A self-review, not an audit: what was found, fixed and left open |
 | [Verify](docs/VERIFY.md) | Running it, rechecking every claim, the verified build, the Rust command line |
 | [Web app](docs/WEB-APP.md) | Its screens, browser tests, the page's security, the live site |

@@ -1,6 +1,8 @@
 // Offline tests of the client's network handling, against a fake RPC server
 // (no network). Run: npm test
 import { test, after } from 'node:test';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { Account, Address, Asset, Contract, Keypair, Networks, Operation, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
 import {
@@ -322,7 +324,7 @@ test('building a transaction asks again after a momentary "Account not found", a
   assert.equal(asked, 1);
 });
 
-test('a read whose connection drops is asked again; an answer from the network is not', async () => {
+test('a read whose connection drops, or that the server was too busy to look at, is asked again; an answer from the network is not', async () => {
   const dropped = () => Object.assign(new Error('fetch failed'), { isAxiosError: true });
   const answered = () => Object.assign(new Error('Request failed with status code 500'), { isAxiosError: true, response: { status: 500 } });
   const clock = fakeClock();
@@ -343,6 +345,33 @@ test('a read whose connection drops is asked again; an answer from the network i
   fake.simulateTransaction = async () => { calls++; throw dropped(); };
   await assert.rejects(read(xlmToken(), 'decimals', []), /fetch failed/);
   assert.equal(calls, 4, 'gives up after 4 tries and says so');
+
+  // What RPC said to one of the 25 benchmark runs, as the SDK throws it.
+  const full = { code: -32603, message: 'preflight queue full; retry later' };
+  calls = 0;
+  fake.simulateTransaction = async () => { calls++; if (calls < 3) throw full; return { ...ok(), result: { auth: [], retval: xdr.ScVal.scvU32(7) } }; };
+  assert.equal(await read(xlmToken(), 'decimals', []), 7);
+  assert.equal(calls, 3, 'told twice that the queue was full, then the answer');
+  calls = 0;
+  fake.simulateTransaction = async () => { calls++; throw full; };
+  await assert.rejects(read(xlmToken(), 'decimals', []), full);
+  assert.equal(calls, 4);
+  calls = 0;
+  fake.simulateTransaction = async () => { calls++; throw { code: -32602, message: 'invalid parameters' }; };
+  await assert.rejects(read(xlmToken(), 'decimals', []), { code: -32602 });
+  assert.equal(calls, 1, 'any other refusal is an answer');
+});
+
+test('docs/BENCHMARKS.md shows exactly the table its evidence gives, failed runs included', () => {
+  const root = new URL('../..', import.meta.url).pathname;
+  const doc = readFileSync(`${root}docs/BENCHMARKS.md`, 'utf8');
+  const file = doc.match(/docs\/evidence\/benchmark-[\dT-]+\.json/)[0];
+  const table = execFileSync('node', [`${root}scripts/benchmark.mjs`, '--table', `${root}${file}`], { encoding: 'utf8' }).trim();
+  assert.ok(table.split('\n').length > 4 && doc.includes(table), `the table in docs/BENCHMARKS.md should be:\n${table}`);
+  const { runs } = JSON.parse(readFileSync(`${root}${file}`, 'utf8'));
+  const failed = runs.filter((r) => !r.ok);
+  assert.ok(doc.includes(`**${runs.length - failed.length} of ${runs.length} moves worked.**`));
+  for (const r of failed) assert.ok(doc.includes(r.reason), `the page should give the reason: ${r.reason}`);
 });
 
 test('after a transaction lands, an answer from before it is never used: for a read, the next sequence number, or sending', async () => {

@@ -240,6 +240,9 @@ On testnet, from [the demo run](RESULTS.md#the-demo-run):
 The same move, the same size, cost 0.55 XLM in a run on 2026-12-16 on the
 earlier deployment; the fee is what the network charged at the time.
 
+Most of the fee is rent for the safe's storage, and its price moves: on 2026-12-22
+the same move cost 161 test XLM ([why](BENCHMARKS.md#why-the-fees-are-so-high)).
+
 The per-transaction size limit is 132.1 KB. Most of the move's size is the two
 2,592-byte keys and two 4,627-byte proofs, which appear once in the call and
 once in its authorization.
@@ -269,6 +272,7 @@ once at deployment. The move dropped to 0.41 XLM (with 2 tokens; 0.55 to
 | `crates/omnisafe-cli` | `omnisafe`, the command line over it |
 | `scripts/lib/omnisafe.mjs` | Client library: ML-DSA-87 keys, signed messages, listing, the authorization check, move, spend, key changes, close |
 | `scripts/demo.mjs` | The one-command testnet demo |
+| `scripts/benchmark.mjs` | Repeats the move with different holdings and measures each one ([Benchmarks](BENCHMARKS.md)) |
 | `scripts/lib/record.mjs` | Builds the migration record of a move |
 | `scripts/publish-record.mjs` | Pushes migration records to [`Mhiah/omnisafe-records`](https://github.com/Mhiah/omnisafe-records) |
 | `scripts/keep-alive.mjs` | Extends the shared deployment's lifetime on testnet (`npm run keep-alive`) |

@@ -1,0 +1,102 @@
+{
+  "schema": "omnisafe-migration-record/1",
+  "network": "testnet",
+  "startedAt": "2026-12-22T12:09:19.536Z",
+  "finishedAt": "2026-12-22T12:09:53.960Z",
+  "source": {
+    "tool": "scripts/benchmark.mjs",
+    "repo": "github:Mhiah/OmniSafe",
+    "commit": "e11e288535c92b0cc8421c4f0081af370658b85c",
+    "dirty": false
+  },
+  "deployment": {
+    "mover": "CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A",
+    "safeWasmHash": "7a420eb16eb7b58d939503c18720013f3d39f71ac77a017bcfb7f1262b3da095",
+    "moverWasmHash": "eec90f2141f54be7d00ccea4fe7cd5501620318f502efaa9ab371d310397a031",
+    "release": "v0.1.0"
+  },
+  "oldAccount": "GDY7MI6QEMQBK6W4PYNR5DVTSFBKTAQ5HX3QWZ3MA4EOXRTGYNDUAJB5",
+  "safe": "CDP2OT4XIW6WEUXUBQCA5ZYGQZP6BGFJ36R2KZ2S7FDKIBWG2VF257YE",
+  "assets": [
+    {
+      "code": "TOKA",
+      "kind": "classic",
+      "contract": "CASEHMNTJEOQ6YQVWDYO6DJ6WR5HZCVQERDRHXN67NIWTAVM2EFGAAMN",
+      "before": "1004000000",
+      "inSafe": "1004000000",
+      "leftInOldAccount": "0",
+      "allMoved": true
+    },
+    {
+      "code": "TOKB",
+      "kind": "classic",
+      "contract": "CBPQEUJCPZA3TJBHQW5EFJRZKQUSDGOZPQOE6DWRTGGKZTSN4LRYVQKS",
+      "before": "1014000000",
+      "inSafe": "1014000000",
+      "leftInOldAccount": "0",
+      "allMoved": true
+    },
+    {
+      "code": "TOKC",
+      "kind": "classic",
+      "contract": "CDHKWD4ULGUHWBTAAKWAIC5NBZUNH6PTUC5LMSZSL2P7YQD6CO6T5MQL",
+      "before": "1024000000",
+      "inSafe": "1024000000",
+      "leftInOldAccount": "0",
+      "allMoved": true
+    },
+    {
+      "code": "TOKD",
+      "kind": "classic",
+      "contract": "CAMF5NGCGLW5PW3U636OE3RM6CGURK75DDTZ6TMFPCT4N2NDU2OGJUZ3",
+      "before": "1034000000",
+      "inSafe": "1034000000",
+      "leftInOldAccount": "0",
+      "allMoved": true
+    },
+    {
+      "code": "TOKE",
+      "kind": "classic",
+      "contract": "CCFGQUAEIMBU5OAJQAKXHK6EJ4ZUXLKLPPYUDDZZWOLQHSVOCDY5C4N7",
+      "before": "1044000000",
+      "inSafe": "1044000000",
+      "leftInOldAccount": "0",
+      "allMoved": true
+    }
+  ],
+  "xlm": {
+    "before": "99999999500",
+    "movedToSafe": "97733443197",
+    "inSafeAfterMove": "97733443197",
+    "moveFee": "1940399931",
+    "sentAtClose": "326155772",
+    "sentAtCloseTo": "GD565CQATDARALENS4YEKMMGDT6CNGOQORJ33IDXUNPRARVGZPQV7S2Y",
+    "closeFee": "600",
+    "accountedFor": "99999999500"
+  },
+  "transactions": {
+    "move": {
+      "hash": "5d6ec574f9d1dbde2286451c2820cda0bb041845643370cad2634179ba921bd0",
+      "url": "https://stellar.expert/explorer/testnet/tx/5d6ec574f9d1dbde2286451c2820cda0bb041845643370cad2634179ba921bd0"
+    },
+    "close": {
+      "hash": "70e6865af51a003f6febc2eb6d449bbbb7789a6488a480dd4be3d60de28e99ba",
+      "url": "https://stellar.expert/explorer/testnet/tx/70e6865af51a003f6febc2eb6d449bbbb7789a6488a480dd4be3d60de28e99ba"
+    }
+  },
+  "nothingLeftBehind": {
+    "pass": true,
+    "oldAccountClosed": true,
+    "everyAssetMoved": true,
+    "xlmInSafe": true,
+    "everyXlmAccountedFor": true
+  },
+  "checks": [
+    {
+      "check": "the one signature authorized only the move",
+      "pass": true,
+      "detail": "checked before signing"
+    }
+  ],
+  "allChecksPassed": true
+}

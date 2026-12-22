@@ -476,7 +476,8 @@ export async function fund(publicKey, tries = 3) {
 
 /**
  * Simulates a read, or a transaction about to be signed. Simulating never moves
- * anything, so if the connection drops before any answer arrives it is safe to ask again (up to
+ * anything, so if the connection drops before any answer arrives, or the server
+ * says it was too busy to look, it is safe to ask again (up to
  * `tries` times). An answer from the network, refusal included, is never
  * retried, unless it comes from before the last transaction sent here: that
  * would show an old balance as today's, so it is asked again for about 12
@@ -494,7 +495,10 @@ async function simulate(raw, tries = 4) {
       // Retried only when the request got no response at all (the HTTP
       // client's error carries no `response`), such as "fetch failed".
       const noAnswer = e?.isAxiosError === true && !e.response;
-      if (!noAnswer || i >= tries) throw e;
+      // RPC's words when too many simulations are waiting (seen on testnet on
+      // 2026-12-22): it never looked at this one. A plain object, not an Error.
+      const busy = /preflight queue full/.test(e?.message ?? '');
+      if (!(noAnswer || busy) || i >= tries) throw e;
       await clock.sleep(1_000 * i);
     }
   }

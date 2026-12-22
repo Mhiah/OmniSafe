@@ -121,7 +121,7 @@ check('the mover and the safe code are live on testnet (not archived)', left.eve
 await part('4. Every transaction linked in the README, docs and evidence happened, as described', async () => {
 const expected = new Map(); // hash -> expected success, where the evidence says
 // The current runs: the README's and docs' tables and the deployment point at these.
-const evidenceFiles = ['demo-latest.json', 'demo-2026-12-17T15-16.json', 'browser-proof.json', 'issuer-approval.json', 'wallet-run-2026-12-18.json'];
+const evidenceFiles = ['demo-latest.json', 'demo-2026-12-17T15-16.json', 'browser-proof.json', 'issuer-approval.json', 'wallet-run-2026-12-18.json', 'demo-2026-12-22T11-52.json'];
 const refused = (s) => s.status === 'FAILED' || /(wrong|replaced)[ _]key/.test(s.step ?? '');
 for (const f of evidenceFiles) {
   const e = JSON.parse(readFileSync(`${ROOT}docs/evidence/${f}`, 'utf8'));
@@ -129,16 +129,23 @@ for (const f of evidenceFiles) {
     if (s.hash) expected.set(s.hash, !refused(s));
   }
 }
+for (const f of readdirSync(`${ROOT}docs/evidence`).filter((n) => /^benchmark-.*\.json$/.test(n))) {
+  for (const r of JSON.parse(readFileSync(`${ROOT}docs/evidence/${f}`, 'utf8')).runs) for (const h of [r.move, r.close, r.spend]) if (h) expected.set(h, true);
+}
 for (const h of Object.values(dep.transactions)) expected.set(h, true);
 const linked = [...new Set([...allPages().matchAll(/stellar\.expert\/explorer\/testnet\/tx\/([0-9a-f]{64})/g)].map((m) => m[1]))];
 for (const h of linked) if (!expected.has(h)) expected.set(h, null); // in the pages only: must exist
 let found = 0; const missing = []; const wrong = [];
-for (const [h, want] of expected) {
-  const t = await getJson(`${TESTNET.horizonUrl}/transactions/${h}`, { allow404: true });
-  if (!t) { missing.push(h.slice(0, 6)); continue; }
-  found++;
-  if (want !== null && t.successful !== want) wrong.push(`${h.slice(0, 6)} ${t.successful ? 'succeeded' : 'failed'}`);
-}
+const queue = [...expected]; // looked up six at a time
+await Promise.all(Array.from({ length: 6 }, async () => {
+  for (let next; (next = queue.shift());) {
+    const [h, want] = next;
+    const t = await getJson(`${TESTNET.horizonUrl}/transactions/${h}`, { allow404: true });
+    if (!t) { missing.push(h.slice(0, 6)); continue; }
+    found++;
+    if (want !== null && t.successful !== want) wrong.push(`${h.slice(0, 6)} ${t.successful ? 'succeeded' : 'failed'}`);
+  }
+}));
 check(`all ${expected.size} transactions exist on testnet (${linked.length} linked in the README, docs and landing page, the rest in docs/evidence and deployments)`,
   missing.length === 0, missing.length ? `not found: ${missing.join(', ')}` : `${found} found on Horizon`);
 check('each succeeded or was refused exactly as the evidence says (refused spends failed on-chain, everything else succeeded)', wrong.length === 0, wrong.join('; '));

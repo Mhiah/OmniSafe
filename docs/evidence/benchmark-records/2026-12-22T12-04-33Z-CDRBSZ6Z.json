@@ -1,0 +1,84 @@
+{
+  "schema": "omnisafe-migration-record/1",
+  "network": "testnet",
+  "startedAt": "2026-12-22T12:04:33.352Z",
+  "finishedAt": "2026-12-22T12:05:19.514Z",
+  "source": {
+    "tool": "scripts/benchmark.mjs",
+    "repo": "github:Mhiah/OmniSafe",
+    "commit": "e11e288535c92b0cc8421c4f0081af370658b85c",
+    "dirty": false
+  },
+  "deployment": {
+    "mover": "CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A",
+    "safeWasmHash": "7a420eb16eb7b58d939503c18720013f3d39f71ac77a017bcfb7f1262b3da095",
+    "moverWasmHash": "eec90f2141f54be7d00ccea4fe7cd5501620318f502efaa9ab371d310397a031",
+    "release": "v0.1.0"
+  },
+  "oldAccount": "GDOWUCQUJ57QDXFFGXLSM3IE5PYSF6TXE7FVO4KR4MZK7YEVSXHN65NN",
+  "safe": "CDRBSZ6ZJMZOOYVUXENJKAHTLOZXCUDQ3ZXPQ72VAZQXB3QMAESVLED5",
+  "assets": [
+    {
+      "code": "TOKA",
+      "kind": "classic",
+      "contract": "CASEHMNTJEOQ6YQVWDYO6DJ6WR5HZCVQERDRHXN67NIWTAVM2EFGAAMN",
+      "before": "1001000000",
+      "inSafe": "1001000000",
+      "leftInOldAccount": "0",
+      "allMoved": true
+    },
+    {
+      "code": "TOKB",
+      "kind": "classic",
+      "contract": "CBPQEUJCPZA3TJBHQW5EFJRZKQUSDGOZPQOE6DWRTGGKZTSN4LRYVQKS",
+      "before": "1011000000",
+      "inSafe": "1011000000",
+      "leftInOldAccount": "0",
+      "allMoved": true
+    },
+    {
+      "code": "SOR1",
+      "kind": "soroban",
+      "contract": "CBVHXMYJH765FKX4HNJ4B5TQTMUEPBAWSNJZH22CV7EJEKI7SYNXDVNG",
+      "before": "1000000002",
+      "inSafe": "1000000002",
+      "leftInOldAccount": "0",
+      "allMoved": true
+    }
+  ],
+  "xlm": {
+    "before": "99999999800",
+    "movedToSafe": "97971901098",
+    "inSafeAfterMove": "97971901098",
+    "moveFee": "1746087894",
+    "sentAtClose": "282010508",
+    "sentAtCloseTo": "GD565CQATDARALENS4YEKMMGDT6CNGOQORJ33IDXUNPRARVGZPQV7S2Y",
+    "closeFee": "300",
+    "accountedFor": "99999999800"
+  },
+  "transactions": {
+    "move": {
+      "hash": "e22f8cd90775c043090d9280adfd5d92f8abb2ed189064113b068f5efc7c4d86",
+      "url": "https://stellar.expert/explorer/testnet/tx/e22f8cd90775c043090d9280adfd5d92f8abb2ed189064113b068f5efc7c4d86"
+    },
+    "close": {
+      "hash": "2cb11e31d866307319d27b43569f28e7d17bf6733988c350b059e77e50071055",
+      "url": "https://stellar.expert/explorer/testnet/tx/2cb11e31d866307319d27b43569f28e7d17bf6733988c350b059e77e50071055"
+    }
+  },
+  "nothingLeftBehind": {
+    "pass": true,
+    "oldAccountClosed": true,
+    "everyAssetMoved": true,
+    "xlmInSafe": true,
+    "everyXlmAccountedFor": true
+  },
+  "checks": [
+    {
+      "check": "the one signature authorized only the move",
+      "pass": true,
+      "detail": "checked before signing"
+    }
+  ],
+  "allChecksPassed": true
+}

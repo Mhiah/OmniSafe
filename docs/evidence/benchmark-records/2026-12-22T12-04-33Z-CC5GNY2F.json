@@ -1,0 +1,56 @@
+{
+  "schema": "omnisafe-migration-record/1",
+  "network": "testnet",
+  "startedAt": "2026-12-22T12:04:33.348Z",
+  "finishedAt": "2026-12-22T12:04:59.417Z",
+  "source": {
+    "tool": "scripts/benchmark.mjs",
+    "repo": "github:Mhiah/OmniSafe",
+    "commit": "e11e288535c92b0cc8421c4f0081af370658b85c",
+    "dirty": false
+  },
+  "deployment": {
+    "mover": "CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A",
+    "safeWasmHash": "7a420eb16eb7b58d939503c18720013f3d39f71ac77a017bcfb7f1262b3da095",
+    "moverWasmHash": "eec90f2141f54be7d00ccea4fe7cd5501620318f502efaa9ab371d310397a031",
+    "release": "v0.1.0"
+  },
+  "oldAccount": "GBEJSLDU7VL35GZMAET3X75BHUEINQXMCBISDCS5XUSQ6KDWDJWKBZKB",
+  "safe": "CC5GNY2FUZYNS4R3K45SZOF4YUCHH3FMGENXBPPFFBON4HNHYWQHUP5T",
+  "assets": [],
+  "xlm": {
+    "before": "100000000000",
+    "movedToSafe": "98523265530",
+    "inSafeAfterMove": "98523265530",
+    "moveFee": "1275334804",
+    "sentAtClose": "201399566",
+    "sentAtCloseTo": "GD565CQATDARALENS4YEKMMGDT6CNGOQORJ33IDXUNPRARVGZPQV7S2Y",
+    "closeFee": "100",
+    "accountedFor": "100000000000"
+  },
+  "transactions": {
+    "move": {
+      "hash": "e5a6f7a8d7ba6defdc6ebd7deaef7c7bf4a6cd650bf6517ec16d7fb150225049",
+      "url": "https://stellar.expert/explorer/testnet/tx/e5a6f7a8d7ba6defdc6ebd7deaef7c7bf4a6cd650bf6517ec16d7fb150225049"
+    },
+    "close": {
+      "hash": "dd4ce800851b55f9638d9b8ce13c5bcce165b429034e63545fda8c74da4d12d5",
+      "url": "https://stellar.expert/explorer/testnet/tx/dd4ce800851b55f9638d9b8ce13c5bcce165b429034e63545fda8c74da4d12d5"
+    }
+  },
+  "nothingLeftBehind": {
+    "pass": true,
+    "oldAccountClosed": true,
+    "everyAssetMoved": true,
+    "xlmInSafe": true,
+    "everyXlmAccountedFor": true
+  },
+  "checks": [
+    {
+      "check": "the one signature authorized only the move",
+      "pass": true,
+      "detail": "checked before signing"
+    }
+  ],
+  "allChecksPassed": true
+}

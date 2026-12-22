@@ -1,0 +1,66 @@
+{
+  "schema": "omnisafe-migration-record/1",
+  "network": "testnet",
+  "startedAt": "2026-12-22T12:07:28.791Z",
+  "finishedAt": "2026-12-22T12:08:02.912Z",
+  "source": {
+    "tool": "scripts/benchmark.mjs",
+    "repo": "github:Mhiah/OmniSafe",
+    "commit": "e11e288535c92b0cc8421c4f0081af370658b85c",
+    "dirty": false
+  },
+  "deployment": {
+    "mover": "CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A",
+    "safeWasmHash": "7a420eb16eb7b58d939503c18720013f3d39f71ac77a017bcfb7f1262b3da095",
+    "moverWasmHash": "eec90f2141f54be7d00ccea4fe7cd5501620318f502efaa9ab371d310397a031",
+    "release": "v0.1.0"
+  },
+  "oldAccount": "GBIQ4Q7BB2EQMRR7HJZJDZBF2XOC3W2XTNRXLPQJ2G6VT6BJJ6LJRUYP",
+  "safe": "CCQENBEAJIY2ABMGQYOHHG3DXGJWLPKC7OJTI4SMNKRY5OKYGEHY22PJ",
+  "assets": [
+    {
+      "code": "TOKA",
+      "kind": "classic",
+      "contract": "CASEHMNTJEOQ6YQVWDYO6DJ6WR5HZCVQERDRHXN67NIWTAVM2EFGAAMN",
+      "before": "1003000000",
+      "inSafe": "1003000000",
+      "leftInOldAccount": "0",
+      "allMoved": true
+    }
+  ],
+  "xlm": {
+    "before": "99999999900",
+    "movedToSafe": "98380461049",
+    "inSafeAfterMove": "98380461049",
+    "moveFee": "1395165322",
+    "sentAtClose": "224373329",
+    "sentAtCloseTo": "GD565CQATDARALENS4YEKMMGDT6CNGOQORJ33IDXUNPRARVGZPQV7S2Y",
+    "closeFee": "200",
+    "accountedFor": "99999999900"
+  },
+  "transactions": {
+    "move": {
+      "hash": "a68f70d311cb1876a28c907d4b14f5721700f5444362b0adb293c4c92d9619e9",
+      "url": "https://stellar.expert/explorer/testnet/tx/a68f70d311cb1876a28c907d4b14f5721700f5444362b0adb293c4c92d9619e9"
+    },
+    "close": {
+      "hash": "a22fcee769131a7d99d656f74d1efcbf25a3cb821c89d1208fd39e0aeed7ca69",
+      "url": "https://stellar.expert/explorer/testnet/tx/a22fcee769131a7d99d656f74d1efcbf25a3cb821c89d1208fd39e0aeed7ca69"
+    }
+  },
+  "nothingLeftBehind": {
+    "pass": true,
+    "oldAccountClosed": true,
+    "everyAssetMoved": true,
+    "xlmInSafe": true,
+    "everyXlmAccountedFor": true
+  },
+  "checks": [
+    {
+      "check": "the one signature authorized only the move",
+      "pass": true,
+      "detail": "checked before signing"
+    }
+  ],
+  "allChecksPassed": true
+}

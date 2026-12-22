@@ -37,7 +37,9 @@ empty cargo and npm caches, on Ubuntu with these tools already installed:
 the build gave the deployed hashes, and every test, `npm run verify`, the demo,
 the browser proof and the end-to-end test passed. The first try of the demo
 stopped when testnet RPC denied an existing account; the client now waits that
-out ([What the tests prove](TESTING.md#what-the-tests-prove)).
+out ([What the tests prove](TESTING.md#what-the-tests-prove)). On 2026-12-22 the README's
+commands were followed from a fresh clone again and all of them worked
+([times](BENCHMARKS.md#from-a-fresh-clone)).
 
 **Environment variables: none.** No secrets, API keys or `.env` file are
 needed. The demo makes throwaway testnet accounts and funds them from
@@ -51,7 +53,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 115 tests, about 4 minutes with the first build
 npm install
-npm test                 # 179 offline tests
+npm test                 # 180 offline tests
 ```
 
 The web app's commands and browser tests are on [its own page](WEB-APP.md).
@@ -113,7 +115,7 @@ to use another. Its output on 2026-12-22, which takes 2 to 3 minutes with everyt
 
 2. The tests pass
    PASS  cargo test: every contract, SDK and command-line test passes (115 passed)
-   PASS  npm test: every client test passes (179 passed)
+   PASS  npm test: every client test passes (180 passed)
 
 3. Testnet runs exactly that code, built and attested by GitHub
    PASS  the deployed mover has the mover hash (CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A)
@@ -123,7 +125,7 @@ to use another. Its output on 2026-12-22, which takes 2 to 3 minutes with everyt
    PASS  the mover and the safe code are live on testnet (not archived) (175 days left, 175 days left, 175 days left)
 
 4. Every transaction linked in the README, docs and evidence happened, as described
-   PASS  all 74 transactions exist on testnet (58 linked in the README, docs and landing page, the rest in docs/evidence and deployments) (74 found on Horizon)
+   PASS  all 161 transactions exist on testnet (58 linked in the README, docs and landing page, the rest in docs/evidence and deployments) (161 found on Horizon)
    PASS  each succeeded or was refused exactly as the evidence says (refused spends failed on-chain, everything else succeeded)
 
 5. Every migration record in Mhiah/omnisafe-records still holds on-chain
