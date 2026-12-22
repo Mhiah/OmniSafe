@@ -14,7 +14,7 @@ export function Icon({ icon, label, className = '', spin = false }) {
  * The frame every screen sits in: full height, safe-area aware. On a phone
  * it is one column. From 1024 px it is two (app.css, Mia's layout A, split):
  * the title, sentence and buttons on the left, the details on the right.
- * Each screen marks its parts s-head, s-intro, s-body, s-act and s-foot.
+ * Each screen marks its parts s-head, s-intro, s-body and s-act.
  */
 export function Screen({ children, label }) {
   return (

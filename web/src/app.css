@@ -69,7 +69,7 @@ body > * { font-family: var(--font-sans); }
 
 /* Wide screens. Each screen marks its parts (ui.jsx, Screen): s-head the
    top row, s-intro the title and sentence, s-body the details, s-act the
-   buttons, s-foot the footer. Below 1024 px s-body is display: contents,
+   buttons. Below 1024 px s-body is display: contents,
    so a phone gets the single column it always had. These rules sit outside
    any layer so they win over the column's own utilities. */
 .s-body { display: contents; }
@@ -82,8 +82,8 @@ body > * { font-family: var(--font-sans); }
     max-width: 1200px;
     padding: 40px 56px 36px;
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    grid-template-rows: auto auto auto 1fr auto;
-    grid-template-areas: "head head" "intro body" "act body" ". body" "foot foot";
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas: "head head" "intro body" "act body" ". body";
     column-gap: 72px;
     row-gap: 24px;
     align-items: start;
@@ -92,7 +92,6 @@ body > * { font-family: var(--font-sans); }
   .layout-split > .s-intro { grid-area: intro; padding-top: 0; }
   .layout-split > .s-act { grid-area: act; }
   .layout-split > .s-body { grid-area: body; display: flex; flex-direction: column; gap: 20px; }
-  .layout-split > .s-foot { grid-area: foot; }
   .layout-split > span.flex-1 { display: none; }
   .layout-split > .s-intro h1 { font-size: 46px; line-height: 1.04; }
   .layout-split > .s-intro h2 { font-size: 38px; line-height: 1.06; }

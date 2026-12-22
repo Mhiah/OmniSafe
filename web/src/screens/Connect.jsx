@@ -1,6 +1,6 @@
 // Screen 1, Connect: two ways in, a real wallet or a labelled test account.
 // Pattern: affectUI Checkpoints, rebuilt as a quiet numbered line of steps.
-import { faCircleInfo, faCode, faFolderOpen, faTriangleExclamation, faVial, faWallet } from '@fortawesome/free-solid-svg-icons';
+import { faFolderOpen, faTriangleExclamation, faVial, faWallet } from '@fortawesome/free-solid-svg-icons';
 import { Button, Card, CardTitle, Icon, Notice, Screen, TestnetPill } from '../ui.jsx';
 
 const STEPS = [
@@ -8,8 +8,6 @@ const STEPS = [
   ['Make and save two keys', '24 words each, on paper. Nothing is stored here.'],
   ['Sign once, then close the old account', 'Your wallet signs the move. The page checks nothing was left behind.'],
 ];
-
-export const SOURCE_URL = 'https://github.com/Mhiah/OmniSafe';
 
 /**
  * busy: null, 'wallet' or 'test'; testStage: 'fund' or 'tokens' while a test account is made. error: a sentence to show, or null.
@@ -66,14 +64,6 @@ export function Connect({ busy = null, testStage = null, error = null, onWallet,
           </ol>
         </Card>
       </div>
-
-      <span className="flex-1" />
-      <footer className="s-foot flex min-h-11 items-center justify-between gap-3 text-sm">
-        <span className="text-muted"><Icon icon={faCircleInfo} className="mr-1.5" />Testnet only. Not audited.</span>
-        <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium text-accent-ink underline underline-offset-4">
-          <Icon icon={faCode} className="mr-1.5" />Source
-        </a>
-      </footer>
     </Screen>
   );
 }
