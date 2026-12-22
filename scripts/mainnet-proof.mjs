@@ -8,6 +8,7 @@
 //   node scripts/mainnet-proof.mjs rehearse         `move` then `return`, on testnet with Friendbot's XLM; writes nothing here
 //   node scripts/mainnet-proof.mjs move             a throwaway account moves XLM and a token into a safe, then is closed
 //   node scripts/mainnet-proof.mjs return --to G…   the deployer's XLM goes back, and its key file is deleted
+//                                                   (--new when that account is still to be created)
 //
 // `move`, step by step:
 // 1. The deployer creates a throwaway old account (5 XLM) and a throwaway
@@ -77,12 +78,13 @@ if (cmd === 'address') {
 } else if (cmd === 'move') {
   await move();
 } else if (rehearsal) {
+  const isNew = rest.includes('--new');
   const back = Keypair.random().publicKey();
-  await Promise.all([fund(deployerKey({ dir, create: true }).publicKey()), fund(back)]);
+  await Promise.all([fund(deployerKey({ dir, create: true }).publicKey()), isNew ? null : fund(back)]);
   await move();
-  await giveBack(back);
+  await giveBack(back, isNew);
 } else if (cmd === 'return' && rest[0] === '--to' && rest[1]) {
-  await giveBack(rest[1]);
+  await giveBack(rest[1], rest.includes('--new'));
 } else {
   console.error('usage: node scripts/mainnet-proof.mjs address | rehearse | move | return --to G...');
   process.exit(2);
@@ -202,19 +204,26 @@ async function move() {
   if (failed) process.exit(1);
 }
 
-async function giveBack(to) {
+/** `isNew`: the account doesn't exist yet, so the same transaction creates it (1 XLM) before the rest is merged into it. */
+async function giveBack(to, isNew) {
   const deployer = deployerKey({ dir });
   if (!StrKey.isValidEd25519PublicKey(to)) throw new Error('--to must be a G... address');
   if (to === deployer.publicKey()) throw new Error('--to is the deployer itself');
-  if (!(await accountExists(to))) throw new Error(`${to} is not an account on ${netName}: XLM can only be returned to one that exists. Nothing was sent.`);
-  if (await memoRequired(to)) throw new Error(`${to} asks for a memo (an exchange?): return it to your own wallet instead. Nothing was sent.`);
+  const there = await accountExists(to);
+  if (!there && !isNew) throw new Error(`${to} is not an account on ${netName} yet: add --new to create it. Nothing was sent.`);
+  if (there && isNew) throw new Error(`${to} already exists on ${netName}: leave out --new. Nothing was sent.`);
+  if (there && await memoRequired(to)) throw new Error(`${to} asks for a memo (an exchange?): return it to your own wallet instead. Nothing was sent.`);
   const xlm = await xlmOf(deployer.publicKey());
-  const r = await classic(deployer, [Operation.accountMerge({ destination: to })]);
+  const r = await classic(deployer, [
+    ...(isNew ? [Operation.createAccount({ destination: to, startingBalance: '1' })] : []),
+    Operation.accountMerge({ destination: to }),
+  ]);
   line(`returned ${fmt(xlm - r.fee)} XLM (fee ${fmt(r.fee)})`);
   line(`   tx ${txUrl(r.hash)}`);
   if (await settled(() => accountExists(deployer.publicKey()), (there) => !there)) throw new Error('the deployer still exists; its key file was kept');
   forgetKey('deployer', { dir });
   line('the deployer account is closed and its key file deleted');
+  line(`${to} now holds ${fmt(await settled(() => xlmOf(to), (x) => x !== null) ?? 0n)} XLM`);
   if (existsSync(PROOF_FILE)) {
     const proof = JSON.parse(readFileSync(PROOF_FILE, 'utf8'));
     proof.returned = { hash: r.hash, xlm: fmt(xlm - r.fee), fee: fmt(r.fee) };

@@ -130,5 +130,10 @@
     "after": "26.3251313",
     "spent": "0.2448003"
   },
-  "passed": true
+  "passed": true,
+  "returned": {
+    "hash": "5174a2dacff72a2b8e10a29143961f038111daf6d114b2a5826889d40d9c6dc0",
+    "xlm": "26.3251113",
+    "fee": "0.0000200"
+  }
 }
