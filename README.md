@@ -6,23 +6,23 @@
 [![Coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FMhiah%2FOmniSafe%2Fmain%2Fdocs%2Fcoverage.json&query=%24.lines&suffix=%25&label=contract%20coverage)](https://github.com/Mhiah/OmniSafe/actions/workflows/coverage.yml)
 [![SDK coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FMhiah%2FOmniSafe%2Fmain%2Fdocs%2Fcoverage-sdk.json&query=%24.lines&suffix=%25&label=Rust%20SDK%20coverage)](https://github.com/Mhiah/OmniSafe/actions/workflows/coverage.yml)
 
-**Move everything in a Stellar account into a post-quantum account with one
-signature. Then prove nothing was left behind.**
+**OmniSafe moves the XLM and tokens in your Stellar account into a safe that
+opens only with a quantum-safe key. You sign once. Then it checks that nothing
+was left behind.**
 
 **Try it: [omnisafe.myacxt.site](https://omnisafe.myacxt.site)** (testnet, no
 wallet needed). Press **Open the app**, then **Try it with a test account**. It
 comes with XLM and three test tokens.
 
-**Also run on mainnet, for the judges:** the same contracts moved one small
-account holding real XLM. [See the transactions](#also-run-once-on-mainnet).
+**Also run on mainnet, for the judges:** on 21 December 2026, one signature
+moved 3.31 real XLM and a test token into a safe.
+[See the transactions](#also-run-once-on-mainnet).
 
 [![OmniSafe's start screen: connect a wallet or try it with a test account. What happens: see what your account holds, make and save two keys, sign once, then close the old account.](docs/images/start-screen.png)](https://omnisafe.myacxt.site)
 
-A normal Stellar address (`G...`) is its own public key, which a large enough
-quantum computer could turn into the private key. OmniSafe moves what the
-account holds into a **safe**: a contract account that only an ML-DSA-87
-signature can spend from (CAP-87, new in Protocol 30). Then it closes the old
-account and reads the network again to check that nothing stayed there.
+The **safe** is a contract account on Stellar. Only an ML-DSA-87 signature can
+spend from it. ML-DSA is a US standard for signatures believed to be safe from
+quantum computers. Stellar contracts can check them since Protocol 30 (CAP-87).
 
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail).
 The app runs on testnet only. **Not audited.** MIT licensed.
@@ -117,8 +117,8 @@ destination, a wrong amount, a missing token, a token nobody listed, an
 approval or a call hidden inside a transfer. The web app also refuses if the
 fee could go above the most the owner was shown.
 
-The mover contract then fails the whole transaction if any listed token still
-has a balance in the old account. A move is complete or doesn't happen.
+The mover contract makes the last check. If even one listed token would stay in
+the old account, the whole transaction fails and nothing moves.
 
 You can check this without trusting our client. `omnisafe check-tx`, a separate
 Rust program, reads an unsigned move and says whether it would do anything
@@ -146,8 +146,8 @@ second. Then it checks that nothing was left behind.
 
 - **People with savings in an existing Stellar account** who want them behind a
   quantum-safe key without learning how contract accounts work.
-- **Anyone who has to show that a move was complete**, such as a small project
-  or business whose account has one key.
+- **Small projects and businesses with a one-key account** that must prove all
+  the funds moved. OmniSafe gives them a record anyone can check.
 - **Wallet and tool builders**, who can reuse the client library
   (`scripts/lib/omnisafe.mjs`) and the
   [published message formats](docs/MESSAGES.md).
@@ -157,13 +157,12 @@ quantum computer can break these keys today. Stellar says an account
 [doesn't need to migrate](https://stellar.org/blog/foundation-news/introducing-the-quantum-preparedness-plan)
 to become quantum-safe, though the
 [timing can change](https://developers.stellar.org/docs/build/quantum-readiness).
-OmniSafe is for owners who want one of these now: ML-DSA-87 on their money, a
-backup key with a recovery they can cancel or an old account emptied and closed
-for good.
+Use OmniSafe if you want a quantum-safe key now, a backup key in case you lose
+the main one or your old account closed for good.
 
-**The cost is real.** The safe has a new address (`C...`) that has to be
-updated everywhere the old one is used.
-[Some services don't support those yet](https://developers.stellar.org/docs/build/quantum-readiness).
+**Your address changes.** The safe's address starts with C, not G. You have to
+give the new one to everyone who pays you.
+[Some services don't support C addresses yet](https://developers.stellar.org/docs/build/quantum-readiness).
 
 ## How it works
 
@@ -171,8 +170,9 @@ updated everywhere the old one is used.
    tokens, so the owner adds those by contract ID.
 2. **Make two ML-DSA-87 keys**, a main key and a backup key, as 24 words each.
    They stay in memory and on the owner's paper.
-3. **Check** that every token can reach the safe and
-   [what the signature allows](#what-the-one-signature-allows).
+3. **Check before signing.** OmniSafe makes sure the safe can receive every
+   token and that
+   [your signature allows this move and nothing else](#what-the-one-signature-allows).
 4. **Move everything in one signed transaction.** The mover contract creates
    the owner's safe, then moves the full balance of every token and all the XLM
    an open account can give up.
@@ -232,7 +232,7 @@ is audited and ours is not
 | --- | --- | --- |
 | Nothing is left behind | Holds for 96 generated accounts each run, with up to 12 classic and 4 Soroban-only tokens | [Invariant test](docs/TESTING.md#the-invariant-nothing-is-left-behind) |
 | Forged signatures | 600 refused. Two independent ML-DSA libraries agree. | [Fuzz test](docs/TESTING.md#forged-signatures) |
-| A real account's ledger state | All 7 tokens move in full with the deployed mover | [Replay test](docs/TESTING.md#replayed-on-a-real-testnet-account) |
+| A copy of a real testnet account | All 7 of its tokens moved in full | [Replay test](docs/TESTING.md#replayed-on-a-real-testnet-account) |
 | Rust tests | 109: contracts 42, SDK and command line 67. 92.7% of contract lines run. | [Testing](docs/TESTING.md) |
 | JavaScript tests | 174 offline: client 56, web app 118 | [Testing](docs/TESTING.md#the-javascript-client-and-the-web-app) |
 | The live site | 3 browser tests on testnet, one of them a move interrupted by a reload | [Web app](docs/WEB-APP.md#browser-tests-on-testnet) |
@@ -282,9 +282,10 @@ What Stellar or the design doesn't allow:
   0.5 XLM for each trustline or other entry. A closing account can send that
   only to another `G...` account. In the demo, with two trustlines, it was 2.12
   XLM.
-- **Only the safe's own approval is post-quantum.** The old Ed25519 key signs
-  the move, for the last time. The `G...` account that pays the fee for each
-  later spend still signs with Ed25519, as every Stellar transaction does today.
+- **The network fee is still paid the old way.** The safe spends only with a
+  quantum-safe key. But another `G...` account pays each fee and signs with
+  today's kind of key. Your old key also signs the move itself, for the last
+  time.
 - **A Soroban-only token nobody lists is not moved.** The check can't know it
   exists.
 - **Some tokens wait for their issuer.** If an issuer must approve holders,
