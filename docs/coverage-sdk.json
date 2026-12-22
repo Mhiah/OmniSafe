@@ -1,8 +1,8 @@
 {
   "about": "Line coverage of the Rust SDK and CLI code by cargo test, measured with cargo-llvm-cov (test files excluded). Checked by .github/workflows/coverage.yml.",
-  "lines": 95.2,
-  "functions": 92,
-  "regions": 91.4,
+  "lines": 95.4,
+  "functions": 92.4,
+  "regions": 91.6,
   "files": {
     "crates/omnisafe-cli/src/lib.rs": {
       "lines": 87,
@@ -25,9 +25,9 @@
       "of": 44
     },
     "crates/omnisafe-sdk/src/chain.rs": {
-      "lines": 94.4,
-      "covered": 67,
-      "of": 71
+      "lines": 95.1,
+      "covered": 77,
+      "of": 81
     },
     "crates/omnisafe-sdk/src/client.rs": {
       "lines": 95.4,
@@ -85,8 +85,8 @@
       "of": 55
     },
     "crates/omnisafe-sdk/src/verify.rs": {
-      "lines": 95.2,
-      "covered": 197,
+      "lines": 95.7,
+      "covered": 198,
       "of": 207
     }
   }

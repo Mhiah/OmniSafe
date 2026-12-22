@@ -29,7 +29,7 @@ the safe's address and compares every amount and fee.
 | Rust tests | 42 | 118 (48 contracts, 57 SDK, 10 command line, 3 README examples) |
 | JavaScript tests | 133 | 133 |
 | Contract line coverage | 92.7% | 93.5% (more contract tests since; still measured alone) |
-| SDK and command-line line coverage | None | 95.2% (1179 of 1238 lines) |
+| SDK and command-line line coverage | None | 95.4% (1190 of 1248 lines) |
 | Rust, by size of tracked code | 17.8% (105 kB) | 36.6% (281 kB) |
 | JavaScript | 80.8% (476 kB) | 62.3% (478 kB) |
 | HTML and CSS | 1.4% (8 kB) | 1.1% (8 kB) |
