@@ -4,7 +4,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { Account, Address, Asset, Contract, Keypair, Networks, Operation, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
 import {
-  NULL_ACCOUNT, TIME_LIMIT, TxError, codeKey, contractsMissing, fund, horizon, instanceKey, ledgersLeft, lookUpTransaction, memoRequired, migratedEvents, newKey, prepareCall, prepareClassic, prepareSafeCall, read, rpcServer, safeTransferOp,
+  NULL_ACCOUNT, TIME_LIMIT, TxError, callAsSafe, cancelRecoveryOp, codeKey, contractsMissing, fund, horizon, instanceKey, ledgersLeft, lookUpTransaction, memoRequired, migratedEvents, newKey, prepareCall, prepareClassic, prepareSafeCall, read, rpcServer, safeTransferOp,
   sendAndWait, simulateReady, sourceAccount, tokenBalance, useClock, useRpcServer, walletSigner, wasmHashOf, xlmToken,
 } from '../lib/omnisafe.mjs';
 
@@ -473,32 +473,38 @@ test('preparing a call refuses a failed simulation, a needed restore and a faile
   assert.equal(await lookUpTransaction('ab'.repeat(32)), 'SUCCESS');
 });
 
+/** One call inside an authorization, with anything approved along with it in `subs`. */
+const authCall = (contract, fn, args, subs = []) => new xdr.SorobanAuthorizedInvocation({
+  function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({
+    contractAddress: new Address(contract).toScAddress(), functionName: fn, args,
+  })),
+  subInvocations: subs,
+});
+const authTransfer = (token, from, to, amount, subs) => authCall(token, 'transfer',
+  [new Address(from).toScVal(), new Address(to).toScVal(), nativeToScVal(amount, { type: 'i128' })], subs);
+
 /**
  * An authorization entry, as a simulation returns it, asking `who` to
- * approve a transfer: address credentials (V2 as Protocol 30 testnet gives
+ * approve `call`: address credentials (V2 as Protocol 30 testnet gives
  * them, or the older kind), or the source account's.
  */
-const authAsk = (who, { v2 = true } = {}) => new xdr.SorobanAuthorizationEntry({
+const authAsk = (who, call, { v2 = true } = {}) => new xdr.SorobanAuthorizationEntry({
   credentials: who === 'source'
     ? xdr.SorobanCredentials.sorobanCredentialsSourceAccount()
     : xdr.SorobanCredentials[v2 ? 'sorobanCredentialsAddressV2' : 'sorobanCredentialsAddress'](new xdr.SorobanAddressCredentials({
       address: new Address(who).toScAddress(), nonce: xdr.Int64.fromString('7'), signatureExpirationLedger: 0, signature: xdr.ScVal.scvVoid(),
     })),
-  rootInvocation: new xdr.SorobanAuthorizedInvocation({
-    function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({
-      contractAddress: new Address(xlmToken()).toScAddress(), functionName: 'transfer', args: [],
-    })),
-    subInvocations: [],
-  }),
+  rootInvocation: call,
 });
 
 test('preparing a safe call signs only the safe\'s approval with its ML-DSA-87 key, leaves the fee account to sign, and sends nothing', async () => {
   const safe = StrKey.encodeContract(new Uint8Array(32).fill(9));
   const pk = Keypair.random().publicKey();
   const key = newKey(new Uint8Array(32).fill(3));
+  const send = () => authTransfer(xlmToken(), safe, pk, 10n);
   const fake = fakeServer({ sims: [
-    { ...ok(), result: { auth: [authAsk(safe, { v2: false })], retval: xdr.ScVal.scvVoid() } }, ok(),
-    { ...ok(), result: { auth: [authAsk(safe)], retval: xdr.ScVal.scvVoid() } }, { ...ok(), minResourceFee: '90000' },
+    { ...ok(), result: { auth: [authAsk(safe, send(), { v2: false })], retval: xdr.ScVal.scvVoid() } }, ok(),
+    { ...ok(), result: { auth: [authAsk(safe, send())], retval: xdr.ScVal.scvVoid() } }, { ...ok(), minResourceFee: '90000' },
   ] });
   useRpcServer(fake);
   const op = safeTransferOp({ safe, token: xlmToken(), to: pk, amount: 10n });
@@ -524,7 +530,7 @@ test('preparing a safe call refuses approval asked of anyone but the safe, and a
   const pk = Keypair.random().publicKey();
   const other = Keypair.random().publicKey();
   const key = newKey(new Uint8Array(32).fill(3));
-  const withAuth = (...who) => ({ ...ok(), result: { auth: who.map(authAsk), retval: xdr.ScVal.scvVoid() } });
+  const withAuth = (...who) => ({ ...ok(), result: { auth: who.map((w) => authAsk(w, authTransfer(xlmToken(), safe, pk, 10n))), retval: xdr.ScVal.scvVoid() } });
   const fake = fakeServer({ sims: [withAuth(safe, other), withAuth(safe, 'source'), withAuth(), needsRestore()] });
   useRpcServer(fake);
   const op = () => safeTransferOp({ safe, token: xlmToken(), to: pk, amount: 10n });
@@ -534,6 +540,52 @@ test('preparing a safe call refuses approval asked of anyone but the safe, and a
   await assert.rejects(prepareSafeCall(pk, safe, op(), key), (e) => e.detail.restoreNeeded === true);
   assert.equal(fake.simulated.length, 4, 'never simulated with a signature');
   assert.equal(fake.sent.length, 0);
+});
+
+test('the safe signs exactly the call asked for: a token that wants anything more, or anything else, is refused before any signing', async () => {
+  const safe = StrKey.encodeContract(new Uint8Array(32).fill(9));
+  const token = StrKey.encodeContract(new Uint8Array(32).fill(66)); // a Soroban token, whose own code decides what it asks for
+  const feePayer = Keypair.random();
+  const pk = feePayer.publicKey();
+  const to = Keypair.random().publicKey();
+  const thief = Keypair.random().publicKey();
+  const key = newKey(new Uint8Array(32).fill(3));
+  const takeXlm = () => authTransfer(xlmToken(), safe, thief, 99_990_000_000n);
+  const u32 = (n) => nativeToScVal(n, { type: 'u32' });
+
+  const send = safeTransferOp({ safe, token, to, amount: 1n });
+  const stop = cancelRecoveryOp({ safe });
+  const cases = [
+    ['the safe\'s XLM as well', send, [authTransfer(token, safe, to, 1n, [takeXlm()])], /more than you asked for: transfer on C/],
+    ['a spender of its XLM', send, [authTransfer(token, safe, to, 1n, [authCall(xlmToken(), 'approve', [new Address(safe).toScVal(), new Address(thief).toScVal(), nativeToScVal(1n, { type: 'i128' }), u32(9)])])], /more than you asked for: approve on C/],
+    ['a new main key', send, [authTransfer(token, safe, to, 1n, [authCall(safe, 'rotate', [])])], /more than you asked for: rotate on C/],
+    ['its XLM, one level down', send, [authTransfer(token, safe, to, 1n, [authCall(token, 'transfer', [], [takeXlm()])])], /more than you asked for: transfer on C.*, transfer on C/],
+    ['its XLM, as a second approval', send, [authTransfer(token, safe, to, 1n), takeXlm()], /2 calls/],
+    ['its XLM instead', send, [takeXlm()], /not the call you asked for/],
+    ['another amount', send, [authTransfer(token, safe, to, 2n)], /not the call you asked for/],
+    ['another receiver', send, [authTransfer(token, safe, thief, 1n)], /not the call you asked for/],
+    ['another key change', stop, [authCall(safe, 'rotate', [])], /not the call you asked for/],
+    ['XLM with a key change', stop, [authCall(safe, 'cancel_recovery', [], [takeXlm()])], /more than you asked for: transfer on C/],
+  ];
+  for (const [what, op, calls, why] of cases) {
+    const sim = () => ({ ...ok(), result: { auth: calls.map((c) => authAsk(safe, c)), retval: xdr.ScVal.scvVoid() } });
+    // The web app's path (prepareSafeCall) and the scripts' path (callAsSafe) refuse alike.
+    const fake = fakeServer({ sims: [sim(), sim()] });
+    useRpcServer(fake);
+    for (const go of [() => prepareSafeCall(pk, safe, op, key), () => callAsSafe({ safe, op, key, feePayer })]) {
+      await assert.rejects(go(), (e) => e instanceof TxError && /^refused to sign/.test(e.message) && why.test(e.message) && e.detail.problems.length > 0, what);
+    }
+    assert.equal(fake.simulated.length, 2, `${what}: never simulated with a signature`);
+    assert.equal(fake.sent.length, 0, `${what}: nothing sent`);
+  }
+
+  // The same calls with nothing added are signed: a send of that token, and a key change.
+  for (const [op, call] of [[send, authTransfer(token, safe, to, 1n)], [stop, authCall(safe, 'cancel_recovery', [])]]) {
+    const fake = fakeServer({ sims: [{ ...ok(), result: { auth: [authAsk(safe, call)], retval: xdr.ScVal.scvVoid() } }, ok()] });
+    useRpcServer(fake);
+    assert.equal((await prepareSafeCall(pk, safe, op, key)).tx.operations[0].auth.length, 1);
+    assert.equal(fake.simulated.length, 2);
+  }
 });
 
 test('lifetime left: live entries count down, archived or missing ones are null', async () => {

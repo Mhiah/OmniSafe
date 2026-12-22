@@ -71,6 +71,14 @@ What each key can do with a safe, as the contract enforces it:
   `migrate`, plus one full transfer per asset from the old account to the
   safe. A listed Soroban token runs its own code during the move, so the
   client refuses to sign if that token asks for anything more.
+- **What the main key signs.** Sending a token from the safe also runs that
+  token's code, so a hostile one could ask the same signature to cover the
+  safe's XLM or a new main key. The safe's contract accepts whatever its main
+  key signed, so the client stops this before signing: the approval must be
+  for exactly the call that was asked for, compared byte for byte, with
+  nothing under it (`safeAuthProblems`). Key changes get the same check. A
+  token that really needs a second approval to be sent can't be sent with
+  this client.
 - **Only the safe's own authorization is post-quantum.** The transaction that
   carries it is still signed by its submitter with Ed25519, as every Stellar
   transaction is today.

@@ -922,26 +922,22 @@ export function signSafeEntry(entry, key, expiryLedger) {
  */
 export async function spendFromSafe({ safe, token, to, amount, key, feePayer, expectFailure = false, goodKey }) {
   const op = safeTransferOp({ safe, token, to, amount });
-  return callAsSafe({ op, key, feePayer, expectFailure, goodKey });
+  return callAsSafe({ safe, op, key, feePayer, expectFailure, goodKey });
 }
 
 /**
- * Prepares a contract call that only `safe` authorizes, signed for the safe
- * with the ML-DSA-87 `key`, for `source` (the fee account, often a wallet)
- * to sign and send. Nothing is signed by `source` and nothing is sent. The
- * call is simulated twice: once to learn which authorization it needs, and
- * again with the safe's signature in place, so its fee covers the safe's
- * __check_auth. Refuses (TxError) a failed simulation, one that needs a
- * restore first, and any authorization asked of anyone but the safe: the fee
- * account's signature must only pay, never approve part of the call.
- * Returns { tx, sim }.
+ * Checks what a call asks to be approved, from its simulation, before the
+ * safe's key signs. `func` is the call itself, as it will be sent. Sending a
+ * Soroban token runs that token's code with the safe's approval in effect,
+ * and a hostile token could ask the same signature to cover something else
+ * (the safe's XLM, a new main key). The safe's contract approves whatever its
+ * main key signed, so this is where that is stopped. The only thing accepted
+ * is one approval, asked of the safe, for exactly this call (same contract,
+ * function and arguments, compared byte for byte) with nothing under it.
+ * Returns the problems found; empty means the signature approves this call
+ * and nothing else. Same idea as migrateAuthProblems for the move.
  */
-export async function prepareSafeCall(source, safe, op, key) {
-  const raw = await build(source, op);
-  const rec = await simulate(raw);
-  if (rpc.Api.isSimulationRestore(rec)) throw new TxError('testnet must restore archived contract data before this call; nothing was signed', { sim: rec, restoreNeeded: true });
-  if (!rpc.Api.isSimulationSuccess(rec)) throw new TxError(`simulation failed: ${rec.error}`, rec);
-  const entries = rec.result?.auth ?? [];
+export function safeAuthProblems(entries, { safe, func }) {
   const others = entries.map((e) => {
     // Address credentials come as sorobanCredentialsAddress or, on Protocol 30
     // testnet, sorobanCredentialsAddressV2; source-account credentials would
@@ -954,8 +950,50 @@ export async function prepareSafeCall(source, safe, op, key) {
     const who = Address.fromScAddress(field(creds, 'address')).toString();
     return who === safe ? null : who;
   }).filter(Boolean);
-  if (others.length) throw new TxError(`refused to sign: the call asks for approval from ${others.join(', ')}, not only the safe`, { problems: others, sim: rec });
-  if (!entries.length) throw new TxError('refused to sign: the call asks nothing of the safe', { problems: ['no authorization'], sim: rec });
+  if (others.length) return [`the call asks for approval from ${others.join(', ')}, not only the safe`];
+  if (!entries.length) return ['the call asks nothing of the safe'];
+
+  const problems = [];
+  if (entries.length > 1) problems.push(`the safe would approve ${entries.length} calls, not one`);
+  const name = (c) => `${c.fn ?? c.kind} on ${c.contract ?? '?'}`;
+  const under = (c) => c.subs.flatMap((x) => [name(x), ...under(x)]);
+  const want = field(func, 'invokeContract').toXDR('base64');
+  for (const e of entries) {
+    const inv = field(e, 'rootInvocation');
+    const root = decodeInvocation(inv);
+    if (root.kind !== 'call' || field(field(inv, 'function'), 'contractFn').toXDR('base64') !== want) {
+      problems.push(`the safe would approve ${name(root)}, which is not the call you asked for`);
+    }
+    if (root.subs.length) problems.push(`the contract being called wants more than you asked for: ${under(root).join(', ')}`);
+  }
+  return problems;
+}
+
+/** Throws unless `sim` asks exactly one thing: the safe's approval of `func` and nothing else. Returns the entries to sign. */
+function safeEntries(sim, safe, func) {
+  const entries = sim.result?.auth ?? [];
+  const problems = safeAuthProblems(entries, { safe, func });
+  if (problems.length) throw new TxError(`refused to sign: ${problems.join('; ')}`, { problems, sim });
+  return entries;
+}
+
+/**
+ * Prepares a contract call that only `safe` authorizes, signed for the safe
+ * with the ML-DSA-87 `key`, for `source` (the fee account, often a wallet)
+ * to sign and send. Nothing is signed by `source` and nothing is sent. The
+ * call is simulated twice: once to learn which authorization it needs, and
+ * again with the safe's signature in place, so its fee covers the safe's
+ * __check_auth. Refuses (TxError) a failed simulation, one that needs a
+ * restore first, and any authorization beyond the safe's approval of exactly
+ * this call (`safeAuthProblems`): the fee account's signature must only pay.
+ * Returns { tx, sim }.
+ */
+export async function prepareSafeCall(source, safe, op, key) {
+  const raw = await build(source, op);
+  const rec = await simulate(raw);
+  if (rpc.Api.isSimulationRestore(rec)) throw new TxError('testnet must restore archived contract data before this call; nothing was signed', { sim: rec, restoreNeeded: true });
+  if (!rpc.Api.isSimulationSuccess(rec)) throw new TxError(`simulation failed: ${rec.error}`, rec);
+  const entries = safeEntries(rec, safe, raw.operations[0].func);
   const expiry = (await rpcServer.getLatestLedger()).sequence + 100;
   const auth = await Promise.all(entries.map((e) => signSafeEntry(e, key, expiry)));
   const signed = await build(source, Operation.invokeHostFunction({ func: raw.operations[0].func, auth }));
@@ -972,16 +1010,18 @@ export const safeTransferOp = ({ safe, token, to, amount }) => new Contract(toke
 /**
  * Submits any contract call that needs the safe's authorization (a spend, or
  * the safe's own `rotate`, `start_backup_change`, `cancel_recovery`), signed
- * with the ML-DSA-87 `key`. Same options as `spendFromSafe`.
+ * with the ML-DSA-87 `key`. Same options as `spendFromSafe`. Refuses, before
+ * any signing, anything beyond the safe's approval of exactly this call
+ * (`safeAuthProblems`).
  */
-export async function callAsSafe({ op, key, feePayer, expectFailure = false, goodKey }) {
+export async function callAsSafe({ safe, op, key, feePayer, expectFailure = false, goodKey }) {
   // 1. Record which authorization the safe must give (restoring archived
   //    entries first if the network asks, paid by `feePayer`).
   const { raw, sim: rec } = await simulateReady(feePayer, () => build(feePayer.publicKey(), op));
   if (!rpc.Api.isSimulationSuccess(rec)) throw new TxError(`simulation failed: ${rec.error}`, rec);
   const expiry = (await rpcServer.getLatestLedger()).sequence + 100;
-  const entries = rec.result.auth;
   const func = raw.operations[0].func;
+  const entries = safeEntries(rec, safe, func);
   const withAuth = async (auth) => build(feePayer.publicKey(), Operation.invokeHostFunction({ func, auth }));
   // 2. Sign with ML-DSA-87 and simulate again, so the fee covers __check_auth.
   const sizing = await Promise.all(entries.map((e) => signSafeEntry(e, expectFailure ? goodKey : key, expiry)));
@@ -1090,7 +1130,7 @@ export const rotateOp = ({ safe, newKey, nonce }) => new Contract(safe).call(
 /** Replaces the main key at once. Approved by the current main key; `newKey` signs too. */
 export async function rotateMain({ safe, main, newKey, feePayer }) {
   const { nonce } = await safeState(safe, feePayer.publicKey());
-  return callAsSafe({ op: rotateOp({ safe, newKey, nonce }), key: main, feePayer });
+  return callAsSafe({ safe, op: rotateOp({ safe, newKey, nonce }), key: main, feePayer });
 }
 
 // The safe's key-change calls, built at its current `nonce` (from
@@ -1129,7 +1169,7 @@ export const noApprovalAsked = (sim) => ((sim.result?.auth ?? []).length ? ['the
 /** Starts a time-locked backup change. Approved by the main key; `newBackup` signs too. */
 export async function startBackupChange({ safe, main, newBackup, feePayer }) {
   const { nonce } = await safeState(safe, feePayer.publicKey());
-  return callAsSafe({ op: startBackupChangeOp({ safe, newKey: newBackup, nonce }), key: main, feePayer });
+  return callAsSafe({ safe, op: startBackupChangeOp({ safe, newKey: newBackup, nonce }), key: main, feePayer });
 }
 
 /** Cancels a pending backup change. Signed by the current backup key; anyone can send it. */
@@ -1149,7 +1189,7 @@ export async function startRecovery({ safe, backup, newMain, feePayer }) {
 }
 
 /** Cancels a pending recovery. Approved by the main key. */
-export const cancelRecovery = ({ safe, main, feePayer }) => callAsSafe({ op: cancelRecoveryOp({ safe }), key: main, feePayer });
+export const cancelRecovery = ({ safe, main, feePayer }) => callAsSafe({ safe, op: cancelRecoveryOp({ safe }), key: main, feePayer });
 
 /** Finishes a recovery once its delay is over. Anyone can send it. */
 export const finishRecovery = ({ safe, feePayer }) => invoke(feePayer, finishRecoveryOp({ safe }));
