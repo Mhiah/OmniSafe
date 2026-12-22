@@ -127,17 +127,20 @@ refuses every one ([Testing](docs/TESTING.md#the-rust-sdk-and-command-line)).
 
 ## The problem
 
-An account's public key is visible from the day it is made. That's safe today,
-but it is what a quantum computer would need.
+Your Stellar address is your public key, so anyone can see it. A large enough
+quantum computer could use it to work out your private key, then take everything
+in your account. No computer can do that today.
 
-Stellar plans a fix for existing accounts: its
-[latest update](https://stellar.org/blog/foundation-news/stellars-quantum-preparedness-update)
-aims for Q1 2027, when a `G...` account could add a quantum-safe signer without
-moving. Until that ships, the only way to put money you already have behind a
-quantum-safe key is to move it into a contract account. By hand, that means
-making an ML-DSA key, deploying a contract, moving every asset one by one,
-keeping XLM back for fees and closing the account. Miss a step and money stays
-on the exposed key.
+Stellar [aims to let existing accounts add a quantum-safe key](https://stellar.org/blog/foundation-news/stellars-quantum-preparedness-update)
+in early 2027. Until then, the only way to protect money you already hold is to
+move it into a contract account that accepts only a quantum-safe key.
+
+By hand, that means making the key, deploying the contract, moving every token
+one by one and closing the old account. Miss one token and it stays behind on
+the old key.
+
+OmniSafe moves everything with one signature and closes the old account with a
+second. Then it checks that nothing was left behind.
 
 ## Who it's for
 
