@@ -6,8 +6,9 @@
 use crate::{crypto, network, AccountAddress, ClassicAsset, Error, Hash32, Result};
 use serde_json::Value;
 use stellar_xdr::{
-    AccountMergeResult, LedgerEntryChange, LedgerEntryChanges, LedgerEntryData, Limits, OperationBody, OperationResult,
-    OperationResultTr, ReadXdr, Transaction, TransactionEnvelope, TransactionResult, TransactionResultResult,
+    AccountMergeResult, DecoratedSignature, FeeBumpTransactionInnerTx, LedgerEntryChange, LedgerEntryChanges, LedgerEntryData,
+    Limits, OperationBody, OperationResult, OperationResultTr, ReadXdr, Transaction, TransactionEnvelope, TransactionResult,
+    TransactionResultResult, TransactionV1Envelope,
 };
 
 #[derive(Clone, Debug)]
@@ -60,12 +61,17 @@ impl ChainTx {
         Ok(tx)
     }
 
-    /// The transaction itself; `None` for fee bumps and the old v0 form,
-    /// which OmniSafe never makes.
+    /// The transaction itself. A move whose fee is too large for its 32-bit
+    /// field comes inside a fee bump, which its own sender pays for; `None`
+    /// for one that anyone else pays for, and for the old v0 form.
     pub fn tx(&self) -> Option<&Transaction> {
         match &self.envelope {
             TransactionEnvelope::Tx(e) => Some(&e.tx),
-            _ => None,
+            TransactionEnvelope::TxFeeBump(b) => {
+                let FeeBumpTransactionInnerTx::Tx(e) = &b.tx.inner_tx;
+                (b.tx.fee_source == e.tx.source_account).then_some(&e.tx)
+            }
+            TransactionEnvelope::TxV0(_) => None,
         }
     }
 
@@ -73,13 +79,19 @@ impl ChainTx {
         AccountAddress::from_source(&self.tx()?.source_account)
     }
 
-    /// Whether the sender's own wallet signature is on it.
+    /// Whether the sender's own wallet signature is on it: on both the
+    /// transaction and the fee bump, if it is inside one.
     pub fn signed_by_sender(&self) -> bool {
-        match (&self.envelope, self.sender()) {
-            (TransactionEnvelope::Tx(e), Some(who)) => {
-                e.signatures.iter().any(|s| crypto::account_signed(who, self.hash, s.signature.0.as_slice()))
+        let Some(who) = self.sender() else { return false };
+        let on = |hash, by: &[DecoratedSignature]| by.iter().any(|s| crypto::account_signed(who, hash, s.signature.0.as_slice()));
+        match &self.envelope {
+            TransactionEnvelope::Tx(e) => on(self.hash, &e.signatures),
+            TransactionEnvelope::TxFeeBump(b) => {
+                let FeeBumpTransactionInnerTx::Tx(e) = &b.tx.inner_tx;
+                let inner = TransactionEnvelope::Tx(e.clone()).hash(network::id().0).map(Hash32);
+                on(self.hash, &b.signatures) && inner.is_ok_and(|h| on(h, &e.signatures))
             }
-            _ => false,
+            TransactionEnvelope::TxV0(_) => false,
         }
     }
 
@@ -91,7 +103,7 @@ impl ChainTx {
     /// Reads it as OmniSafe's closing transaction: remove every trustline,
     /// then merge the account. `Err` says what else it does.
     pub fn close(&self) -> core::result::Result<Close, String> {
-        let tx = self.tx().ok_or("it is not a plain transaction")?;
+        let TransactionEnvelope::Tx(TransactionV1Envelope { tx, .. }) = &self.envelope else { return Err("it is not a plain transaction".into()) };
         let Some((last, trust)) = tx.operations.as_slice().split_last() else { return Err("it has no operations".into()) };
         if tx.operations.iter().any(|o| o.source_account.as_ref().is_some_and(|s| *s != tx.source_account)) {
             return Err("an operation runs as another account".into());

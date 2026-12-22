@@ -7,6 +7,7 @@ builder's own runs, on one computer in Lagos.
 - [Results](#results)
 - [The run that failed](#the-run-that-failed)
 - [Why the fees are so high](#why-the-fees-are-so-high)
+- [Keeping it working if fees rise](#keeping-it-working-if-fees-rise)
 - [From a fresh clone](#from-a-fresh-clone)
 - [Run it yourself](#run-it-yourself)
 
@@ -71,10 +72,35 @@ Testnet passed its target that morning:
 On mainnet the move cost [0.16 XLM](../README.md#also-run-once-on-mainnet) the
 day before.
 
-**What it means for trying OmniSafe:** a test account gets 10,000 test XLM, so
-moves still work. If testnet kept filling up, the fee could pass what a test
-account holds. The app shows the most a move can cost before you sign and
-refuses to go above it.
+The app shows the most a move can cost before you sign and refuses to go above
+it.
+
+## Keeping it working if fees rise
+
+If testnet keeps filling up, two limits come into reach:
+
+1. **429.5 XLM.** A Stellar transaction can't declare a higher fee than that,
+   and a move must declare the most it could cost. The largest moves above
+   already declared 349 XLM.
+2. **10,000 XLM.** That is all Friendbot gives a new account.
+
+So "Try it with a test account" and `npm run demo` now go past the first limit:
+the same account wraps the signed transaction in a
+[fee bump](https://developers.stellar.org/docs/build/guides/transactions/fee-bump-transactions),
+which has room for a larger fee, and pays for it as before. When fees come near
+the second, "Try it" adds the XLM of more Friendbot accounts, up to 10 in all.
+At lower prices nothing changes.
+
+**Tested on testnet:** the app was told that storage cost 30 times more than it
+did. The test account got 19,999.99995 XLM, and its move could have cost 672.5
+XLM. Testnet took it, charged the real price of 210.9 XLM and nothing was left
+behind ([move](https://stellar.expert/explorer/testnet/tx/0bc790370f33f5dc09ad5db5744d1e9471039fd832b912e8c42555238b14d2a1),
+[record](evidence/wrapped-move-2026-12-22.json)). The Rust checker recomputed
+that record and all 21 checks held.
+
+**The limit that stays:** with your own wallet, a move that could cost more than
+429.5 XLM is stopped before you sign, and the page says why. Wrapping it would
+mean a second signature, which hasn't been tried with a real wallet.
 
 ## From a fresh clone
 

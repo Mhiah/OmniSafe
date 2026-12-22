@@ -161,7 +161,7 @@ contracts. What they don't reach is mostly text for rare answers.
 
 ### The JavaScript client and the web app
 
-`npm test` runs 180 offline tests: 60 of the JavaScript client and 120 of the web app's step flow, key handling, wallet connection, holdings view, review, signing, close, check, safe, security headers, site files and desktop layout (`npm run test:web` runs only those 120). The client tests cover:
+`npm test` runs 186 offline tests: 66 of the JavaScript client and 120 of the web app's step flow, key handling, wallet connection, holdings view, review, signing, close, check, safe, security headers, site files and desktop layout (`npm run test:web` runs only those 120). The client tests cover:
 - Keys made from all 25 of NIST's ML-DSA-87 key generation vectors match exactly.
 - ML-DSA-87 key and signature sizes, the `omnisafe/v1` context, a flipped bit failing, and the signed messages (setup, rotate, backup change and its cancel) matching the same vectors the Rust tests check.
 - The safe's `rotate` call (`rotateOp`, used to replace the main key) carries exactly the new key and its signature, which is valid at the safe's current nonce and at no other. The backup change and recovery calls (start, stop, finish) carry exactly the keys and signatures the safe checks, at its nonce: a stop is signed over the waiting key's fingerprint, and a recovery by both the backup key and the new key; a call that should ask no approval is refused if it asks the fee account for one.
@@ -178,6 +178,7 @@ contracts. What they don't reach is mostly text for rare answers.
 - Building a transaction reads its source account first. That read is asked again, up to 4 times, when RPC wrongly says "Account not found" (seen on testnet on 2026-12-17 for a funded account) or gives no answer. If RPC still denies the account, Horizon is asked too, and if Horizon has it, or can't be asked, RPC is asked for about a minute more (on 2026-12-19 it denied a funded account for longer than 4 tries take). The time limit for signing starts only once the account is found. Nothing is signed or sent meanwhile, an account that really doesn't exist still fails, and any other answer is not retried.
 - The [migration record](RESULTS.md#migration-records): a complete move says nothing was left behind; one unit of a token left at the old address, a token short in the safe, an old account still open, or XLM off by one stroop each makes it say no; a failed check elsewhere in the run is kept; a secret key or a bad hash can't go into a record.
 - The mainnet part of `npm run verify` (`scripts/lib/mainnet-check.mjs`): the published record of the mainnet run passes only when the chain agrees with it. Fifteen disagreements are each refused, among them other code at the mover's address, a missing transaction, a refused spend that succeeded, a different fee, a second signature, a hidden call, a token or XLM amount off by one unit and an old account that still exists. On 2026-12-22 eight falsified copies of the record were also checked against mainnet itself and all eight were refused.
+- A fee too large for a transaction to declare (over 429.4967295 XLM) goes in a fee bump that the same account signs and pays; one stroop less doesn't. The most it could cost is what is shown and checked, the time limit is the wrapped transaction's, a wallet is still asked only once, and [a real wrapped move](../crates/omnisafe-sdk/tests/fixtures/wrapped-move.json) is read back after a reload, but not one that someone else paid for. A test account gets more Friendbot accounts' XLM only when storage costs that much, and still works if the price can't be read or an extra account fails.
 - The table in [Benchmarks](BENCHMARKS.md) is exactly what its evidence file gives, and every failed run's reason is on the page.
 
 The web app tests (`web/test/`) cover:
@@ -208,8 +209,8 @@ can reach the safe.
 [tokens that need the issuer's approval](RESULTS.md#tokens-that-need-the-issuers-approval).
 `npm run browser-proof` runs 18 in a web page, testnet move included
 ([Run it in a browser](VERIFY.md#run-the-client-in-a-browser)).
-`npm run e2e:web` drives the web app itself through the whole journey, and
-through an interrupted one, on testnet in a headless browser ([Build and test](VERIFY.md#build-and-test)).
+`npm run e2e:web` drives the web app itself through the whole journey,
+through an interrupted one and through one at a very high fee, on testnet in a headless browser ([Build and test](VERIFY.md#build-and-test)).
 
 GitHub runs the builds, all the offline tests and the coverage measurement on
 every push (the badges at the top of the README). The Build workflow also checks the contracts it

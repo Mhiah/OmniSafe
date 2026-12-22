@@ -1,0 +1,82 @@
+{
+  "schema": "omnisafe-migration-record/1",
+  "network": "testnet",
+  "startedAt": "2026-12-22T12:38:31.413Z",
+  "finishedAt": "2026-12-22T12:38:49.274Z",
+  "source": {
+    "tool": "web app",
+    "repo": "github:Mhiah/OmniSafe"
+  },
+  "deployment": {
+    "mover": "CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A",
+    "safeWasmHash": "7a420eb16eb7b58d939503c18720013f3d39f71ac77a017bcfb7f1262b3da095",
+    "moverWasmHash": "eec90f2141f54be7d00ccea4fe7cd5501620318f502efaa9ab371d310397a031",
+    "release": "v0.1.0"
+  },
+  "oldAccount": "GDQDNVSZILKWV5TAGXOBJ4OK3PUF6KB2ZLCJPQJE76T46IAJRXTIZY7U",
+  "safe": "CCHFKX2MBXKNKFKP4CGJF6NYAA753Q7XYL5IIXYPTHZGZLB6LTN6NWYR",
+  "assets": [
+    {
+      "code": "TEUR",
+      "kind": "classic",
+      "contract": "CCEUX5MZGORPK4UQ5EZ4XGA3LTR5ROXYVHQKHSED5WSBWOQLKLKBZ44V",
+      "before": "900000000",
+      "inSafe": "900000000",
+      "leftInOldAccount": "0",
+      "allMoved": true
+    },
+    {
+      "code": "TUSD",
+      "kind": "classic",
+      "contract": "CAEJGVETSUYGQQRCYB26F4FCKMBRDJTKKQR5WTDE43IZHC7LHUGA2JJB",
+      "before": "2500000000",
+      "inSafe": "2500000000",
+      "leftInOldAccount": "0",
+      "allMoved": true
+    },
+    {
+      "code": "DSOR",
+      "kind": "soroban",
+      "contract": "CDVBCAH4VDVK7OWW4AZ26RTJACOWZGPA3R5U46EGCFTFHDOVOBEEFMCR",
+      "before": "12345678901",
+      "inSafe": "12345678901",
+      "leftInOldAccount": "0",
+      "allMoved": true
+    }
+  ],
+  "xlm": {
+    "before": "199999999500",
+    "movedToSafe": "193254428127",
+    "inSafeAfterMove": "193254428127",
+    "moveFee": "2109107621",
+    "sentAtClose": "4636463452",
+    "sentAtCloseTo": "GAIH3ULLFQ4DGSECF2AR555KZ4KNDGEKN4AFI4SU2M7B43MGK3QJZNSR",
+    "closeFee": "300",
+    "accountedFor": "199999999500"
+  },
+  "transactions": {
+    "move": {
+      "hash": "0bc790370f33f5dc09ad5db5744d1e9471039fd832b912e8c42555238b14d2a1",
+      "url": "https://stellar.expert/explorer/testnet/tx/0bc790370f33f5dc09ad5db5744d1e9471039fd832b912e8c42555238b14d2a1"
+    },
+    "close": {
+      "hash": "c0fbf1d6dad04a9beb18411f48a83f13dcb738cc4a3c046d93db9ffa387699fc",
+      "url": "https://stellar.expert/explorer/testnet/tx/c0fbf1d6dad04a9beb18411f48a83f13dcb738cc4a3c046d93db9ffa387699fc"
+    }
+  },
+  "nothingLeftBehind": {
+    "pass": true,
+    "oldAccountClosed": true,
+    "everyAssetMoved": true,
+    "xlmInSafe": true,
+    "everyXlmAccountedFor": true
+  },
+  "checks": [
+    {
+      "check": "the one signature authorized only the move, checked against testnet's simulation before the wallet was asked",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "allChecksPassed": true
+}

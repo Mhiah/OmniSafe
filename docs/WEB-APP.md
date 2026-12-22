@@ -118,6 +118,13 @@ all: one for the move and one for the close. On 2026-12-21 the move was
 and the close
 [9b35ac…](https://stellar.expert/explorer/testnet/tx/9b35ac0b346b6432a6507c1d5bfb3a3148112a89aeb6e401d6017c2ffce600c8).
 
+Two more ([`web/e2e/high-fees.spec.mjs`](../web/e2e/high-fees.spec.mjs)) tell the
+page that testnet storage costs far more than it does, while everything it sends
+is real. The test account gets more test XLM, and a move that could cost more
+than a transaction can declare goes through and leaves nothing behind. With a
+wallet, the same fee is explained before anything is signed
+([why](BENCHMARKS.md#keeping-it-working-if-fees-rise)).
+
 The keys are throwaway testnet keys. Their words are typed into the page
 without appearing in step names or logs, and the tests save no traces,
 screenshots, videos or page snapshots. The first journey, then shorter, took
@@ -131,7 +138,7 @@ workflow) and before every release, not on every push.
 
 ```bash
 npx playwright install --with-deps --only-shell chromium   # once
-npm run e2e:web          # about 2 minutes
+npm run e2e:web          # 3 to 5 minutes
 ```
 
 ## The page's security

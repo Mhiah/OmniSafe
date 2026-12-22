@@ -26,7 +26,7 @@ the safe's address and compares every amount and fee.
 | Recheck a published record | Old account closed, old address empty, move found on-chain | Also every amount, fee, signature and the safe's address (62 checks over 3 records) |
 | Machine-readable report | None | `--json`, schema `omnisafe-verification-report/1` |
 | `npm run verify` | 16 claims | 18 claims |
-| Rust tests | 42 | 115 (48 contracts, 54 SDK, 10 command line, 3 README examples) |
+| Rust tests | 42 | 118 (48 contracts, 57 SDK, 10 command line, 3 README examples) |
 | JavaScript tests | 133 | 133 |
 | Contract line coverage | 92.7% | 93.5% (more contract tests since; still measured alone) |
 | SDK and command-line line coverage | None | 95.2% (1179 of 1238 lines) |
@@ -73,5 +73,8 @@ soroban-sdk's test tools; one of them is also used by the new crates.
   what an account holds now. It recomputes hashes and signatures, so they
   can't invent a move.
 - A Soroban-only token's balance is whatever its own contract says.
+- `check-tx` refuses a move that could cost more than 5 XLM. While testnet's
+  storage price is [as high as on 2026-12-22](BENCHMARKS.md#why-the-fees-are-so-high),
+  it refuses every move there for that reason. Checking a finished move is not affected.
 - It was written by the same developer as the rest. It is separate code, not
   an independent review.

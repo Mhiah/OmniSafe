@@ -56,7 +56,7 @@ On testnet, with throwaway accounts only:
 
 ```bash
 npm run demo             # the whole move, with a check after each step
-npm run e2e:web          # the web app's journey in headless Chromium, about 3 minutes
+npm run e2e:web          # the web app's journey in headless Chromium, 3 to 5 minutes
 ```
 
 `npm run e2e:web` needs

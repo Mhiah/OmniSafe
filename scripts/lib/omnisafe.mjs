@@ -3,7 +3,7 @@
 // and close the old account. Used by scripts/demo.mjs and the web app.
 import {
   Account, Address, Asset, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, SorobanDataBuilder, StrKey,
-  TransactionBuilder, authorizeEntry, nativeToScVal, rpc, scValToNative, xdr,
+  Transaction, TransactionBuilder, authorizeEntry, nativeToScVal, rpc, scValToNative, xdr,
 } from '@stellar/stellar-sdk';
 import { ml_dsa87 } from '@noble/post-quantum/ml-dsa.js';
 import { sha256 } from '@noble/hashes/sha2.js';
@@ -133,8 +133,50 @@ export const walletSigner = (publicKey, signXdr) => ({
 async function signWith(signer, tx) {
   if (typeof signer.signTransaction === 'function') return signer.signTransaction(tx);
   tx.sign(signer);
-  return tx;
+  return needsWrapper(tx) ? signWith(signer, wrap(signer.publicKey(), tx)) : tx;
 }
+
+// A transaction keeps its fee in 32 bits, so it can declare at most 429.4967295
+// XLM, and a contract call must declare the most it could cost. Testnet's
+// storage price took a move near that on 2026-12-22 (docs/BENCHMARKS.md). A fee
+// bump, a second envelope around the signed transaction, has room for more. The
+// same account pays, so what a move costs and where it comes from don't change.
+
+/** The most a transaction can declare as its fee without a fee bump, in stroops. */
+export const MAX_PLAIN_FEE = 4_294_967_295n;
+const resourceFeeOf = (tx) => {
+  const ext = tx.innerTransaction ? null : tx.toEnvelope().value.tx.ext;
+  return ext?.type === 'sorobanData' ? BigInt(ext.value.resourceFee) : 0n;
+};
+/** Whether `tx` was assembled for more than it can declare itself: the network refuses it without its wrapper. */
+const needsWrapper = (tx) => resourceFeeOf(tx) > BigInt(tx.fee ?? 0);
+const wrap = (payer, signed) => TransactionBuilder.buildFeeBumpTransaction(payer, inclusionFee(), signed, network.passphrase);
+/** The most `tx` can charge, in stroops, counting the wrapper it needs. */
+export const mostItCosts = (tx) => (needsWrapper(tx) ? resourceFeeOf(tx) + 2n * BigInt(inclusionFee()) : BigInt(tx.fee));
+
+/** The transaction ready to sign: `raw` with the fee and data its simulation gave. */
+function assemble(raw, sim) {
+  const data = sim.transactionData.build();
+  const resourceFee = BigInt(data.resourceFee);
+  if (BigInt(raw.fee) + resourceFee <= MAX_PLAIN_FEE) return rpc.assembleTransaction(raw, sim).build();
+  const small = new SorobanDataBuilder(data).setResourceFee('0');
+  const envelope = rpc.assembleTransaction(raw, { ...sim, transactionData: small }).build().toEnvelope();
+  envelope.value.tx.ext.value.resourceFee = resourceFee;
+  return new Transaction(envelope, network.passphrase);
+}
+
+/**
+ * A signer that also signs the wrapper when a fee is too large for the
+ * transaction itself. Only for the web app's test account, whose key signs
+ * twice without asking anyone: a wallet would have to ask its user twice.
+ */
+export const paysLargeFees = (signer) => ({
+  publicKey: signer.publicKey,
+  signTransaction: async (tx) => {
+    const signed = await signer.signTransaction(tx);
+    return needsWrapper(signed) ? signer.signTransaction(wrap(signer.publicKey(), signed)) : signed;
+  },
+});
 
 /**
  * The account a transaction is built from, for its sequence number. This is a
@@ -252,6 +294,7 @@ export const useClock = (c) => { clock = c; };
  * `notApplied: true`: it was never accepted, so nothing happened.
  */
 export async function sendAndWait(tx, { attempts = 60 } = {}) {
+  const inner = tx.innerTransaction ?? tx; // the account, sequence number and time limit are the wrapped one's
   let sent = await rpcServer.sendTransaction(tx);
   // A server still behind our last transaction calls the next one's sequence
   // number wrong. The same signed transaction is offered again: it can only
@@ -268,7 +311,7 @@ export async function sendAndWait(tx, { attempts = 60 } = {}) {
   // PENDING, or DUPLICATE (already accepted earlier): wait for it.
   let res = await rpcServer.pollTransaction(hash, { attempts, sleepStrategy: () => 1000 });
   if (res.status === 'NOT_FOUND') {
-    const maxTime = Number(tx.timeBounds?.maxTime ?? 0);
+    const maxTime = Number(inner.timeBounds?.maxTime ?? 0);
     if (!maxTime) throw new TxError(`no answer for ${hash} and it has no time limit: look it up before sending again`, { hash, status: 'UNKNOWN' });
     for (let i = 0; ; i++) {
       const look = await lookUp(hash, maxTime);
@@ -280,7 +323,7 @@ export async function sendAndWait(tx, { attempts = 60 } = {}) {
     }
   }
   sawLedger(res);
-  landed.set(tx.source, BigInt(tx.sequence));
+  landed.set(inner.source, BigInt(inner.sequence));
   return { hash, status: res.status, res, envelopeBytes };
 }
 
@@ -327,7 +370,7 @@ export async function invoke(signer, op, { checkSimulation } = {}) {
   if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`simulation failed: ${sim.error}`, sim);
   const problems = checkSimulation ? checkSimulation(sim) : [];
   if (problems.length) throw new TxError(`refused to sign: ${problems.join('; ')}`, { problems, sim });
-  const tx = await signWith(signer, rpc.assembleTransaction(raw, sim).build());
+  const tx = await signWith(signer, assemble(raw, sim));
   const out = await sendAndWait(tx);
   requireSuccess('transaction', out);
   return { hash: out.hash, fee: await chargedFee(out.hash), declaredFee: BigInt(tx.fee), envelopeBytes: out.envelopeBytes, returnValue: out.res.returnValue, sim, restored };
@@ -348,8 +391,9 @@ export async function prepareCall(source, op, { checkSimulation, maxFee = null }
   if (rpc.Api.isSimulationRestore(sim)) throw new TxError('testnet must restore archived contract data before this call; nothing was signed', { sim, restoreNeeded: true });
   if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`simulation failed: ${sim.error}`, sim);
   const problems = checkSimulation ? [...checkSimulation(sim)] : [];
-  const tx = rpc.assembleTransaction(raw, sim).build();
-  if (maxFee !== null && BigInt(tx.fee) > BigInt(maxFee)) problems.push(`the fee could now reach ${fmt(BigInt(tx.fee))} XLM, more than the ${fmt(BigInt(maxFee))} XLM you were shown`);
+  const tx = assemble(raw, sim);
+  const most = mostItCosts(tx);
+  if (maxFee !== null && most > BigInt(maxFee)) problems.push(`the fee could now reach ${fmt(most)} XLM, more than the ${fmt(BigInt(maxFee))} XLM you were shown`);
   if (problems.length) throw new TxError(`refused to sign: ${problems.join('; ')}`, { problems, sim });
   return { tx, sim };
 }
@@ -475,6 +519,63 @@ export async function fund(publicKey, tries = 3) {
 }
 
 /**
+ * What the network charges to store 1 KB, in stroops per rent period, and what
+ * it depends on. It rises gently until the network stores its target, then
+ * steeply (CAP-66). Same sums as stellar-core.
+ */
+export async function storagePrice() {
+  const plain = (x) => JSON.parse(JSON.stringify(x, (k, v) => (typeof v === 'bigint' ? v.toString() : v))).config_setting;
+  const get = async (id) => plain((await rpcServer.getLedgerEntries(xdr.LedgerKey.configSetting(new xdr.LedgerKeyConfigSetting({ configSettingId: xdr.ConfigSettingId[id] })))).entries[0].val);
+  const [cost, state] = await Promise.all([get('configSettingContractLedgerCostV0'), get('configSettingLiveSorobanStateSizeWindow')]);
+  const c = cost.contract_ledger_cost_v0;
+  const sizes = state.live_soroban_state_size_window.map(BigInt);
+  const stored = sizes.reduce((a, b) => a + b, 0n) / BigInt(sizes.length);
+  const [target, low, high] = [c.soroban_state_target_size_bytes, c.rent_fee1_kb_soroban_state_size_low, c.rent_fee1_kb_soroban_state_size_high].map(BigInt);
+  const up = (a, b) => (a + b - 1n) / b;
+  const price = stored < target ? up((high - low) * stored, target) + low
+    : high + up((high - low) * (stored - target), target) * BigInt(c.soroban_state_rent_fee_growth_factor);
+  return { stroopsPerKb: Number(price > 1000n ? price : 1000n), storedBytes: Number(stored), targetBytes: Number(target) };
+}
+
+/**
+ * The most each kind of test account declares in fees, in stroops, for every
+ * stroop of the storage price. Measured on testnet on 2026-12-22: a move with
+ * three tokens declared 200.8 XLM at 1,285,000; making a Soroban token, 99 XLM
+ * at 1,464,581; creating two classic tokens' contracts, 16 XLM.
+ */
+export const FEE_NEED = { move: 1_563n, helper: 676n, issuer: 110n };
+
+/**
+ * How many Friendbot accounts' worth of test XLM (10,000 each) an account
+ * needs: twice its fees at today's price, since it can rise before they are
+ * paid, plus 100 XLM. One, unless testnet's storage price is about 20 times
+ * what it was on 2026-12-22. Never more than 10.
+ */
+export function friendbotAccounts(need, stroopsPerKb) {
+  const each = 9_999n * STROOPS;
+  const total = need * BigInt(stroopsPerKb) * 2n + 100n * STROOPS;
+  return Math.min(10, Number((total + each - 1n) / each));
+}
+
+/**
+ * Funds a new testnet account with enough for its fees: from Friendbot, and,
+ * when storage costs that much, with the XLM of more Friendbot accounts merged
+ * into it. If the price can't be read, or an extra account fails, it goes on
+ * with what it has.
+ */
+export async function fundEnough(publicKey, need = FEE_NEED.move) {
+  const [accounts] = await Promise.all([
+    storagePrice().then((p) => friendbotAccounts(need, p.stroopsPerKb), () => 1),
+    fund(publicKey),
+  ]);
+  await Promise.allSettled(Array.from({ length: accounts - 1 }, async () => {
+    const extra = Keypair.random();
+    await fund(extra.publicKey());
+    await classic(extra, [Operation.accountMerge({ destination: publicKey })]);
+  }));
+}
+
+/**
  * Simulates a read, or a transaction about to be signed. Simulating never moves
  * anything, so if the connection drops before any answer arrives, or the server
  * says it was too busy to look, it is safe to ask again (up to
@@ -588,7 +689,7 @@ export async function extendEntries(signer, keys, ledgers) {
   const sim = await simulate(raw);
   if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`extend simulation failed: ${sim.error}`, sim);
   if (rpc.Api.isSimulationRestore(sim)) throw new TxError('an entry is archived: restore it before extending', sim);
-  const tx = await signWith(signer, rpc.assembleTransaction(raw, sim).build());
+  const tx = await signWith(signer, assemble(raw, sim));
   const out = await sendAndWait(tx);
   requireSuccess('extend', out);
   return { hash: out.hash, fee: await chargedFee(out.hash), extendTo };
@@ -854,7 +955,9 @@ export function migrateAuthProblems(entries, { mover, owner, safe, amounts, xlmA
  * `problems` is migrateAuthProblems for that same signature.
  */
 export function moveFromRecord(t, { mover, owner, safe }) {
-  const tx = TransactionBuilder.fromXDR(t.envelope_xdr, network.passphrase);
+  const sent = TransactionBuilder.fromXDR(t.envelope_xdr, network.passphrase);
+  // Wrapped only when its fee was too large for it, and then the old account pays for the wrapper too.
+  const tx = sent.innerTransaction && sent.feeSource === owner ? sent.innerTransaction : sent;
   const auth = tx.operations?.length === 1 ? tx.operations[0].auth ?? [] : [];
   const root = auth.length === 1 ? decodeInvocation(field(auth[0], 'rootInvocation')) : {};
   if (t.successful !== true || tx.source !== owner || root.contract !== mover || root.fn !== 'migrate' || root.args.length !== 8) {
@@ -891,7 +994,7 @@ export async function planXlm(args, inv, closeBuffer = 100_000n) {
   const raw = await build(args.owner, migrateOp({ ...args, xlmAmount: 1n }));
   const sim = await simulate(raw);
   if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`migrate simulation failed: ${sim.error}`, sim);
-  const declaredFee = BigInt(rpc.assembleTransaction(raw, sim).build().fee);
+  const declaredFee = mostItCosts(assemble(raw, sim));
   const amount = inv.xlm - inv.minBalance - declaredFee - closeBuffer;
   return { amount: amount > 0n ? amount : 0n, declaredFee, closeBuffer };
 }
@@ -1004,7 +1107,7 @@ export async function prepareSafeCall(source, safe, op, key) {
   const signed = await build(source, Operation.invokeHostFunction({ func: raw.operations[0].func, auth }));
   const sim = await simulate(signed);
   if (!rpc.Api.isSimulationSuccess(sim)) throw new TxError(`signed simulation failed: ${sim.error}`, sim);
-  return { tx: rpc.assembleTransaction(signed, sim).build(), sim };
+  return { tx: assemble(signed, sim), sim };
 }
 
 /** The transfer of `amount` of `token` out of `safe` to `to`, as an operation for prepareSafeCall. */
@@ -1036,9 +1139,9 @@ export async function callAsSafe({ safe, op, key, feePayer, expectFailure = fals
   let tx;
   if (expectFailure) {
     const badAuth = await Promise.all(entries.map((e) => signSafeEntry(e, key, expiry)));
-    tx = rpc.assembleTransaction(await withAuth(badAuth), sim2).build();
+    tx = assemble(await withAuth(badAuth), sim2);
   } else {
-    tx = rpc.assembleTransaction(sizedTx, sim2).build();
+    tx = assemble(sizedTx, sim2);
   }
   tx = await signWith(feePayer, tx);
   const out = await sendAndWait(tx);

@@ -19,10 +19,10 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
-import { Address, Contract, nativeToScVal, xdr } from '@stellar/stellar-sdk';
+import { Address, Contract, nativeToScVal } from '@stellar/stellar-sdk';
 import {
   Asset, Keypair, Operation, checkApprovals, checkMigrateAuth, classic, closeOps, deployDemoToken, fmt, fund, inventory, invoke,
-  migrateOp, newKey, planXlm, rpcServer, safeAddressFor, spendFromSafe, tokenBalance, uploadWasm, xlmToken,
+  migrateOp, newKey, planXlm, rpcServer, safeAddressFor, spendFromSafe, storagePrice, tokenBalance, uploadWasm, xlmToken,
 } from './lib/omnisafe.mjs';
 import { buildRecord } from './lib/record.mjs';
 
@@ -81,7 +81,7 @@ const payer = Keypair.random(); // pays for spends, and receives each old accoun
 const extra = Array.from({ length: 4 }, () => Keypair.random());
 await Promise.all([issuer, payer, ...extra].map((k) => fund(k.publicKey())));
 await Promise.all(extra.map((k) => classic(k, [Operation.accountMerge({ destination: issuer.publicKey() })])));
-out.rentAtStart = await rent();
+out.rentAtStart = await storagePrice();
 const assets = Array.from({ length: Math.max(...scenarios.map((s) => s.classic)) }, (_, i) => new Asset(`TOK${String.fromCharCode(65 + i)}`, issuer.publicKey()));
 for (const asset of assets) await invoke(issuer, Operation.createStellarAssetContract({ asset }));
 const sorobanTokens = [];
@@ -108,25 +108,6 @@ function table({ runs }) {
   });
   return [['Held besides XLM', 'Worked', 'Move (s)', 'Close (s)', 'Start to finish (s)', 'Move fee (test XLM)', 'Move size (bytes)'], Array(7).fill('---'), ...rows]
     .map((r) => `| ${r.join(' | ')} |`).join('\n').replace('| XLM only |', '| nothing |');
-}
-
-/**
- * What the network charges to store 1 KB, in stroops per rent period, and what
- * it depends on. It rises gently until the network stores its target, then
- * steeply (CAP-66). Same sums as stellar-core.
- */
-async function rent() {
-  const plain = (x) => JSON.parse(JSON.stringify(x, (k, v) => (typeof v === 'bigint' ? v.toString() : v))).config_setting;
-  const get = async (id) => plain((await rpcServer.getLedgerEntries(xdr.LedgerKey.configSetting(new xdr.LedgerKeyConfigSetting({ configSettingId: xdr.ConfigSettingId[id] })))).entries[0].val);
-  const [cost, state] = await Promise.all([get('configSettingContractLedgerCostV0'), get('configSettingLiveSorobanStateSizeWindow')]);
-  const c = cost.contract_ledger_cost_v0;
-  const sizes = state.live_soroban_state_size_window.map(BigInt);
-  const stored = sizes.reduce((a, b) => a + b, 0n) / BigInt(sizes.length);
-  const [target, low, high] = [c.soroban_state_target_size_bytes, c.rent_fee1_kb_soroban_state_size_low, c.rent_fee1_kb_soroban_state_size_high].map(BigInt);
-  const up = (a, b) => (a + b - 1n) / b;
-  const price = stored < target ? up((high - low) * stored, target) + low
-    : high + up((high - low) * (stored - target), target) * BigInt(c.soroban_state_rent_fee_growth_factor);
-  return { stroopsPerKb: Number(price > 1000n ? price : 1000n), storedBytes: Number(stored), targetBytes: Number(target) };
 }
 
 /** One at a time: transactions from one account need consecutive sequence numbers. */
@@ -167,7 +148,7 @@ async function run(scenario, n) {
       return { before: inv, plan: p, args: a, expect: { mover: dep.mover, owner: owner.publicKey(), safe, amounts: new Map(inv.tokens.map((t) => [t.contract, t.balance])), xlmAmount: p.amount } };
     });
     const { safe } = expect;
-    r.rentPerKb = (await rent()).stroopsPerKb;
+    r.rentPerKb = (await storagePrice()).stroopsPerKb;
     const moved = await timed('move', () => invoke(owner, migrateOp({ ...args, xlmAmount: plan.amount }), { checkSimulation: checkMigrateAuth(expect) }));
     Object.assign(r, { oldAccount: owner.publicKey(), safe, move: moved.hash, moveFee: fmt(moved.fee), moveBytes: moved.envelopeBytes });
     const inSafe = await timed('read the safe', async () => {
@@ -214,7 +195,7 @@ const queue = [];
 for (let n = 1; n <= REPEAT; n++) for (const s of scenarios) queue.push([s, n]);
 await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (let j; (j = queue.shift());) await run(...j); }));
 out.finished = new Date().toISOString();
-out.rentAtEnd = await rent();
+out.rentAtEnd = await storagePrice();
 out.requests = net;
 save();
 const ok = out.runs.filter((r) => r.ok).length;

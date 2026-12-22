@@ -4,7 +4,7 @@
 // and helper, both funded by Friendbot and forgotten afterwards. Testnet only;
 // the tokens are worth nothing.
 import { Address, Asset, Contract, Keypair, Operation, nativeToScVal } from '@stellar/stellar-sdk';
-import { classic, deployDemoToken, fromHex, fund, invoke } from '../../scripts/lib/omnisafe.mjs';
+import { FEE_NEED, classic, deployDemoToken, fromHex, fund, fundEnough, invoke } from '../../scripts/lib/omnisafe.mjs';
 
 /** The code of contracts/demo-token, already on testnet: each run makes a token from it, and uploads nothing. */
 export const DEMO_TOKEN_WASM = '9f792c15049642b758d4c6e43f8607735d5fb1fc5226a1efa3eb827650aaab6b';
@@ -12,9 +12,9 @@ export const DEMO_TOKEN_WASM = '9f792c15049642b758d4c6e43f8607735d5fb1fc5226a1ef
 export const TEST_TOKENS = { TUSD: '250', TEUR: '90', DSOR: 12_345_678_901n }; // DSOR: 1,234.5678901
 
 /** The throwaway issuer and helper, funded. */
-export async function makeMakers({ fund: friendbot } = { fund }) {
+export async function makeMakers({ fund: friendbot } = { fund: fundEnough }) {
   const makers = { issuer: Keypair.random(), helper: Keypair.random() };
-  await Promise.all(Object.values(makers).map((k) => friendbot(k.publicKey())));
+  await Promise.all(Object.entries(makers).map(([role, k]) => friendbot(k.publicKey(), FEE_NEED[role])));
   return makers;
 }
 

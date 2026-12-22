@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Account, Keypair, StrKey, TransactionBuilder, scValToNative } from '@stellar/stellar-sdk';
-import { TESTNET, toHex } from '../../scripts/lib/omnisafe.mjs';
+import { FEE_NEED, TESTNET, toHex } from '../../scripts/lib/omnisafe.mjs';
 import { createTestAccount, createTestAccountWithTokens } from '../src/test-signer.js';
 import { DEMO_TOKEN_WASM, giveTestTokens, makeMakers } from '../src/test-tokens.js';
 
@@ -28,7 +28,7 @@ function fakeNet({ failOn } = {}) {
   };
   return {
     log,
-    fund: step('fund', async (address) => ({ address })),
+    fund: step('fund', async (address, need) => ({ address, need })),
     classic: step('classic', async (s, ops) => ({ tx: await build(s, ops) })),
     invoke: step('invoke', async (s, op) => ({ tx: await build(s, [op]) })),
     deployDemoToken: step('deploy', async (s, wasmHash, { symbol }) => ({ token: DSOR, by: s.publicKey(), wasmHash, symbol })),
@@ -45,6 +45,7 @@ test('the test account gets TUSD, TEUR and DSOR, and only the Soroban-only one h
     ['changeTrust', 'TUSD', undefined], ['payment', 'TUSD', '250.0000000'], ['changeTrust', 'TEUR', undefined], ['payment', 'TEUR', '90.0000000'],
   ]);
   const issuer = tx.operations[1].source;
+  assert.deepEqual(new Map(net.log.filter((l) => l.name === 'fund').map((l) => [l.address === issuer, l.need])), new Map([[true, FEE_NEED.issuer], [false, FEE_NEED.helper]]), 'each is funded for what it pays');
   assert.equal(tx.source, t.address);
   assert.ok(tx.operations.filter((o) => o.type === 'payment').every((o) => o.destination === t.address && o.source === issuer && o.asset.issuer === issuer));
   assert.equal(tx.signatures.length, 2, 'the owner and the issuer both sign');

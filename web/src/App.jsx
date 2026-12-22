@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { Networks } from '@stellar/stellar-sdk';
 import {
-  TxError, accountExists, chargedFee, checkApprovals, checkMigrateAuth, closeOps, fingerprint, fund, funderOf, inventory, lookUpTransaction, memoRequired, migrateOp,
+  MAX_PLAIN_FEE, TxError, accountExists, chargedFee, checkApprovals, checkMigrateAuth, closeOps, fingerprint, fund, funderOf, inventory, lookUpTransaction, memoRequired, migrateOp,
   planXlm, prepareCall, prepareClassic, prepareSafeCall, rotateOp, safeAddressFor, safeState, safeTransferOp, sendAndWait, toHex, tokenBalance, xlmToken,
   cancelBackupChangeOp, cancelRecoveryOp, finishBackupChangeOp, finishRecoveryOp, networkTime, noApprovalAsked, startBackupChangeOp, startRecoveryOp,
   contractsMissing, migratedEvents, operationsOf, sorobanToken, transactionRecord, wasmHashOf,
@@ -93,7 +93,7 @@ async function readHoldings(address, sorobanTokens) {
  * both keys' signatures over the setup message). Nothing is signed by the
  * wallet or sent.
  */
-async function workOutMove(address, sorobanTokens, keyStore, recoveryDelay, seen) {
+async function workOutMove({ address, kind }, sorobanTokens, keyStore, recoveryDelay, seen) {
   const { inv, safe, movedTo, approvals } = await readAccount(address, sorobanTokens);
   if (movedTo) return { movedTo }; // moved meanwhile, perhaps by a signature whose answer never came
   if (!inv.exists) return { view: reviewView({ inv, plan: null, safe: null, seen }), inv, approvals: null };
@@ -101,6 +101,7 @@ async function workOutMove(address, sorobanTokens, keyStore, recoveryDelay, seen
   if (approvals.noContract.length) return { view: reviewView({ inv, plan: { amount: 0n, declaredFee: 0n, closeBuffer: 0n }, safe, approvals, seen }), inv, approvals };
   const tokens = inv.tokens.map((t) => t.contract);
   const plan = await keyStore.use(({ main, backup }) => planXlm({ mover: dep.mover, owner: address, main, backup, recoveryDelay, tokens }, inv));
+  if (kind === 'wallet' && plan.declaredFee > MAX_PLAIN_FEE) throw new TxError('testnet storage costs too much for a wallet to pay', { feeTooLarge: plan.declaredFee });
   return { view: reviewView({ inv, plan, safe, approvals, seen }), inv, approvals };
 }
 
@@ -274,7 +275,7 @@ export function App({ keyStore }) {
     const seen = state.holdings;
     setReview((r) => ({ ...r, loading: true, error: null, delay })); // the old numbers stay, dimmed, until the new ones land
     try {
-      const { view, inv, approvals, movedTo } = await workOutMove(state.address, sorobanTokens, keyStore, delay, seen);
+      const { view, inv, approvals, movedTo } = await workOutMove({ address: state.address, kind: account.current?.kind }, sorobanTokens, keyStore, delay, seen);
       if (run !== reviewRun.current) return;
       if (movedTo) { // back to Assets, which reads the account again and says so
         keyStore.wipeAll();
@@ -286,9 +287,12 @@ export function App({ keyStore }) {
       // The flow keeps the account as it is now, so a new blocker also stops signing there.
       dispatch({ type: 'holdings', holdings: holdingsView(inv, approvals ?? undefined).forFlow });
       setReview({ view, inv, loading: false, error: null, delay });
-    } catch {
+    } catch (e) {
       if (run !== reviewRun.current) return;
-      setReview({ ...NO_REVIEW, error: 'Testnet did not answer, or could not work out the move. Nothing was signed or sent. Check your connection and try again.', delay });
+      const fee = e?.detail?.feeTooLarge;
+      setReview({ ...NO_REVIEW, error: fee
+        ? `Testnet's storage price is very high right now: this move could cost ${amountText(fee, 7)} XLM, more than a wallet can pay in one transaction (429.4967295 XLM). Nothing was signed or sent. The test account can still move.`
+        : 'Testnet did not answer, or could not work out the move. Nothing was signed or sent. Check your connection and try again.', delay });
     }
   }, [state.address, state.holdings, sorobanTokens, keyStore]);
 

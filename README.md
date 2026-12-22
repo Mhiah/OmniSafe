@@ -234,9 +234,9 @@ is audited and ours is not
 | Nothing is left behind | Holds for 96 generated accounts each run, with up to 12 classic and 4 Soroban-only tokens | [Invariant test](docs/TESTING.md#the-invariant-nothing-is-left-behind) |
 | Forged signatures | 600 refused. Two independent ML-DSA libraries agree. | [Fuzz test](docs/TESTING.md#forged-signatures) |
 | A copy of a real testnet account | All 7 of its tokens moved in full | [Replay test](docs/TESTING.md#replayed-on-a-real-testnet-account) |
-| Rust tests | 115: contracts 48, SDK and command line 67. 93.5% of contract lines run. | [Testing](docs/TESTING.md) |
-| JavaScript tests | 180 offline: client 60, web app 120 | [Testing](docs/TESTING.md#the-javascript-client-and-the-web-app) |
-| The live site | 3 browser tests on testnet, one of them a move interrupted by a reload | [Web app](docs/WEB-APP.md#browser-tests-on-testnet) |
+| Rust tests | 118: contracts 48, SDK and command line 70. 93.5% of contract lines run. | [Testing](docs/TESTING.md) |
+| JavaScript tests | 186 offline: client 66, web app 120 | [Testing](docs/TESTING.md#the-javascript-client-and-the-web-app) |
+| The live site | 5 browser tests on testnet, among them a move interrupted by a reload and one at a very high fee | [Web app](docs/WEB-APP.md#browser-tests-on-testnet) |
 | Security scan (Scout) | Every finding read and decided. A new one fails CI. It is a scanner, not an audit. | [Scout](docs/TESTING.md#security-scan-scout) |
 | Formal proof | Not done: no Soroban tool we found can model the ML-DSA check | [Why](docs/TESTING.md#formal-verification-not-done-and-why) |
 | Verified build | GitHub built and attested the deployed Wasm. A build from this repo gives the same bytes. | [Verified build](docs/VERIFY.md#verified-build) |
@@ -267,8 +267,8 @@ npm run demo             # the whole move on testnet with throwaway accounts
 The tests, the checks and the web app:
 
 ```bash
-cargo test               # 115 tests, about 4 minutes with the first build
-npm test                 # 180 offline tests
+cargo test               # 118 tests, about 4 minutes with the first build
+npm test                 # 186 offline tests
 npm run verify           # rechecks this README's claims; needs no keys, sends nothing
 npm run dev:web          # the web app at http://127.0.0.1:8790
 ```

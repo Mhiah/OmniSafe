@@ -37,7 +37,7 @@ export async function signAndSend({ prepare, sign, send, onStage = () => {}, onS
   }
 
   const hash = toHex(signed.hash());
-  onSigned({ hash, maxTime: Number(signed.timeBounds?.maxTime ?? 0), bytes: signed.toEnvelope().toXDR().length });
+  onSigned({ hash, maxTime: Number((signed.innerTransaction ?? signed).timeBounds?.maxTime ?? 0), bytes: signed.toEnvelope().toXDR().length });
 
   onStage('send');
   try {

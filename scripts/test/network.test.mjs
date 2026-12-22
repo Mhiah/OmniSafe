@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { Account, Address, Asset, Contract, Keypair, Networks, Operation, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
 import {
-  NULL_ACCOUNT, TIME_LIMIT, TxError, callAsSafe, cancelRecoveryOp, codeKey, contractsMissing, fund, horizon, instanceKey, ledgersLeft, lookUpTransaction, memoRequired, migratedEvents, newKey, prepareCall, prepareClassic, prepareSafeCall, read, rpcServer, safeTransferOp,
+  FEE_NEED, MAX_PLAIN_FEE, NULL_ACCOUNT, TIME_LIMIT, TxError, callAsSafe, cancelRecoveryOp, codeKey, contractsMissing, friendbotAccounts, fund, fundEnough, horizon, instanceKey, invoke, mostItCosts, paysLargeFees, storagePrice, ledgersLeft, lookUpTransaction, memoRequired, migratedEvents, moveFromRecord, newKey, prepareCall, prepareClassic, prepareSafeCall, read, rpcServer, safeTransferOp,
   sendAndWait, simulateReady, sourceAccount, tokenBalance, useClock, useRpcServer, walletSigner, wasmHashOf, xlmToken,
 } from '../lib/omnisafe.mjs';
 
@@ -360,6 +360,112 @@ test('a read whose connection drops, or that the server was too busy to look at,
   fake.simulateTransaction = async () => { calls++; throw { code: -32602, message: 'invalid parameters' }; };
   await assert.rejects(read(xlmToken(), 'decimals', []), { code: -32602 });
   assert.equal(calls, 1, 'any other refusal is an answer');
+});
+
+// A simulation whose resource fee is `stroops`.
+const costs = (stroops) => ({ ...ok(), transactionData: new SorobanDataBuilder().setResourceFee(String(stroops)) });
+const signedBy = (kp, t) => t.signatures.filter((s) => kp.verify(t.hash(), s.signature)).length;
+
+test('a fee too large for a transaction goes in a fee bump that the same account signs and pays; one stroop less does not', async (t) => {
+  const kp = Keypair.random();
+  const op = () => new Contract(xlmToken()).call('decimals');
+  t.mock.method(horizon, 'transactions', () => ({ transaction: () => ({ call: async () => ({ fee_charged: '7' }) }) }));
+  const fits = MAX_PLAIN_FEE - 100n; // with the 100 stroops bid for a place in the ledger
+  for (const [resource, wrapped] of [[fits, false], [fits + 1n, true], [5_000_000_000n, true]]) {
+    const fake = fakeServer({ sims: [costs(resource)] });
+    useRpcServer(fake);
+    await invoke(kp, op());
+    const [sent] = fake.sent;
+    assert.equal(fake.sent.length, 1);
+    assert.equal(sent.innerTransaction !== undefined, wrapped, `${resource}`);
+    assert.equal(signedBy(kp, sent), 1);
+    assert.equal(BigInt(sent.fee), wrapped ? resource + 200n : MAX_PLAIN_FEE);
+    if (!wrapped) continue;
+    const inner = sent.innerTransaction;
+    assert.deepEqual([sent.feeSource, inner.source, signedBy(kp, inner), inner.operations[0].type], [kp.publicKey(), kp.publicKey(), 1, 'invokeHostFunction']);
+    assert.equal(BigInt(inner.toEnvelope().value.tx.ext.value.resourceFee), resource, 'the whole fee is declared');
+    // The next transaction from this account follows the wrapped one's number.
+    assert.equal((await sourceAccount(kp.publicKey())).sequenceNumber(), inner.sequence);
+  }
+});
+
+test('a wrapped transaction has the time limit of the one inside it, so it is never called expired too early', async () => {
+  const kp = Keypair.random();
+  const clock = fakeClock();
+  useClock(clock);
+  const start = clock.t / 1000;
+  const fake = fakeServer({ sims: [costs(5_000_000_000n)], poll: 'NOT_FOUND', ledgerTime: () => clock.t / 1000 });
+  useRpcServer(fake);
+  await assert.rejects(invoke(kp, new Contract(xlmToken()).call('decimals')), (e) => e instanceof TxError && e.detail.status === 'EXPIRED' && e.detail.notApplied);
+  assert.ok(clock.t / 1000 >= Math.floor(start) + TIME_LIMIT, 'not before testnet passed its limit');
+});
+
+test('what a large fee could reach is what is shown and checked, and only the test account\'s signer signs twice', async () => {
+  const kp = Keypair.random();
+  const op = () => new Contract(xlmToken()).call('decimals');
+  const prepare = (maxFee) => { useRpcServer(fakeServer({ sims: [costs(5_000_000_000n)] })); return prepareCall(kp.publicKey(), op(), { maxFee }); };
+  const { tx: unsigned } = await prepare(5_000_000_200n);
+  assert.equal(mostItCosts(unsigned), 5_000_000_200n);
+  await assert.rejects(prepare(5_000_000_199n), (e) => /could now reach 500.0000200 XLM/.test(e.detail.problems[0]));
+  let asked = 0;
+  const wallet = walletSigner(kp.publicKey(), async (x) => { asked++; const t = TransactionBuilder.fromXDR(x, Networks.TESTNET); t.sign(kp); return t.toXDR(); });
+  assert.equal((await wallet.signTransaction(unsigned)).innerTransaction, undefined);
+  assert.equal(asked, 1, 'a wallet is asked once');
+  const both = await paysLargeFees(wallet).signTransaction(unsigned);
+  assert.deepEqual([asked, BigInt(both.fee), signedBy(kp, both), signedBy(kp, both.innerTransaction)], [3, 5_000_000_200n, 1, 1]);
+  const small = await paysLargeFees(wallet).signTransaction(tx(kp));
+  assert.deepEqual([asked, small.innerTransaction], [4, undefined], 'an ordinary fee takes one signature');
+});
+
+test('a real wrapped move is read back for a reload, but not one that someone else paid for', () => {
+  const root = new URL('../..', import.meta.url).pathname;
+  const t = JSON.parse(readFileSync(`${root}crates/omnisafe-sdk/tests/fixtures/wrapped-move.json`, 'utf8'));
+  const record = JSON.parse(readFileSync(`${root}docs/evidence/wrapped-move-2026-12-22.json`, 'utf8'));
+  const who = { mover: record.deployment.mover, owner: record.oldAccount, safe: record.safe };
+  const m = moveFromRecord(t, who);
+  assert.deepEqual([m.problems, m.hash, String(m.xlmBefore), String(m.xlmAmount)], [[], record.transactions.move.hash, record.xlm.before, record.xlm.movedToSafe]);
+  assert.deepEqual([...m.amounts].map(([c, n]) => [c, String(n)]).sort(), record.assets.map((a) => [a.contract, a.before]).sort());
+  const wrapped = TransactionBuilder.fromXDR(t.envelope_xdr, Networks.TESTNET);
+  const other = TransactionBuilder.buildFeeBumpTransaction(Keypair.random().publicKey(), '100', wrapped.innerTransaction, Networks.TESTNET);
+  assert.throws(() => moveFromRecord({ ...t, envelope_xdr: other.toXDR() }, who), /is not a completed move/);
+});
+
+test('one Friendbot account is enough until storage costs about 20 times what it did on 2026-12-22, and never more than 10', () => {
+  assert.deepEqual([10_000, 1_464_581, 30_000_000].map((p) => friendbotAccounts(FEE_NEED.move, p)), [1, 1, 1]);
+  assert.deepEqual([33_000_000, 70_000_000, 10 ** 12].map((p) => friendbotAccounts(FEE_NEED.move, p)), [2, 3, 10]);
+  assert.ok(friendbotAccounts(FEE_NEED.helper, 33_000_000) === 1 && friendbotAccounts(FEE_NEED.helper, 80_000_000) === 2);
+});
+
+/** testnet's two config settings, with the storage price that `stored` bytes give. */
+const settings = (stored) => async (key) => ({ entries: [{ val: { toJSON: () => ({ config_setting: /ledger_?cost/i.test(JSON.stringify(key))
+  ? { contract_ledger_cost_v0: { soroban_state_target_size_bytes: '7000000000', rent_fee1_kb_soroban_state_size_low: '-17000', rent_fee1_kb_soroban_state_size_high: '10000', soroban_state_rent_fee_growth_factor: 5000 } }
+  : { live_soroban_state_size_window: [stored, stored] } }) } }] });
+
+test('a test account gets more Friendbot accounts\' XLM only when storage costs that much, and is funded even if the price can\'t be read', async (t) => {
+  t.mock.method(horizon, 'transactions', () => ({ transaction: () => ({ call: async () => ({ fee_charged: '100' }) }) }));
+  useClock(fakeClock());
+  const run = async (getLedgerEntries, change = {}) => {
+    const fake = { ...fakeServer(), getLedgerEntries, funded: [], ...change };
+    fake.fundAddress ??= async (a) => { fake.funded.push(a); };
+    useRpcServer(fake);
+    const to = Keypair.random().publicKey();
+    await fundEnough(to);
+    return { to, fake };
+  };
+  useRpcServer({ ...fakeServer(), getLedgerEntries: settings('7075400000') });
+  assert.equal((await storagePrice()).stroopsPerKb, 1_465_000);
+  for (const getLedgerEntries of [settings('6900000000'), settings('7075400000'), async () => { throw new Error('no answer'); }]) {
+    const { to, fake } = await run(getLedgerEntries);
+    assert.deepEqual([fake.funded, fake.sent.length], [[to], 0], 'Friendbot once, nothing sent');
+  }
+  const { to, fake } = await run(settings('10630000000')); // about 70 million stroops per KB
+  assert.equal(new Set(fake.funded).size, 3);
+  assert.deepEqual(fake.sent.map((s) => [s.operations.length, s.operations[0].type, s.operations[0].destination]), Array(2).fill([1, 'accountMerge', to]));
+  assert.deepEqual(new Set(fake.sent.map((s) => s.source)), new Set(fake.funded.filter((a) => a !== to)), 'each extra account closes into it');
+  // One of the extra accounts can't be made: the test account still works, with less.
+  let first = null;
+  const short = await run(settings('10630000000'), { getAccount: async (a) => { if (a !== first) throw new Error('no such account'); return new Account(a, '1'); }, fundAddress: async (a) => { first ??= a; if (a !== first) throw new Error('busy'); } });
+  assert.equal(short.fake.sent.length, 0);
 });
 
 test('docs/BENCHMARKS.md shows exactly the table its evidence gives, failed runs included', () => {
