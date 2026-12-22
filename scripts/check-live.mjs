@@ -38,6 +38,10 @@ const app = await get('/app/');
 const appHtml = await app.text();
 check(app.status === 200 && appHtml.includes('../dist/main.js'), 'the app is served at /app/', String(app.status));
 for (const { key, value } of wanted) check(app.headers.get(key) === value, `/app/ header ${key}`, `got ${JSON.stringify(app.headers.get(key))}`);
+const proof = await get('/proof/');
+const proofHtml = await proof.text();
+check(proof.status === 200 && proofHtml.includes('id="runs"') && !/<script/i.test(proofHtml), 'the proof page is served at /proof/ and runs no script', String(proof.status));
+for (const { key, value } of wanted) check(proof.headers.get(key) === value, `/proof/ header ${key}`, `got ${JSON.stringify(proof.headers.get(key))}`);
 for (const [, src] of html.matchAll(/<img src="\.(\/[^"]+)"/g)) {
   const r = await get(src);
   check(r.status === 200 && (r.headers.get('content-type') ?? '').startsWith('image/'), `picture ${src} is served`, `${r.status} ${r.headers.get('content-type')}`);

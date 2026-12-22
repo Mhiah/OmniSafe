@@ -16,6 +16,9 @@ for (const f of ['index.html', 'favicon.svg', 'logo.svg', 'apple-touch-icon.png'
 // The app has its own page, /app/, so the landing page loads none of its code.
 fs.mkdirSync(path.join(site, 'app'));
 fs.copyFileSync(path.join(web, 'app/index.html'), path.join(site, 'app/index.html'));
+// The proof page: plain HTML and the landing page's styles.
+fs.mkdirSync(path.join(site, 'proof'));
+fs.copyFileSync(path.join(web, 'proof/index.html'), path.join(site, 'proof/index.html'));
 fs.cpSync(path.join(web, 'images'), path.join(site, 'images'), { recursive: true });
 fs.cpSync(path.join(web, 'dist'), path.join(site, 'dist'), {
   recursive: true,

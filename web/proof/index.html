@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <!-- Each main claim with its proof. Like the landing page, it runs no scripts and asks nothing of any network. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#F9FAFA">
+  <title>OmniSafe: the proof</title>
+  <meta name="description" content="Three real moves on Stellar, each main claim with its test or transaction, the commands that recheck them and what is still missing. Not audited.">
+  <link rel="canonical" href="https://omnisafe.myacxt.site/proof/">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="stylesheet" href="../dist/landing.css">
+</head>
+<body class="proof">
+<a class="skip" href="#main">Skip to the page</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../" aria-label="OmniSafe, home">
+      <img src="../logo.svg" alt="" width="28" height="28">
+      OmniSafe
+    </a>
+    <nav aria-label="On this page">
+      <a class="keep" href="#runs">Three runs</a>
+      <a class="keep" href="#claims">The claims</a>
+      <a class="keep" href="#check">Check it</a>
+      <a class="keep" href="#missing">What's missing</a>
+    </nav>
+    <a class="btn primary fit" href="../app/">Open the app</a>
+  </div>
+</header>
+
+<main id="main">
+
+<div class="hero">
+  <div class="wrap">
+    <p class="label"><span>Proof ·</span> <span>Checked 22 December 2026 ·</span> <span>Release v0.1.0</span></p>
+    <h1>Don't take our word for it</h1>
+    <div class="hero-row">
+      <p>OmniSafe moves what a Stellar account holds into a safe that only a quantum-safe key can spend from. It takes one signature. Then it closes the old account and checks that nothing was left behind. Here is the proof for each part.</p>
+      <div class="hero-act">
+        <div>
+          <a class="btn primary" href="#runs">See three real moves</a>
+          <a class="btn" href="#check">Check it yourself</a>
+        </div>
+        <small>You need no wallet, account or key for any of it.</small>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="facts">
+  <div class="wrap">
+    <dl>
+      <div><dt><b>24 of 25</b> measured moves worked</dt><dd>and left nothing behind. The other stopped before anything was signed.</dd></div>
+      <div><dt><b>23</b> claims, one command</dt><dd>rechecks them against the code, testnet and mainnet. All 23 hold.</dd></div>
+      <div><dt><b>309</b> automated tests</dt><dd>run on every push. Five more drive this site in a real browser on testnet.</dd></div>
+      <div><dt><b>0</b> outside reviews</dt><dd>so far. Everything here comes from the builder's own runs.</dd></div>
+    </dl>
+  </div>
+</div>
+
+<section id="runs">
+  <div class="wrap">
+    <div class="split">
+      <div class="intro">
+        <p class="label">Three runs</p>
+        <h2>The same move, three ways</h2>
+      </div>
+      <p class="muted lead">Every link opens the transaction on a public explorer that we don't run.</p>
+    </div>
+    <div class="table runs">
+      <table>
+        <thead><tr><th class="label"><span class="hide">Step</span></th><th class="label">Testnet, by script</th><th class="label">Mainnet, by script</th><th class="label">Testnet, by hand in Freighter</th></tr></thead>
+        <tbody>
+          <tr><td>Date</td><td data-label="Testnet, by script">17 December 2026</td><td data-label="Mainnet, by script">21 December 2026</td><td data-label="By hand in Freighter">22 December 2026</td></tr>
+          <tr><td>The account held</td><td data-label="Testnet, by script">XLM, two classic tokens and a Soroban-only token</td><td data-label="Mainnet, by script">Real XLM and a worthless test token</td><td data-label="By hand in Freighter">XLM</td></tr>
+          <tr><td>One signature moved it all</td><td data-label="Testnet, by script"><a class="num" href="https://stellar.expert/explorer/testnet/tx/82caf0ec8cb4bbc19c0794ba0d85ca457c5c704f3f9933c3005a53805be6dcd1">82caf0…dcd1</a></td><td data-label="Mainnet, by script"><a class="num" href="https://stellar.expert/explorer/public/tx/17637d3d687ecc4f2df7ca0df361507adae7a41a816f2b96b8b27df9a7524216">17637d…4216</a></td><td data-label="By hand in Freighter"><a class="num" href="https://stellar.expert/explorer/testnet/tx/4f835b4914a0dd4afe6fd67bfbee5482c949e1793e4d31aef23151a5bbe70628">4f835b…0628</a></td></tr>
+          <tr><td>A wrong key was refused</td><td data-label="Testnet, by script"><a class="num" href="https://stellar.expert/explorer/testnet/tx/4755dc8b8fef88b789849a34185fe2c749a009ca56708dcd95dabc8df2c40f9b">4755dc…0f9b</a></td><td data-label="Mainnet, by script"><a class="num" href="https://stellar.expert/explorer/public/tx/8eeca85735373584878904f4df77acdfffa44d932c5a06d4e879da03c9b48618">8eeca8…8618</a></td><td data-label="By hand in Freighter">Not tried in this run</td></tr>
+          <tr><td>The old account was closed</td><td data-label="Testnet, by script"><a class="num" href="https://stellar.expert/explorer/testnet/tx/6ea775a4c197b7b8b7732cc3f8de32de048bd5bdbf2760b6cb280486bf7e6a86">6ea775…6a86</a></td><td data-label="Mainnet, by script"><a class="num" href="https://stellar.expert/explorer/public/tx/85770ca83747269adf581e905444d5ef7cf104305d21983061905849ea7205cc">85770c…05cc</a></td><td data-label="By hand in Freighter"><a class="num" href="https://stellar.expert/explorer/testnet/tx/3279412580fd1765ebcd2166debb1b9e06d88f0025b8b91ab0a96d2550e20842">327941…0842</a>, after the page was reloaded</td></tr>
+          <tr><td>XLM accounted for</td><td class="num" data-label="Testnet, by script">All 9,999.9999800</td><td class="num" data-label="Mainnet, by script">All 5.0000800</td><td class="num" data-label="By hand in Freighter">All 10,000.0000000</td></tr>
+          <tr class="result"><td>Left behind</td><td data-label="Testnet, by script">Nothing</td><td data-label="Mainnet, by script">Nothing</td><td data-label="By hand in Freighter">Nothing</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted under">Saved results: <a href="https://github.com/Mhiah/OmniSafe/blob/main/docs/evidence/demo-2026-12-17T15-16.json">testnet</a>, <a href="https://github.com/Mhiah/OmniSafe/blob/main/deployments/mainnet-proof.json">mainnet</a>, <a href="https://github.com/Mhiah/OmniSafe/blob/main/docs/evidence/wallet-run-2026-12-22.json">Freighter</a>. The mainnet run was made once, for this hackathon, with throwaway keys.</p>
+  </div>
+</section>
+
+<section id="claims">
+  <div class="wrap split">
+    <div class="intro">
+      <p class="label">The claims</p>
+      <h2>What we say and what proves it</h2>
+      <p>A transaction shows that something happened once. These tests show that it holds in cases we didn't pick by hand.</p>
+      <p><a href="https://github.com/Mhiah/OmniSafe/blob/main/docs/EVIDENCE.md">Every main claim, with its test and command</a></p>
+    </div>
+    <div class="rows">
+      <div><h3>Nothing is left behind</h3><p>Each test run makes 96 accounts with random holdings, moves them and looks for anything that stayed. If one listed token would stay, the whole move fails. <a href="https://github.com/Mhiah/OmniSafe/blob/main/contracts/mover/src/invariant.rs">The test</a></p></div>
+      <div><h3>The signature allows only the move</h3><p>The app reads every call the signature would cover before your wallet is asked. Another destination, a wrong amount or a hidden call stops it. <a href="https://github.com/Mhiah/OmniSafe/blob/main/scripts/test/client.test.mjs">The tests</a></p></div>
+      <div><h3>Only your main key can spend</h3><p>600 forged signatures are tried against the safe. It refuses all of them and two independent ML-DSA libraries agree. <a href="https://github.com/Mhiah/OmniSafe/blob/main/contracts/safe/src/fuzz.rs">The test</a></p></div>
+      <div><h3>A second program agrees</h3><p>A checker written in Rust shares no code with the app. It recomputed the amounts, fees and signatures of the 24 measured moves and all 495 of its checks held. <a href="https://github.com/Mhiah/OmniSafe/blob/main/docs/BENCHMARKS.md">The results</a></p></div>
+      <div><h3>The deployed code is the public code</h3><p>GitHub built and signed the contracts. Building the public source gives the same bytes as the ones on testnet and mainnet. <a href="https://github.com/Mhiah/OmniSafe/blob/main/docs/VERIFY.md#verified-build">Check the build</a></p></div>
+      <div><h3>We looked for our own mistakes</h3><p>Our security review found 8 problems. We fixed 3, one of them serious. The other 5 are listed with the reason they are still open. <a href="https://github.com/Mhiah/OmniSafe/blob/main/docs/SECURITY-REVIEW.md">The review</a></p></div>
+    </div>
+  </div>
+</section>
+
+<section id="check">
+  <div class="wrap split">
+    <div class="intro">
+      <p class="label">Check it yourself</p>
+      <h2>Start with whatever time you have</h2>
+      <p>The commands need Linux or WSL and a few tools. <a href="https://github.com/Mhiah/OmniSafe#how-to-run">How to set up</a></p>
+    </div>
+    <div>
+      <div class="rows">
+        <div><h3>A few minutes</h3><p><a href="../app/">Open the app</a> and choose the test account. It makes a real move on testnet and shows you the result.</p></div>
+        <div><h3>With the code</h3><p>Run the commands below. The first two send nothing. The last makes a new move on testnet.</p></div>
+      </div>
+      <pre class="shell" tabindex="0" aria-label="Commands to check OmniSafe"><i># recheck the published moves with the separate Rust program</i>
+cargo run -p omnisafe-cli -- verify-record --all
+
+<i># recheck 23 claims: 2 to 3 minutes after the first build</i>
+npm run verify
+
+<i># make a whole move on testnet: about 8 minutes</i>
+npm run demo</pre>
+    </div>
+  </div>
+</section>
+
+<section id="missing">
+  <div class="wrap split">
+    <div class="intro">
+      <p class="label">What's missing</p>
+      <h2>What went wrong and what we can't show</h2>
+      <p>OmniSafe is not for real money yet.</p>
+      <p><a href="https://github.com/Mhiah/OmniSafe#limits">All the limits</a></p>
+    </div>
+    <div class="rows">
+      <div><h3>No audit</h3><p>Nobody independent has reviewed the code. <a href="https://github.com/Mhiah/OmniSafe/blob/main/docs/EXTERNAL-VALIDATION.md">What a reviewer would need</a></p></div>
+      <div><h3>No confirmed users</h3><p>Nobody outside the project has told us they used it.</p></div>
+      <div><h3>One failed move</h3><p>One of the 25 stopped because testnet's server was busy. The account kept everything. The app now asks again.</p></div>
+      <div><h3>High testnet fees</h3><p>Testnet's price for storage jumped on 22 December. The Freighter move cost 185.69 test XLM. On mainnet the day before, a move cost 0.16 XLM. <a href="https://github.com/Mhiah/OmniSafe/blob/main/docs/BENCHMARKS.md#why-the-fees-are-so-high">Why</a></p></div>
+      <div><h3>One wallet</h3><p>Freighter is the only wallet tried, on one computer. Its accounts held only XLM.</p></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <nav aria-label="Elsewhere">
+      <a href="../">Home</a>
+      <a href="https://github.com/Mhiah/OmniSafe">GitHub</a>
+      <a href="https://github.com/Mhiah/OmniSafe/blob/main/JUDGING.md">For judges</a>
+      <a href="https://github.com/Mhiah/omnisafe-records">Published records</a>
+      <a href="#main">Back to the top</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

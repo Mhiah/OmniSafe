@@ -283,6 +283,7 @@ once at deployment. The move dropped to 0.41 XLM (with 2 tokens; 0.55 to
 | `scripts/browser/` | The browser proof page (`npm run browser-proof`) |
 | `web/spike/` | The wallet spike: a real wallet signs the move through Stellar Wallets Kit 2.8.0 (`npm run spike`; results in `docs/evidence/wallet-spike.json`) |
 | `web/index.html`, `web/src/landing.css`, `web/images/` | The landing page: plain HTML and CSS, no scripts |
+| `web/proof/index.html` | The [proof page](https://omnisafe.myacxt.site/proof/): the main claims and what proves them, in plain HTML with the landing page's styles |
 | `web/app/index.html`, `web/src/` | The web app (React, Radix and Tailwind, built by esbuild): step flow, keys, wallet connection and every screen (`npm run dev:web`) |
 | `web/test/` | Offline tests of the web app's flow, keys and wallet code |
 | `web/e2e/` | Its browser tests on testnet (`npm run e2e:web`) |

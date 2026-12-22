@@ -28,6 +28,7 @@ test('every link to a place on the page or in this repo leads somewhere, and eve
   for (const [, id] of html.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.has(id), `#${id}`);
   assert.ok([...html.matchAll(/href="\.\/app\/"/g)].length >= 3, 'the way into the app is never far');
   assert.ok(fs.existsSync(new URL('web/app/index.html', root)));
+  assert.ok(html.includes('href="./proof/"') && fs.existsSync(new URL('web/proof/index.html', root)), 'the proof page');
   const slug = (t) => t.trim().toLowerCase().replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[^\p{L}\p{N}_\- ]/gu, '').replace(/ /g, '-');
   const headings = (f) => [...read(f).matchAll(/^#{1,6} (.*)$/gm)].map((m) => slug(m[1]));
   for (const [, file, anchor] of html.matchAll(/github\.com\/Mhiah\/OmniSafe(?:\/blob\/main\/([^"#]+))?(?:#([^"]+))?"/g)) {

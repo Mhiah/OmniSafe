@@ -35,6 +35,7 @@ takes the official criteria one by one, weak spots included.
 | What you'll see | Time | Where |
 | --- | --- | --- |
 | The whole journey in your browser | a few minutes | [omnisafe.myacxt.site](https://omnisafe.myacxt.site), then **Open the app** and **Try it with a test account** |
+| Three real moves side by side and what proves each claim | 3 min | [The proof page](https://omnisafe.myacxt.site/proof/) |
 | One signature, four assets and a wrong key refused on-chain | 2 min | [The result on testnet](#the-result-on-testnet), with every transaction linked |
 | The same contracts on mainnet with real XLM | 1 min | [Also run once on mainnet](#also-run-once-on-mainnet) |
 | The same journey made by hand with a real Freighter wallet | 1 min | [Results](docs/RESULTS.md#the-web-app-with-a-real-wallet) |
@@ -236,7 +237,7 @@ is audited and ours is not
 | Forged signatures | 600 refused. Two independent ML-DSA libraries agree. | [Fuzz test](docs/TESTING.md#forged-signatures) |
 | A copy of a real testnet account | All 7 of its tokens moved in full | [Replay test](docs/TESTING.md#replayed-on-a-real-testnet-account) |
 | Rust tests | 118: contracts 48, SDK and command line 70. 93.5% of contract lines run. | [Testing](docs/TESTING.md) |
-| JavaScript tests | 188 offline: client 68, web app 120 | [Testing](docs/TESTING.md#the-javascript-client-and-the-web-app) |
+| JavaScript tests | 191 offline: client 68, web app 123 | [Testing](docs/TESTING.md#the-javascript-client-and-the-web-app) |
 | The live site | 5 browser tests on testnet, among them a move interrupted by a reload and one at a very high fee | [Web app](docs/WEB-APP.md#browser-tests-on-testnet) |
 | Security scan (Scout) | Every finding read and decided. A new one fails CI. It is a scanner, not an audit. | [Scout](docs/TESTING.md#security-scan-scout) |
 | Formal proof | Not done: no Soroban tool we found can model the ML-DSA check | [Why](docs/TESTING.md#formal-verification-not-done-and-why) |
@@ -269,7 +270,7 @@ The tests, the checks and the web app:
 
 ```bash
 cargo test               # 118 tests, about 4 minutes with the first build
-npm test                 # 188 offline tests
+npm test                 # 191 offline tests
 npm run verify           # rechecks this README's claims; needs no keys, sends nothing
 npm run dev:web          # the web app at http://127.0.0.1:8790
 ```

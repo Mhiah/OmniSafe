@@ -53,7 +53,7 @@ cd OmniSafe
 stellar contract build   # first: the mover's tests deploy the built safe
 cargo test               # 118 tests, about 4 minutes with the first build
 npm install
-npm test                 # 188 offline tests
+npm test                 # 191 offline tests
 ```
 
 The web app's commands and browser tests are on [its own page](WEB-APP.md).
@@ -115,7 +115,7 @@ to use another. Its output on 2026-12-22, which takes 2 to 3 minutes with everyt
 
 2. The tests pass
    PASS  cargo test: every contract, SDK and command-line test passes (118 passed)
-   PASS  npm test: every client test passes (188 passed)
+   PASS  npm test: every client test passes (191 passed)
 
 3. Testnet runs exactly that code, built and attested by GitHub
    PASS  the deployed mover has the mover hash (CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A)
@@ -125,7 +125,7 @@ to use another. Its output on 2026-12-22, which takes 2 to 3 minutes with everyt
    PASS  the mover and the safe code are live on testnet (not archived) (175 days left, 175 days left, 175 days left)
 
 4. Every transaction linked in the README, docs and evidence happened, as described
-   PASS  all 164 transactions exist on testnet (61 linked in the README, docs and landing page, the rest in docs/evidence and deployments) (164 found on Horizon)
+   PASS  all 164 transactions exist on testnet (61 linked in the README, docs and website, the rest in docs/evidence and deployments) (164 found on Horizon)
    PASS  each succeeded or was refused exactly as the evidence says (refused spends failed on-chain, everything else succeeded)
 
 5. Every migration record in Mhiah/omnisafe-records still holds on-chain

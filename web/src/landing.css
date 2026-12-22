@@ -183,6 +183,17 @@ th:last-child, td:last-child { padding-right: 0; }
 td:first-child { font-family: var(--font-sans); font-weight: 600; letter-spacing: -0.01em; }
 td a, #real-move td:first-child { white-space: nowrap; }
 
+/* The proof page's three runs, side by side */
+.proof h1 { max-width: 14em; }
+.runs { margin-top: 56px; }
+.runs table { table-layout: fixed; }
+.runs th:first-child { width: 23%; }
+.runs th { white-space: normal; vertical-align: bottom; }
+.runs .result td { border-top-color: var(--color-ink); font-weight: 600; }
+.under { margin-top: 24px; font-size: 15px; }
+.proof .rows + .shell { margin-top: 40px; }
+.hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
 /* Adding the XLM up */
 .sum { margin-top: 48px; border: 1px solid var(--color-line); border-radius: var(--radius-card); padding: 8px 24px; }
 .sum > div { display: flex; justify-content: space-between; gap: 24px; padding: 13px 0; }

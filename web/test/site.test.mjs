@@ -50,6 +50,6 @@ test('Vercel builds site/, which holds only what the page serves', () => {
   assert.equal(cached.source, '/dist/(chunks|assets)/(.*)', 'only files with a content hash in their name are cached for good');
   const builder = fs.readFileSync(new URL('build-site.mjs', web), 'utf8');
   assert.match(builder, /meta\.json/, 'the metafile is left out');
-  assert.ok(builder.includes("'app/index.html'") && builder.includes("'images'"), 'the app and the landing page\'s pictures are copied');
+  assert.ok(builder.includes("'app/index.html'") && builder.includes("'proof/index.html'") && builder.includes("'images'"), 'the app and the landing page\'s pictures are copied');
   for (const f of ['index.html', 'favicon.svg', 'logo.svg', 'apple-touch-icon.png', 'og.png', 'robots.txt']) assert.ok(builder.includes(`'${f}'`), `${f} is copied`);
 });

@@ -71,8 +71,8 @@ const getJson = async (url, { allow404 = false } = {}) => {
   }
 };
 
-/** The README, docs and landing page in one text, to find the transactions they link. */
-const allPages = () => ['README.md', 'JUDGING.md', 'web/index.html', ...readdirSync(`${ROOT}docs`).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)]
+/** The README, docs, landing page and proof page in one text, to find the transactions they link. */
+const allPages = () => ['README.md', 'JUDGING.md', 'web/index.html', 'web/proof/index.html', ...readdirSync(`${ROOT}docs`).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)]
   .map((f) => readFileSync(`${ROOT}${f}`, 'utf8')).join('\n');
 
 // ---------------------------------------------------------------- 1. build
@@ -146,7 +146,7 @@ await Promise.all(Array.from({ length: 6 }, async () => {
     if (want !== null && t.successful !== want) wrong.push(`${h.slice(0, 6)} ${t.successful ? 'succeeded' : 'failed'}`);
   }
 }));
-check(`all ${expected.size} transactions exist on testnet (${linked.length} linked in the README, docs and landing page, the rest in docs/evidence and deployments)`,
+check(`all ${expected.size} transactions exist on testnet (${linked.length} linked in the README, docs and website, the rest in docs/evidence and deployments)`,
   missing.length === 0, missing.length ? `not found: ${missing.join(', ')}` : `${found} found on Horizon`);
 check('each succeeded or was refused exactly as the evidence says (refused spends failed on-chain, everything else succeeded)', wrong.length === 0, wrong.join('; '));
 });

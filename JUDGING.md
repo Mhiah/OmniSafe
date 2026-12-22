@@ -22,6 +22,9 @@ money yet.**
 
 ## In three minutes
 
+[The proof page](https://omnisafe.myacxt.site/proof/) shows three real moves side
+by side. The strongest parts:
+
 1. **[One signature, four assets](README.md#the-result-on-testnet).** XLM, two
    classic tokens and a Soroban-only token moved in one transaction. A spend
    with the wrong key was refused on-chain. Every XLM is accounted for.
@@ -108,7 +111,7 @@ also gives you a new address and an account with several signers can't move yet.
 
 | Answer | Proof |
 | --- | --- |
-| It is tested | [306 automated tests](docs/TESTING.md) and 5 browser tests on testnet. They run 93.5% of contract lines and 95.4% of the Rust library and command line. |
+| It is tested | [309 automated tests](docs/TESTING.md) and 5 browser tests on testnet. They run 93.5% of contract lines and 95.4% of the Rust library and command line. |
 | The main promise is tested on accounts nobody hand-picked | [96 generated accounts on each run](docs/TESTING.md#the-invariant-nothing-is-left-behind) |
 | The deployed code is this code | [Built and attested by GitHub](docs/VERIFY.md#verified-build). A build from this repo gives the same bytes. |
 | Two programs must agree | A [separate Rust checker](docs/RUST-SDK.md) recomputes what the JavaScript client did |
