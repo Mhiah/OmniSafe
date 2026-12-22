@@ -16,7 +16,7 @@ comes with XLM and three test tokens.
 **Also run on mainnet, for the judges:** the same contracts moved one small
 account holding real XLM. [See the transactions](#also-run-once-on-mainnet).
 
-[![OmniSafe's last screen after a move on testnet: XLM, TEUR, TUSD and DSOR each marked as moved, with the amount before and the amount in the safe. The old account is closed.](docs/images/nothing-left-behind.png)](https://omnisafe.myacxt.site)
+[![OmniSafe's start screen: connect a wallet or try it with a test account. What happens: see what your account holds, make and save two keys, sign once, then close the old account.](docs/images/start-screen.png)](https://omnisafe.myacxt.site)
 
 A normal Stellar address (`G...`) is its own public key, which a large enough
 quantum computer could turn into the private key. OmniSafe moves what the
@@ -58,6 +58,12 @@ show.
 own contract, is zero at the old address. Every XLM is accounted for:
 9,997.1204438 moved + 0.7563251 move fee + 2.1231811 sent at close +
 0.0000300 close fee = 9,999.9999800, exactly what the account held.
+
+The app does the same check on its last screen. This one is from another
+testnet move, on 2026-12-22. Its two links open the transactions: **Move** put
+everything in the safe and **Close** deleted the old account.
+
+![OmniSafe's last screen after a move on testnet: XLM, TEUR, TUSD and DSOR each marked as moved, with the amount before and the amount in the safe. The old account is closed.](docs/images/nothing-left-behind.png)
 
 The same run also replaced the main key, changed the backup key and recovered
 a lost main key. Each move produces a **migration record** that anyone can
