@@ -24,7 +24,7 @@ export function Assets({ address, accountKind, testTokens = null, view, loading,
       <div className="s-intro flex flex-col gap-1">
         <small className="text-[12px] font-medium uppercase tracking-[.12em] text-muted">Step 2 of 7</small>
         <h2 className="text-h2 font-bold">{moved ? 'This account has already moved' : 'What your account holds'}</h2>
-        {moved && <p className="pt-1 text-muted">{view.closed ? 'It is closed, and everything went into its safe.' : 'Its safe is made, but the old account is still open. Close it to finish.'}</p>}
+        {moved && <p className="pt-1 text-muted">{view.closed ? 'It is closed and everything went into its safe.' : 'Its safe is made, but the old account is still open. Close it to finish.'}</p>}
       </div>
 
       <div className="s-body">

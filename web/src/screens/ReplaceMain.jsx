@@ -56,7 +56,7 @@ export function ReplaceMain({ safe, accountKind, feeKind, store, newKey, onMade,
 
       <div className="s-intro flex flex-col gap-1">
         <h2 className="text-h2 font-bold">Replace the main key</h2>
-        {!inFlight && <p className="text-muted">Make a new main key and save its words. Your current main key then approves the change, and its words stop working.</p>}
+        {!inFlight && <p className="text-muted">Make a new main key and save its words. Your current main key then approves the change and its words stop working.</p>}
       </div>
 
       <div className="s-body">
@@ -69,7 +69,7 @@ export function ReplaceMain({ safe, accountKind, feeKind, store, newKey, onMade,
 
         <Outcome
           tx={tx} feeKind={feeKind} checked="Current main key checked against the safe" what="change" notSent={NOT_MADE}
-          notBuilt="Testnet turned it down in a dry run, or did not answer. Nothing was signed or sent, and the current main key is still in charge."
+          notBuilt="Testnet turned it down in a dry run, or did not answer. Nothing was signed or sent and the current main key is still in charge."
           success={confirmed ? (
             <Card className="gap-2 border-accent bg-accent-soft">
               <strong className="flex items-center gap-2 font-semibold text-accent-ink"><Icon icon={faCircleCheck} />Main key replaced</strong>
@@ -97,7 +97,7 @@ export function ReplaceMain({ safe, accountKind, feeKind, store, newKey, onMade,
             title="Replace the main key?"
             action={feeKind === 'test' ? 'Replace it' : 'Replace it, my wallet pays the fee'} actionIcon={faKey} onAction={replace}
           >
-            <p>Your current main key approves handing the safe to the new main key, fingerprint <span className="num">{newKey.fingerprint ? groups(newKey.fingerprint) : ''}</span>. {sentence(signer)} then signs to pay the network fee, and only that.</p>
+            <p>Your current main key approves handing the safe to the new main key, fingerprint <span className="num">{newKey.fingerprint ? groups(newKey.fingerprint) : ''}</span>. {sentence(signer)} then signs to pay the network fee and only that.</p>
             <p className="text-sm text-muted">Once it lands, only the new key's words approve a send or a key change. The backup key stays as it is.</p>
           </Confirm>
         )}

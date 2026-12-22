@@ -34,7 +34,7 @@ function FeeAccount({ fee, feeKind, suggestion, busy, problem, onUseWallet, onUs
     <Card className="gap-2.5">
       <strong className="font-semibold">Who pays the fees?</strong>
       <p className="text-sm text-muted">
-        A safe can't pay its own network fees, so another account pays them, and only that: your main key approves every send.
+        A safe can't pay its own network fees, so another account pays them and only that: your main key approves every send.
         {feeKind === 'wallet' && suggestion ? <> Switch your wallet to an account on testnet (<span className="num">{short(suggestion, 4, 4)}</span>, where the last XLM went, if it's yours).</> : null}
         {feeKind === 'wallet' && !suggestion ? ' Switch your wallet to another account on testnet.' : null}
         {!feeKind ? ' Any funded testnet account works.' : null}
@@ -66,7 +66,7 @@ function OpenedNotes({ opened }) {
     <>
       {opened.oldOpen && (
         <Notice icon={faTriangleExclamation} title="The old account is still open">
-          <span className="num">{short(opened.owner, 4, 4)}</span> still exists on testnet, so anything left in it is not in this safe. To close it, go back to the start and connect that account. A test account can't be: its key was only ever in the page, and is gone after a reload.
+          <span className="num">{short(opened.owner, 4, 4)}</span> still exists on testnet, so anything left in it is not in this safe. To close it, go back to the start and connect that account. A test account can't be: its key was only ever in the page and is gone after a reload.
         </Notice>
       )}
       {(!opened.listed || opened.unread > 0) && (
@@ -204,7 +204,7 @@ export function Safe({ safe, accountKind, balances, keys, pending, loading, erro
         {sending && (
           <Outcome
             tx={tx} feeKind={feeKind} checked="Main key checked against the safe" what="send" notSent={NOT_SENT}
-            notBuilt="Testnet turned it down in a dry run, or did not answer. Nothing was signed or sent. A G… address must already be on testnet, and for a token other than XLM it must hold a trustline for it."
+            notBuilt="Testnet turned it down in a dry run, or did not answer. Nothing was signed or sent. A G… address must already be on testnet and for a token other than XLM it must hold a trustline for it."
             success={(
               <Card className="gap-2 border-accent bg-accent-soft">
                 <strong className="flex items-center gap-2 font-semibold text-accent-ink"><Icon icon={faCircleCheck} />Sent</strong>
@@ -258,7 +258,7 @@ export function Safe({ safe, accountKind, balances, keys, pending, loading, erro
             title={`Send ${toSend ? `${amountText(toSend.amount, toSend.asset.decimals)} ${toSend.asset.code}` : ''}?`}
             action={feeKind === 'test' ? 'Send it' : 'Send it, my wallet pays the fee'} actionIcon={faPaperPlane} onAction={send}
           >
-            <p>Your main key approves sending it from the safe to <span className="num break-all">{toSend?.to}</span>. {sentence(signer)} then signs to pay the network fee, and only that.</p>
+            <p>Your main key approves sending it from the safe to <span className="num break-all">{toSend?.to}</span>. {sentence(signer)} then signs to pay the network fee and only that.</p>
             <p className="text-sm text-muted">Check the address: what's sent to the wrong one can't be called back.</p>
           </Confirm>
         )}

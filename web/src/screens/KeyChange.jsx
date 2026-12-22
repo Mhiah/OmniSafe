@@ -20,7 +20,7 @@ const when = (at) => new Date(at * 1000).toLocaleString(undefined, { dateStyle: 
 export const KINDS = {
   backup: {
     title: 'Change the backup key',
-    lede: (d) => `Make a new backup key and save its words. Your main key starts the change; the new key takes over after the recovery delay (${d}), and until then your current backup key can stop it.`,
+    lede: (d) => `Make a new backup key and save its words. Your main key starts the change; the new key takes over after the recovery delay (${d}) and until then your current backup key can stop it.`,
     slot: 'backup',
     about: { title: 'New backup key', role: 'Takes over as the backup key once the recovery delay has passed.', icon: faShieldHalved, make: 'Make the new backup key' },
     startWords: "Your main key's 24 words",
@@ -30,7 +30,7 @@ export const KINDS = {
     dialog: 'Start changing the backup key?',
     dialogBody: (fp, d) => `Your main key approves making ${fp} the backup key once the recovery delay, ${d}, has passed. Until then your current backup key's words can stop it.`,
     stopDialog: 'Stop the backup change?',
-    stopBody: 'Your current backup key approves stopping it. The backup key stays as it is, and the new key never takes over.',
+    stopBody: 'Your current backup key approves stopping it. The backup key stays as it is and the new key never takes over.',
     waiting: 'Backup change waiting',
     waitingNew: 'New backup key',
     warn: "If you didn't start this, someone has your main key's words: stop it with your current backup key, then replace the main key.",
@@ -42,7 +42,7 @@ export const KINDS = {
   },
   recovery: {
     title: 'Recover the safe',
-    lede: (d) => `Lost the main key? Make a new main key and save its words. Your backup key starts the recovery; the new key takes over after the recovery delay (${d}), and until then the main key can stop it.`,
+    lede: (d) => `Lost the main key? Make a new main key and save its words. Your backup key starts the recovery; the new key takes over after the recovery delay (${d}) and until then the main key can stop it.`,
     slot: 'main',
     about: { title: 'New main key', role: 'Takes over as the main key once the recovery delay has passed.', make: 'Make the new main key' },
     startWords: "Your backup key's 24 words",
@@ -52,7 +52,7 @@ export const KINDS = {
     dialog: 'Start recovering the safe?',
     dialogBody: (fp, d) => `Your backup key approves making ${fp} the main key once the recovery delay, ${d}, has passed. Until then the current main key's words can stop it.`,
     stopDialog: 'Stop the recovery?',
-    stopBody: 'Your main key approves stopping it. The main key stays as it is, and the new key never takes over.',
+    stopBody: 'Your main key approves stopping it. The main key stays as it is and the new key never takes over.',
     waiting: 'Recovery waiting',
     waitingNew: 'New main key',
     warn: "If you didn't start this, someone has your backup key's words: stop it with your main key before it's ready, then send everything to another account you control. Changing the backup key isn't enough: they can block that.",
@@ -134,7 +134,7 @@ export function KeyChange({ kind, safe, accountKind, feeKind, pending, delay, st
           checked={action === k.finish ? 'Checked with testnet' : 'Key checked against the safe'}
           notBuilt={action === k.finish
             ? "Testnet turned it down in a dry run, or did not answer. Nothing was signed or sent. Testnet's clock can trail by a few seconds: wait a moment and try again."
-            : 'Testnet turned it down in a dry run, or did not answer. Nothing was signed or sent, and nothing changed.'}
+            : 'Testnet turned it down in a dry run, or did not answer. Nothing was signed or sent and nothing changed.'}
           success={landed === true ? (
             <Card className="gap-2 border-accent bg-accent-soft">
               <strong className="flex items-center gap-2 font-semibold text-accent-ink"><Icon icon={faCircleCheck} />{doneTitle}</strong>
@@ -166,7 +166,7 @@ export function KeyChange({ kind, safe, accountKind, feeKind, pending, delay, st
           <Confirm open={confirming === 'stop'} onOpenChange={(o) => setConfirming(o ? 'stop' : null)}
             trigger={<Button primary icon={faHand} onClick={() => review('stop')}>{k.stopLabel}</Button>}
             title={k.stopDialog} action={feeKind === 'test' ? 'Stop it' : 'Stop it, my wallet pays the fee'} actionIcon={faHand} onAction={() => go(onStop)}>
-            <p>{k.stopBody} {sentence(signer)} signs to pay the network fee, and only that.</p>
+            <p>{k.stopBody} {sentence(signer)} signs to pay the network fee and only that.</p>
           </Confirm>
         )}
         {!inFlight && !pending && (
@@ -174,7 +174,7 @@ export function KeyChange({ kind, safe, accountKind, feeKind, pending, delay, st
             trigger={<Button primary icon={faKey} disabled={!newKey.checked} onClick={() => review('start')}>{k.review}</Button>}
             title={k.dialog} action={feeKind === 'test' ? 'Start it' : 'Start it, my wallet pays the fee'} actionIcon={faKey} onAction={() => go(onStart)}>
             <p>{k.dialogBody(fp ? `the new key, fingerprint ${groups(fp)},` : 'the new key', d)}</p>
-            <p className="text-sm text-muted">{sentence(signer)} signs to pay the network fee, and only that.</p>
+            <p className="text-sm text-muted">{sentence(signer)} signs to pay the network fee and only that.</p>
           </Confirm>
         )}
         {!inFlight && !pending && !newKey.checked && <small className="text-center text-sm text-muted">Save the new key first.</small>}

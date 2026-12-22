@@ -132,7 +132,7 @@ test('a move interrupted by a reload: recognised, closed, and nothing left behin
     await test.step('reloaded once more, the closed account leads to its safe, which holds everything', async () => {
       await page.reload();
       await button('Connect wallet').click();
-      await expect(page.getByText('It is closed, and everything went into its safe.')).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText('It is closed and everything went into its safe.')).toBeVisible({ timeout: 60_000 });
       await button('Open its safe').click();
       await expect(page.getByRole('list', { name: 'What the safe holds' }).getByRole('listitem')).toHaveCount(5, { timeout: 60_000 });
     });

@@ -4,7 +4,7 @@ import { faCircleInfo, faCode, faFolderOpen, faTriangleExclamation, faVial, faWa
 import { Button, Card, CardTitle, Icon, Notice, Screen, TestnetPill } from '../ui.jsx';
 
 const STEPS = [
-  ['See what your account holds', 'Every balance, and anything that would block the move.'],
+  ['See what your account holds', 'Every balance and anything that would block the move.'],
   ['Make and save two keys', '24 words each, on paper. Nothing is stored here.'],
   ['Sign once, then close the old account', 'Your wallet signs the move. The page checks nothing was left behind.'],
 ];

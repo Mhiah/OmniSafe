@@ -28,7 +28,7 @@ body { background: ${C.ground}; color: ${C.ink}; font-family: Inter, sans-serif;
 `;
 
 const steps = [
-  ['See what your account holds', 'Every balance, and anything that would block the move.'],
+  ['See what your account holds', 'Every balance and anything that would block the move.'],
   ['Make and save two keys', '24 words each, on paper. Nothing is stored here.'],
   ['Sign once, close the old account', 'The page checks nothing was left behind.'],
 ];

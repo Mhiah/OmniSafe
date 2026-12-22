@@ -68,7 +68,7 @@ export function Close({ address, accountKind, view, loading, error, funder, tx, 
       <div className="s-intro flex flex-col gap-1">
         <small className="text-[12px] font-medium uppercase tracking-[.12em] text-muted">Step 6 of 7</small>
         <h2 className="text-h2 font-bold">{title}</h2>
-        {!started && <p className="text-muted">Everything has moved into your safe. Closing removes the old account from the ledger: its empty trustlines go, and its last XLM goes to an address you choose.</p>}
+        {!started && <p className="text-muted">Everything has moved into your safe. Closing removes the old account from the ledger: its empty trustlines go and its last XLM goes to an address you choose.</p>}
       </div>
 
       <div className="s-body">
@@ -82,7 +82,7 @@ export function Close({ address, accountKind, view, loading, error, funder, tx, 
         {status === 'SUCCESS' && (
           <Card className="gap-2 border-accent bg-accent-soft">
             <strong className="flex items-center gap-2 font-semibold text-accent-ink"><Icon icon={faCircleCheck} />Closed</strong>
-            <p className="text-sm">The old account is gone from the ledger{sent ? <>, and its last <span className="num">{sent.amount}</span> XLM went to <span className="num">{short(sent.to, 6, 6)}</span></> : null}. Next, check that nothing was left behind.</p>
+            <p className="text-sm">The old account is gone from the ledger{sent ? <> and its last <span className="num">{sent.amount}</span> XLM went to <span className="num">{short(sent.to, 6, 6)}</span></> : null}. Next, check that nothing was left behind.</p>
             <TxLink hash={tx.result.hash} />
           </Card>
         )}
@@ -152,7 +152,7 @@ export function Close({ address, accountKind, view, loading, error, funder, tx, 
 
                 <Card className="gap-1.5">
                   <strong className="flex items-center gap-2 font-semibold"><Icon icon={faCircleInfo} className="text-muted" />Sending to an exchange?</strong>
-                  <small className="text-sm text-muted">It's safer to use an address from your own wallet. Closing an account is not a normal payment, so an exchange may not credit it, and OmniSafe doesn't add a memo.</small>
+                  <small className="text-sm text-muted">It's safer to use an address from your own wallet. Closing an account is not a normal payment, so an exchange may not credit it and OmniSafe doesn't add a memo.</small>
                 </Card>
 
                 <Card flush>

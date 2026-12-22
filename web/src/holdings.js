@@ -21,7 +21,7 @@ const KIND = { classic: 'trustline', soroban: 'Soroban token' };
  */
 export function holdingsView(inv, approvals = { blockers: [], warnings: [] }, movedTo = null) {
   if (!inv.exists && movedTo) {
-    const blockers = ['this account has already moved into a safe, and is closed'];
+    const blockers = ['this account has already moved into a safe and is closed'];
     return { missing: false, closed: true, movedTo, rows: [], reserve: amountText(0n), blockers: [], warnings: [], canContinue: false, onlyXlm: false, forFlow: { xlm: '0', tokens: [], blockers } };
   }
   if (!inv.exists) {
@@ -53,7 +53,7 @@ export function holdingsView(inv, approvals = { blockers: [], warnings: [] }, mo
 }
 
 /** Why tokens whose own contract nobody has created can't move yet, one sentence each. */
-export const noContractBlockers = (tokens) => tokens.map((t) => `${t.code} has no contract on Soroban yet, and only a token with one can move into a safe. It has to be created once, by anyone`);
+export const noContractBlockers = (tokens) => tokens.map((t) => `${t.code} has no contract on Soroban yet and only a token with one can move into a safe. It has to be created once, by anyone`);
 
 /** Why `input` can't be added as a Soroban token, or null if it can. */
 export function contractIdProblem(input, listed) {

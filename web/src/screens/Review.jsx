@@ -110,7 +110,7 @@ export function Review({ address, accountKind, view, loading, error, delay, onDe
                 <ul className="m-0 list-none p-0">
                   {view.rows.map((r) => <Row key={r.code} label={<strong className="font-semibold">{r.code}</strong>} amount={r.amount} />)}
                   <Row label="Network fee, at most" note="Whatever isn't used is refunded." amount={`${view.feeMax} XLM`} />
-                  <Row label="Stays for the close" note="The reserve, and a little for closing. Step 6 sends it to an address you choose." amount={`${view.staysForClose} XLM`} />
+                  <Row label="Stays for the close" note="The reserve and a little for closing. Step 6 sends it to an address you choose." amount={`${view.staysForClose} XLM`} />
                 </ul>
               </Card>
             )}

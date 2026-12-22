@@ -49,7 +49,7 @@ export function reviewView({ inv, plan, safe, approvals = { blockers: [], warnin
   if (inv.xlm < needed) {
     blockers.push(`this account needs ${amountText(needed - inv.xlm)} XLM more to pay the move's fee and keep the reserve; fund it, then check again`);
   } else if (plan.amount <= 0n && inv.tokens.every((t) => t.balance === 0n)) {
-    blockers.push('there is nothing to move: no XLM above the reserve and fee, and no tokens with a balance');
+    blockers.push('there is nothing to move: no XLM above the reserve and fee and no tokens with a balance');
   }
   return {
     safe,

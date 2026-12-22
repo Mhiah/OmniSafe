@@ -42,7 +42,7 @@ export function verifyView(m) {
   // the last XLM, so nothing was left behind, but the sums don't match.
   const surplus = BigInt(x.accountedFor) - BigInt(x.before);
   const onlyMore = surplus > 0n && closed && nlb.everyAssetMoved && nlb.xlmInSafe;
-  if (onlyMore) problems.push(`${text(surplus)} XLM reached the old account after the move, and went with its last XLM when it closed. Everything it held before is accounted for`);
+  if (onlyMore) problems.push(`${text(surplus)} XLM reached the old account after the move and went with its last XLM when it closed. Everything it held before is accounted for`);
   else if (!nlb.everyXlmAccountedFor) problems.push(`the XLM doesn't add up: ${text(x.accountedFor)} of ${text(x.before)} accounted for`);
 
   return {

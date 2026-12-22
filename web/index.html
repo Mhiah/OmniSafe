@@ -8,7 +8,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#F9FAFA">
   <title>OmniSafe: move a testnet account into a post-quantum safe</title>
-  <meta name="description" content="Move everything in a Stellar testnet account into an ML-DSA-87 safe with one wallet signature, close the old account, and check nothing was left behind. Testnet only. Not audited.">
+  <meta name="description" content="Move everything in a Stellar testnet account into an ML-DSA-87 safe with one wallet signature, close the old account and check nothing was left behind. Testnet only. Not audited.">
   <link rel="canonical" href="https://omnisafe.myacxt.site/">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -54,7 +54,7 @@
     <p class="label"><span>Built for Stellar Hacks: Full Orbit ·</span> <span>Stellar testnet ·</span> <span>ML-DSA-87</span></p>
     <h1>Move everything into a post‑quantum safe</h1>
     <div class="hero-row">
-      <p>A Stellar address is its own public key, and a large enough quantum computer could turn it into the private key. OmniSafe moves what your account holds into a safe that only a quantum-resistant key can spend from, with one wallet signature. Then it closes the old account and checks that nothing was left.</p>
+      <p>A Stellar address is its own public key and a large enough quantum computer could turn it into the private key. OmniSafe moves what your account holds into a safe that only a quantum-resistant key can spend from, with one wallet signature. Then it closes the old account and checks that nothing was left.</p>
       <div class="hero-act">
         <div>
           <a class="btn primary" href="./app/">Open the app</a>
@@ -102,7 +102,7 @@
       <p>Every normal Stellar address, the kind that starts with G, is its own public key. That is safe today. It is also what a quantum computer would need to work out the private key.</p>
     </div>
     <div class="rows">
-      <div><h3>Today</h3><p>No quantum computer can break these keys. But an address, once used, is public for good, and nobody knows when that will stop being safe.</p></div>
+      <div><h3>Today</h3><p>No quantum computer can break these keys. But an address, once used, is public for good and nobody knows when that will stop being safe.</p></div>
       <div><h3>Early 2027</h3><p>Stellar <a href="https://stellar.org/blog/foundation-news/stellars-quantum-preparedness-update">aims for the first quarter</a> to let existing accounts add a quantum-safe signer without moving. For many people, waiting for that is the right answer.</p></div>
       <div><h3>Until it ships</h3><p>The only way to put money you already have behind a quantum-safe key is to move it into a contract account.</p></div>
       <div><h3>By hand</h3><p>That means making an ML-DSA key, deploying a contract, moving every asset one by one, keeping XLM back for fees and closing the account. Miss one and it stays on the exposed key.</p></div>
@@ -141,7 +141,7 @@
       <li>
         <div class="walk-text">
           <h3>See everything the account holds</h3>
-          <p>Connect a Freighter wallet, or let the app make a test account. It lists your XLM and every token, and says what would get in the way of a move. Nothing is signed here.</p>
+          <p>Connect a Freighter wallet, or let the app make a test account. It lists your XLM and every token and says what would get in the way of a move. Nothing is signed here.</p>
           <dl>
             <div><dt>Tokens no listing shows</dt><dd>A token that lives only on Soroban doesn't appear in any account listing. Add those by contract ID and they move too.</dd></div>
             <div><dt>What stops a move</dt><dd>Open offers, pool shares, unclaimed balances, data entries, extra signers and sponsored reserves. Each is named so you can clear it first.</dd></div>
@@ -152,13 +152,13 @@
       <li>
         <div class="walk-text">
           <h3>Make two keys and write them down</h3>
-          <p>Each key is 24 words, made in your browser. They stay hidden until you ask, and you type three of them back to show they're on paper. The keys are never stored or sent.</p>
+          <p>Each key is 24 words, made in your browser. They stay hidden until you ask and you type three of them back to show they're on paper. The keys are never stored or sent.</p>
           <dl>
             <div><dt>Main key</dt><dd>Spends from the safe, at once.</dd></div>
             <div><dt>Backup key</dt><dd>Takes over if the main key is lost, after a wait that you choose.</dd></div>
           </dl>
         </div>
-        <img src="./images/keys.webp" width="1186" height="896" loading="lazy" alt="The app's two key cards: a main key made but not yet saved, with a button to show its 24 words, and a backup key not yet made">
+        <img src="./images/keys.webp" width="1186" height="896" loading="lazy" alt="The app's two key cards: a main key made but not yet saved, with a button to show its 24 words and a backup key not yet made">
       </li>
       <li>
         <div class="walk-text">
@@ -169,7 +169,7 @@
             <div><dt>The fee can't surprise you</dt><dd>If it could go above the most you were shown, the app stops before signing. This move cost 1.27 XLM of the 1.46 shown.</dd></div>
           </dl>
         </div>
-        <img src="./images/review.webp" width="1186" height="1078" loading="lazy" alt="The app's review: the new safe's address, four amounts moving into it, a network fee of at most 1.4610418 XLM, and 2.01 XLM that stays for the close">
+        <img src="./images/review.webp" width="1186" height="1078" loading="lazy" alt="The app's review: the new safe's address, four amounts moving into it, a network fee of at most 1.4610418 XLM and 2.01 XLM that stays for the close">
       </li>
       <li>
         <div class="walk-text">
@@ -185,24 +185,24 @@
       <li>
         <div class="walk-text">
           <h3>Close the old account</h3>
-          <p>Stellar keeps a little XLM in every open account, and it can't close an account into a contract. So the last of it goes to another G address that you pick. This takes a second signature.</p>
+          <p>Stellar keeps a little XLM in every open account and it can't close an account into a contract. So the last of it goes to another G address that you pick. This takes a second signature.</p>
           <dl>
-            <div><dt>The address is checked first</dt><dd>It has to exist on testnet, and it can't be the old account or one that needs a memo.</dd></div>
+            <div><dt>The address is checked first</dt><dd>It has to exist on testnet and it can't be the old account or one that needs a memo.</dd></div>
             <div><dt>If you closed the page too early</dt><dd>Connect the same account again. The app sees that it already moved and picks up here.</dd></div>
           </dl>
         </div>
-        <img src="./images/close.webp" width="1186" height="916" loading="lazy" alt="The app's close screen: where the last 2.2003340 XLM goes, a 0.00003 XLM fee, and two empty trustlines removed in the same transaction">
+        <img src="./images/close.webp" width="1186" height="916" loading="lazy" alt="The app's close screen: where the last 2.2003340 XLM goes, a 0.00003 XLM fee and two empty trustlines removed in the same transaction">
       </li>
       <li>
         <div class="walk-text">
           <h3>See that nothing was left behind</h3>
-          <p>The app reads testnet again: the old address, the safe and both fees. It passes only if the account is closed, every token is in the safe in full, and every XLM is accounted for.</p>
+          <p>The app reads testnet again: the old address, the safe and both fees. It passes only if the account is closed, every token is in the safe in full and every XLM is accounted for.</p>
           <dl>
             <div><dt>Why closing isn't enough</dt><dd>Closing an account doesn't touch Soroban-only tokens. They would stay at the old address, so each one is read from its own contract.</dd></div>
             <div><dt>A record you can keep</dt><dd>Download the result: addresses, amounts and transactions, never a key. Anyone can check it against the network.</dd></div>
           </dl>
         </div>
-        <img src="./images/verify.webp" width="1186" height="852" loading="lazy" alt="The app's check: Nothing left behind, Pass, with each of the four assets before the move, in the safe, and at the old address">
+        <img src="./images/verify.webp" width="1186" height="852" loading="lazy" alt="The app's check: Nothing left behind, Pass, with each of the four assets before the move, in the safe and at the old address">
       </li>
       <li>
         <div class="walk-text">
@@ -213,7 +213,7 @@
             <div><dt>Who pays the fee</dt><dd>Another G account, because a safe can't pay its own fees. That account can pay and nothing more.</dd></div>
           </dl>
         </div>
-        <img src="./images/safe.webp" width="1186" height="1096" loading="lazy" alt="The app's safe screen: the four balances, the account that pays the fees, both keys' fingerprints, and options to replace, change or recover a key">
+        <img src="./images/safe.webp" width="1186" height="1096" loading="lazy" alt="The app's safe screen: the four balances, the account that pays the fees, both keys' fingerprints and options to replace, change or recover a key">
       </li>
     </ol>
   </div>
@@ -283,7 +283,7 @@
     <div class="intro">
       <p class="label">The keys</p>
       <h2>Two keys that keep each other in check</h2>
-      <p>The safe's contract enforces these rules. Your old key can do nothing here, and the safe can never accept one like it.</p>
+      <p>The safe's contract enforces these rules. Your old key can do nothing here and the safe can never accept one like it.</p>
     </div>
     <div>
       <div class="table">
@@ -313,14 +313,14 @@
         <p class="label">What's inside</p>
         <h2>Two contracts, one app and a second opinion</h2>
       </div>
-      <p class="muted lead">Soroban, Stellar's contract platform, lets one signature cover a whole list of calls. That is why you sign once, and why the app can read the list before you do. All of the code is open under the MIT license.</p>
+      <p class="muted lead">Soroban, Stellar's contract platform, lets one signature cover a whole list of calls. That is why you sign once and why the app can read the list before you do. All of the code is open under the MIT license.</p>
     </div>
     <ul class="grid three">
       <li><h3>The mover contract</h3><p>creates your safe and moves everything into it in one transaction. Without it, the safe and each token would need a signature of their own.</p></li>
       <li><h3>The safe contract</h3><p>holds the money and checks every approval and key change. It is one file of about 400 lines, written in Rust.</p></li>
       <li><h3>The web app</h3><p>lists what you hold, makes the keys, checks the signature and reads the result back. It has no server.</p></li>
       <li><h3>The client library</h3><p>is the JavaScript the app itself runs on. The one-command demo uses the same code.</p></li>
-      <li><h3>The Rust checker</h3><p>checks moves and records with code of its own. It only reads: it never signs, and never asks for a key.</p></li>
+      <li><h3>The Rust checker</h3><p>checks moves and records with code of its own. It only reads: it never signs and never asks for a key.</p></li>
       <li><h3>The move record</h3><p>is a file with every address, amount, fee and transaction of a move. We publish some <a href="https://github.com/Mhiah/omnisafe-records">for anyone to recheck</a>.</p></li>
     </ul>
   </div>
@@ -333,11 +333,11 @@
         <p class="label">Proof</p>
         <h2>How we know it works</h2>
       </div>
-      <p class="muted lead">Every number on this page comes from a test or a testnet transaction that you can run or open yourself. <a href="https://github.com/Mhiah/OmniSafe/blob/main/docs/TESTING.md">What each test proves, and what none reaches</a></p>
+      <p class="muted lead">Every number on this page comes from a test or a testnet transaction that you can run or open yourself. <a href="https://github.com/Mhiah/OmniSafe/blob/main/docs/TESTING.md">What each test proves and what none reaches</a></p>
     </div>
     <ul class="grid three">
       <li><h3>Nothing left behind</h3><p>Every test run makes 96 accounts with random holdings, moves each one and looks for anything that stayed.</p></li>
-      <li><h3>Forged signatures</h3><p>600 forged signatures are tried against the safe. It refuses all of them, and a second ML-DSA library agrees.</p></li>
+      <li><h3>Forged signatures</h3><p>600 forged signatures are tried against the safe. It refuses all of them and a second ML-DSA library agrees.</p></li>
       <li><h3>A real account</h3><p>The deployed contract is run against the copied ledger state of a real testnet account. All 7 of its tokens move in full.</p></li>
       <li><h3>A real wallet</h3><p>The whole journey was done by hand with Freighter, from 10,000 XLM to a closed account and a send from the safe. <a href="https://github.com/Mhiah/OmniSafe/blob/main/docs/RESULTS.md#the-web-app-with-a-real-wallet">See that run</a></p></li>
       <li><h3>283 automated tests</h3><p>109 in Rust and 174 in JavaScript run on every push, with a security scan. It is a scanner, not an audit. Three more tests drive this site in a real browser on testnet.</p></li>
@@ -353,13 +353,13 @@
         <p class="label">What's new</p>
         <h2>Four things together</h2>
       </div>
-      <p class="muted lead">Accounts that use ML-DSA already exist on Stellar, and other projects move funds into one. We found no other tool that does all four of these. <a href="https://github.com/Mhiah/OmniSafe#whats-new-compared-with-existing-work">How it compares with the closest projects</a></p>
+      <p class="muted lead">Accounts that use ML-DSA already exist on Stellar and other projects move funds into one. We found no other tool that does all four of these. <a href="https://github.com/Mhiah/OmniSafe#whats-new-compared-with-existing-work">How it compares with the closest projects</a></p>
     </div>
     <ul class="grid">
-      <li><h3>Moves the full balance</h3><p>of every classic token, and of each Soroban-only token you list.</p></li>
+      <li><h3>Moves the full balance</h3><p>of every classic token and of each Soroban-only token you list.</p></li>
       <li><h3>Checks the one signature</h3><p>so that it allows the move and nothing else.</p></li>
       <li><h3>Closes the old account</h3><p>so the exposed key has nothing left to guard.</p></li>
-      <li><h3>Reads the network again</h3><p>to check that nothing stayed, and writes a record that anyone can recheck.</p></li>
+      <li><h3>Reads the network again</h3><p>to check that nothing stayed and writes a record that anyone can recheck.</p></li>
     </ul>
   </div>
 </section>
@@ -372,7 +372,7 @@
     </div>
     <ul class="grid three">
       <li><h3>Savers</h3><p>who keep money in an existing account and want a quantum-safe key on it without learning how contract accounts work.</p></li>
-      <li><h3>Small projects</h3><p>and businesses whose account has one key, and who have to show that a move was complete.</p></li>
+      <li><h3>Small projects</h3><p>and businesses whose account has one key and who have to show that a move was complete.</p></li>
       <li><h3>Wallet builders</h3><p>who can reuse the client library, the <a href="https://github.com/Mhiah/OmniSafe/blob/main/docs/RUST-SDK.md">Rust library</a> and the <a href="https://github.com/Mhiah/OmniSafe/blob/main/docs/MESSAGES.md">published message formats</a>.</p></li>
     </ul>
   </div>
@@ -387,11 +387,11 @@
       <p><a href="https://github.com/Mhiah/OmniSafe#limits">The full list</a></p>
     </div>
     <div class="rows">
-      <div><h3>Your address changes</h3><p>The safe has a new address that starts with C. You have to update it everywhere you use the old one, and some services don't support those yet.</p></div>
+      <div><h3>Your address changes</h3><p>The safe has a new address that starts with C. You have to update it everywhere you use the old one and some services don't support those yet.</p></div>
       <div><h3>The fee isn't quantum-safe</h3><p>The safe's own approval is. The transaction that carries it is still signed with today's kind of key by the account that pays the fee, as every Stellar transaction is.</p></div>
-      <div><h3>It moves what it's told about</h3><p>If you don't list a Soroban-only token, it stays where it is, and the check can't know that it exists.</p></div>
+      <div><h3>It moves what it's told about</h3><p>If you don't list a Soroban-only token, it stays where it is and the check can't know that it exists.</p></div>
       <div><h3>Two lost keys are final</h3><p>If you lose both the main and the backup key, nobody can open the safe.</p></div>
-      <div><h3>Keys on paper</h3><p>Most wallets and hardware devices can't make this kind of key yet. Yours are made in the browser, and the paper you write them on is the only copy.</p></div>
+      <div><h3>Keys on paper</h3><p>Most wallets and hardware devices can't make this kind of key yet. Yours are made in the browser and the paper you write them on is the only copy.</p></div>
       <div><h3>Shared accounts</h3><p>An account with several signers has to remove the extra ones before it can move.</p></div>
       <div><h3>One wallet so far</h3><p>Freighter is the only wallet it has been tried with, on one computer.</p></div>
       <div><h3>No outside review</h3><p>All the evidence so far comes from the builder's own runs.</p></div>
@@ -406,16 +406,16 @@
       <h2>Before you try it</h2>
     </div>
     <div>
-      <details open><summary>Do I need a wallet?</summary><p>No. The app can make a test account with XLM and three test tokens, and take you through the whole move with real testnet transactions. To use your own account, install Freighter and set it to testnet.</p></details>
+      <details open><summary>Do I need a wallet?</summary><p>No. The app can make a test account with XLM and three test tokens and take you through the whole move with real testnet transactions. To use your own account, install Freighter and set it to testnet.</p></details>
       <details><summary>Should I just wait for Stellar's own fix?</summary><p>For many people, yes. Stellar says an account won't have to move to become quantum-safe. OmniSafe is for owners who want ML-DSA-87 on their money now, who want a backup key and a recovery they can cancel, or who want an old account emptied and closed for good.</p></details>
-      <details><summary>What does a move cost?</summary><p>The full move cost 0.76 XLM in the run at the top of this page and 1.27 XLM in the one pictured below it. The network sets the price at the time, and the app shows you the most it can be before you sign. Sending from the safe cost 0.0027 XLM.</p></details>
+      <details><summary>What does a move cost?</summary><p>The full move cost 0.76 XLM in the run at the top of this page and 1.27 XLM in the one pictured below it. The network sets the price at the time and the app shows you the most it can be before you sign. Sending from the safe cost 0.0027 XLM.</p></details>
       <details><summary>Why can't the last XLM go into the safe?</summary><p>An open Stellar account must keep at least 1 XLM, plus 0.5 XLM for each token it holds. When it closes, Stellar can send that only to another G address, never to a contract.</p></details>
       <details><summary>What if I close the page halfway?</summary><p>Before you sign, nothing has happened. After the move, connect the same account again to close it, or open the safe from its address. The page's own test account is the exception: it can't be closed later, because its key was only ever in the page.</p></details>
-      <details><summary>What if I lose my main key?</summary><p>Open your safe, choose Recover, and make a new main key. Your backup key's 24 words start the change, and the new key takes over after the wait you chose. If somebody else started it, your main key can stop it during the wait.</p></details>
-      <details><summary>What if someone pays my old address later?</summary><p>An ordinary payment fails, because the account no longer exists. But anyone can open that address again, or send it a token that lives only on Soroban, and that money would be behind the old key. So give people your safe's address.</p></details>
-      <details><summary>Can a token refuse to move?</summary><p>Yes. Some tokens can be held only by addresses their issuer has approved. The app checks this first, tells you who must approve which address, and moves nothing until then.</p></details>
-      <details><summary>Does the site see my keys?</summary><p>No. The app has no server. Your keys are made in your browser, stay in the page's memory, and are never stored or sent. If you connect a wallet, the browser remembers which wallet it was and its public address, never a key. This page, the one you're reading, runs no code at all.</p></details>
-      <details><summary>Why not use an audited smart account?</summary><p>OpenZeppelin has one for Stellar, but it can't check ML-DSA signatures yet, and it can accept an old-style key. Ours never can. The price is that theirs is audited and ours is not. <a href="https://github.com/Mhiah/OmniSafe/blob/main/docs/DESIGN.md#why-our-own-safe-not-openzeppelins-smart-account">The full reasons</a></p></details>
+      <details><summary>What if I lose my main key?</summary><p>Open your safe, choose Recover and make a new main key. Your backup key's 24 words start the change and the new key takes over after the wait you chose. If somebody else started it, your main key can stop it during the wait.</p></details>
+      <details><summary>What if someone pays my old address later?</summary><p>An ordinary payment fails, because the account no longer exists. But anyone can open that address again, or send it a token that lives only on Soroban and that money would be behind the old key. So give people your safe's address.</p></details>
+      <details><summary>Can a token refuse to move?</summary><p>Yes. Some tokens can be held only by addresses their issuer has approved. The app checks this first, tells you who must approve which address and moves nothing until then.</p></details>
+      <details><summary>Does the site see my keys?</summary><p>No. The app has no server. Your keys are made in your browser, stay in the page's memory and are never stored or sent. If you connect a wallet, the browser remembers which wallet it was and its public address, never a key. This page, the one you're reading, runs no code at all.</p></details>
+      <details><summary>Why not use an audited smart account?</summary><p>OpenZeppelin has one for Stellar, but it can't check ML-DSA signatures yet and it can accept an old-style key. Ours never can. The price is that theirs is audited and ours is not. <a href="https://github.com/Mhiah/OmniSafe/blob/main/docs/DESIGN.md#why-our-own-safe-not-openzeppelins-smart-account">The full reasons</a></p></details>
     </div>
   </div>
 </section>
@@ -425,7 +425,7 @@
     <div class="intro">
       <p class="label">Check it yourself</p>
       <h2>No account, no keys, one command</h2>
-      <p>One script rebuilds the contracts, runs the tests, and asks testnet about every transaction we publish. It only reads.</p>
+      <p>One script rebuilds the contracts, runs the tests and asks testnet about every transaction we publish. It only reads.</p>
       <p>You need Linux or WSL, Rust, Stellar CLI and Node.js. <a href="https://github.com/Mhiah/OmniSafe/blob/main/docs/VERIFY.md#requirements">Requirements</a></p>
     </div>
     <div>

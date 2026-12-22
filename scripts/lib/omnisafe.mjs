@@ -268,7 +268,7 @@ export async function sendAndWait(tx, { attempts = 60 } = {}) {
   let res = await rpcServer.pollTransaction(hash, { attempts, sleepStrategy: () => 1000 });
   if (res.status === 'NOT_FOUND') {
     const maxTime = Number(tx.timeBounds?.maxTime ?? 0);
-    if (!maxTime) throw new TxError(`no answer for ${hash}, and it has no time limit: look it up before sending again`, { hash, status: 'UNKNOWN' });
+    if (!maxTime) throw new TxError(`no answer for ${hash} and it has no time limit: look it up before sending again`, { hash, status: 'UNKNOWN' });
     for (let i = 0; ; i++) {
       const look = await lookUp(hash, maxTime);
       res = look.res;
@@ -733,7 +733,7 @@ export function approvalMessages(tokens, safe, safeApproved) {
       blockers.push(`${t.code} needs its issuer (${t.issuer}) to approve your safe address ${safe} before the move. Nothing is sent until then.`);
     }
     if (t.clawback) {
-      warnings.push(`${t.code}: its issuer can take it back (clawback), and keeps that power over the safe's ${t.code} too.`);
+      warnings.push(`${t.code}: its issuer can take it back (clawback) and keeps that power over the safe's ${t.code} too.`);
     }
   }
   return { blockers, warnings };
