@@ -1044,8 +1044,12 @@ export async function spendFromSafe({ safe, token, to, amount, key, feePayer, ex
  * function and arguments, compared byte for byte) with nothing under it.
  * Returns the problems found; empty means the signature approves this call
  * and nothing else. Same idea as migrateAuthProblems for the move.
+ *
+ * `within` lists calls that must happen inside this one, as operations: an
+ * exchange takes the amount sold with a transfer of its own (lib/swap.mjs).
+ * Each must be there once, exactly as given, with nothing under it.
  */
-export function safeAuthProblems(entries, { safe, func }) {
+export function safeAuthProblems(entries, { safe, func, within = [] }) {
   const others = entries.map((e) => {
     // Address credentials come as sorobanCredentialsAddress or, on Protocol 30
     // testnet, sorobanCredentialsAddressV2; source-account credentials would
@@ -1066,21 +1070,32 @@ export function safeAuthProblems(entries, { safe, func }) {
   const name = (c) => `${c.fn ?? c.kind} on ${c.contract ?? '?'}`;
   const under = (c) => c.subs.flatMap((x) => [name(x), ...under(x)]);
   const want = field(func, 'invokeContract').toXDR('base64');
+  const called = (inv) => field(field(inv, 'function'), 'contractFn').toXDR('base64');
   for (const e of entries) {
     const inv = field(e, 'rootInvocation');
     const root = decodeInvocation(inv);
-    if (root.kind !== 'call' || field(field(inv, 'function'), 'contractFn').toXDR('base64') !== want) {
+    if (root.kind !== 'call' || called(inv) !== want) {
       problems.push(`the safe would approve ${name(root)}, which is not the call you asked for`);
     }
-    if (root.subs.length) problems.push(`the contract being called wants more than you asked for: ${under(root).join(', ')}`);
+    const due = within.map((op) => ({ op, xdr: field(Operation.fromXDRObject(op).func, 'invokeContract').toXDR('base64') }));
+    const extra = root.subs.filter((sub, i) => {
+      const at = sub.kind === 'call' && !sub.subs.length ? due.findIndex((d) => d.xdr === called(field(inv, 'subInvocations')[i])) : -1;
+      if (at >= 0) due.splice(at, 1);
+      return at < 0;
+    });
+    if (extra.length) problems.push(`the contract being called wants more than you asked for: ${under({ subs: extra }).join(', ')}`);
+    for (const { op } of due) {
+      const c = field(Operation.fromXDRObject(op).func, 'invokeContract');
+      problems.push(`the contract being called doesn't ask for the ${field(c, 'functionName')} on ${Address.fromScAddress(field(c, 'contractAddress'))} it should`);
+    }
   }
   return problems;
 }
 
-/** Throws unless `sim` asks exactly one thing: the safe's approval of `func` and nothing else. Returns the entries to sign. */
-function safeEntries(sim, safe, func) {
+/** Throws unless `sim` asks exactly one thing: the safe's approval of `func`, with only the calls `within` it. Returns the entries to sign. */
+function safeEntries(sim, safe, func, within) {
   const entries = sim.result?.auth ?? [];
-  const problems = safeAuthProblems(entries, { safe, func });
+  const problems = safeAuthProblems(entries, { safe, func, within });
   if (problems.length) throw new TxError(`refused to sign: ${problems.join('; ')}`, { problems, sim });
   return entries;
 }
@@ -1120,16 +1135,16 @@ export const safeTransferOp = ({ safe, token, to, amount }) => new Contract(toke
  * the safe's own `rotate`, `start_backup_change`, `cancel_recovery`), signed
  * with the ML-DSA-87 `key`. Same options as `spendFromSafe`. Refuses, before
  * any signing, anything beyond the safe's approval of exactly this call
- * (`safeAuthProblems`).
+ * (`safeAuthProblems`), and of the calls `within` it if any are given.
  */
-export async function callAsSafe({ safe, op, key, feePayer, expectFailure = false, goodKey }) {
+export async function callAsSafe({ safe, op, key, feePayer, expectFailure = false, goodKey, within }) {
   // 1. Record which authorization the safe must give (restoring archived
   //    entries first if the network asks, paid by `feePayer`).
   const { raw, sim: rec } = await simulateReady(feePayer, () => build(feePayer.publicKey(), op));
   if (!rpc.Api.isSimulationSuccess(rec)) throw new TxError(`simulation failed: ${rec.error}`, rec);
   const expiry = (await rpcServer.getLatestLedger()).sequence + 100;
   const func = raw.operations[0].func;
-  const entries = safeEntries(rec, safe, func);
+  const entries = safeEntries(rec, safe, func, within);
   const withAuth = async (auth) => build(feePayer.publicKey(), Operation.invokeHostFunction({ func, auth }));
   // 2. Sign with ML-DSA-87 and simulate again, so the fee covers __check_auth.
   const sizing = await Promise.all(entries.map((e) => signSafeEntry(e, expectFailure ? goodKey : key, expiry)));

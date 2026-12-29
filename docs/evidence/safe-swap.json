@@ -1,0 +1,84 @@
+{
+  "network": "testnet",
+  "started": "2026-12-29T11:20:16.227Z",
+  "mover": "CD67M5Y4CQ2BUFTQOGXMCQZQM3J5FAUN54K6W5XRMYWHRX2QT3NXJH5A",
+  "exchange": {
+    "name": "Soroswap",
+    "router": "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD"
+  },
+  "sold": "XLM",
+  "bought": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+  "steps": [
+    {
+      "name": "move into the safe",
+      "hash": "37f84ce0353b04753062154bbbfa8b724dc46fcca46a3026857a100b65896905",
+      "oldAccount": "GAAIXR2RY5IN4UEVZIXVIUT7RVD34TAWUBOCS7KHMNTC3QOTOC3GILKG",
+      "safe": "CDCI7G3TGQNQXJ7C3EBAULBBCQ7RFSZGISQD3U2WWTN65BJ4ZGKXAX54",
+      "xlm": "9998.8218564"
+    },
+    {
+      "name": "close the old account",
+      "hash": "946c306bf8b42d3a38ed7ab286cedae6f4fc1682948870dbcf9dc8e9db0c1f3e"
+    },
+    {
+      "name": "quote",
+      "sell": "10.0000000",
+      "wouldGive": "3.7086363",
+      "leastAccepted": "3.6715500",
+      "pool": "CCBX3NZTCQLQFSPG7HBOKL4P2RVPOPVFHDNRTOSCCJWBTPL2GHEH7RQS"
+    },
+    {
+      "name": "swap from the safe",
+      "hash": "919f9b27413863dfbf9277c5e5fabd25c9d8bcef38d7514abfbc09b801483ce7",
+      "status": "SUCCESS",
+      "fee": "0.0167661",
+      "envelopeBytes": 9120,
+      "before": {
+        "xlm": "9998.8218564",
+        "usdc": "0.0000000"
+      },
+      "after": {
+        "xlm": "9988.8218564",
+        "usdc": "3.7085487"
+      }
+    },
+    {
+      "name": "send 1 USDC from the safe",
+      "hash": "3421fdd51c6f36515a07c7e2041ce9812128d29288a8711e3028570aa1e337a1",
+      "status": "SUCCESS",
+      "fee": "0.0026993"
+    }
+  ],
+  "checks": [
+    {
+      "check": "the old account is gone before the swap, so its key can't have helped",
+      "pass": true
+    },
+    {
+      "check": "without being told of the payment to the pool, the client refuses to sign the real swap",
+      "pass": true
+    },
+    {
+      "check": "exactly the XLM sold left the safe",
+      "pass": true
+    },
+    {
+      "check": "at least the least accepted arrived in the safe",
+      "pass": true
+    },
+    {
+      "check": "the safe can send what it bought",
+      "pass": true
+    },
+    {
+      "check": "the safe's keys are as they were",
+      "pass": true
+    },
+    {
+      "check": "the token bought says it is USDC",
+      "pass": true
+    }
+  ],
+  "finished": "2026-12-29T11:20:59.418Z",
+  "result": "all 7 checks passed"
+}
