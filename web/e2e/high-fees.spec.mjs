@@ -1,7 +1,8 @@
 // "Try it" when testnet's storage price has soared, on testnet. The page is
-// told a higher price than the real one: 30 times the growth in the price of
-// storage, and 430 XLM more for the move, which takes its fee past what a
-// transaction can declare (429.4967295 XLM). Everything it then sends is real.
+// told a higher price than the real one: storage just over its target, as on
+// 2026-12-22, with 30 times the growth in its price, and 430 XLM more for the
+// move, which takes its fee past what a transaction can declare (429.4967295
+// XLM). Everything it then sends is real.
 // Testnet gives back what a fee doesn't use, so the move still costs its real
 // price.
 //
@@ -14,6 +15,10 @@ import { MAX_PLAIN_FEE, TESTNET, fund, horizon } from '../../scripts/lib/omnisaf
 import { makeKeys, walletStandIn } from './parts.mjs';
 
 const EXTRA = 4_300_000_000n; // 430 XLM
+// What testnet stored and its target on 2026-12-22. The growth only counts past
+// the target, which has been raised since, so both are given here.
+const STORED = 7_066_000_000n;
+const TARGET = 7_000_000_000n;
 /** Changes testnet's answers about the price, and nothing else. */
 async function dearer(route) {
   const ask = route.request().postDataJSON();
@@ -30,9 +35,13 @@ async function dearer(route) {
   }
   for (const e of body.result?.entries ?? []) {
     const val = xdr.LedgerEntryData.fromXDR(e.xdr, 'base64');
-    const cost = val.configSetting?.contractLedgerCost;
-    if (!cost) continue;
-    cost.sorobanStateRentFeeGrowthFactor *= 30;
+    const { contractLedgerCost: cost, liveSorobanStateSizeWindow: sizes } = val.configSetting ?? {};
+    if (!cost && !sizes) continue;
+    if (sizes) sizes.fill(STORED);
+    if (cost) {
+      cost.sorobanStateTargetSizeBytes = TARGET;
+      cost.sorobanStateRentFeeGrowthFactor *= 30;
+    }
     e.xdr = val.toXDR('base64');
   }
   return route.fulfill({ response, json: body });
