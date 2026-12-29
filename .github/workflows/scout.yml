@@ -18,6 +18,21 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Scout 0.3.19, pinned by digest, with two build settings changed. While
+      # it runs it builds two helpers with the newest package versions, and
+      # since cargo-platform 0.3.5 (2026-12-24) those need a newer Rust than
+      # Scout has. --locked takes the versions dylint-link was released with;
+      # "fallback" picks versions Scout's Rust can build. The detectors are
+      # untouched. Tagged latest here because the action below starts from that.
+      - name: Scout's image, with helper versions its Rust can build
+        run: |
+          docker build -t coinfabrik/scout:latest - <<'EOF'
+          FROM coinfabrik/scout@sha256:cd0cf6ae9687a340b8a511449c6594a7618475a94addacfb42ed233dd566647a
+          ENV CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback
+          RUN f=/scout-audit/apps/cargo-scout-audit/crates/cargo-scout-audit/build.rs \
+            && sed -i 's/\.arg("--force")/.arg("--force").arg("--locked")/' $f \
+            && test "$(grep -c '.arg("--force").arg("--locked")' $f)" = 1
+          EOF
       # CoinFabrik's Scout action (v3.2, pinned by commit): the full report.
       # It fails on any finding, including ones we have reviewed, so the step
       # below decides pass or fail instead.
@@ -37,8 +52,8 @@ jobs:
           fail_on_error: false
       - name: Scout report in the job summary
         run: cat report.md >> "$GITHUB_STEP_SUMMARY"
-      # The same scan as JSON, from the Scout 0.3.19 image pinned by digest,
-      # checked against docs/scout/reviewed.json: fails on anything new.
+      # The same scan as JSON, from the same image, checked against
+      # docs/scout/reviewed.json: fails on anything new.
       - name: Fail on findings nobody has reviewed
         shell: bash  # with pipefail, so a failed scan still fails the step
         run: |
@@ -46,7 +61,7 @@ jobs:
           scan() {
             docker run --rm -v "$PWD:/scoutme" -v "$PWD/scout-json:/output" -w /scoutme \
               -e INPUT_TARGET=. -e INPUT_SCOUT_ARGS="--output-format json --output-path /output/scout.json" \
-              coinfabrik/scout@sha256:cd0cf6ae9687a340b8a511449c6594a7618475a94addacfb42ed233dd566647a \
+              coinfabrik/scout:latest \
               2>&1 | tee scout-output.txt
           }
           # Again only if it could not reach GitHub, never because of what it found.
