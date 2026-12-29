@@ -236,8 +236,9 @@ is audited and ours is not
 | Nothing is left behind | Holds for 96 generated accounts each run, with up to 12 classic and 4 Soroban-only tokens | [Invariant test](docs/TESTING.md#the-invariant-nothing-is-left-behind) |
 | Forged signatures | 600 refused. Two independent ML-DSA libraries agree. | [Fuzz test](docs/TESTING.md#forged-signatures) |
 | A copy of a real testnet account | All 7 of its tokens moved in full | [Replay test](docs/TESTING.md#replayed-on-a-real-testnet-account) |
+| Using the safe with another app | The safe swapped 10 XLM for 3.71 USDC on Soroswap with one signature. A script did it on testnet: the web app has no swap. | [The swap](docs/RESULTS.md#a-swap-from-the-safe) |
 | Rust tests | 118: contracts 48, SDK and command line 70. 93.5% of contract lines run. | [Testing](docs/TESTING.md) |
-| JavaScript tests | 191 offline: client 68, web app 123 | [Testing](docs/TESTING.md#the-javascript-client-and-the-web-app) |
+| JavaScript tests | 196 offline: client 73, web app 123 | [Testing](docs/TESTING.md#the-javascript-client-and-the-web-app) |
 | The live site | 5 browser tests on testnet, among them a move interrupted by a reload and one at a very high fee | [Web app](docs/WEB-APP.md#browser-tests-on-testnet) |
 | Security scan (Scout) | Every finding read and decided. A new one fails CI. It is a scanner, not an audit. | [Scout](docs/TESTING.md#security-scan-scout) |
 | Formal proof | Not done: no Soroban tool we found can model the ML-DSA check | [Why](docs/TESTING.md#formal-verification-not-done-and-why) |
@@ -270,7 +271,7 @@ The tests, the checks and the web app:
 
 ```bash
 cargo test               # 118 tests, about 4 minutes with the first build
-npm test                 # 191 offline tests
+npm test                 # 196 offline tests
 npm run verify           # rechecks this README's claims; needs no keys, sends nothing
 npm run dev:web          # the web app at http://127.0.0.1:8790
 ```

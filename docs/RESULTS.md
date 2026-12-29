@@ -176,6 +176,31 @@ the issuer can take a token back (clawback), OmniSafe warns that the issuer
 keeps that power over the safe's balance too, but this doesn't stop the move.
 The main demo runs the same check for TUSD and TEUR, which need no approval.
 
+## A swap from the safe
+
+After the move, can the safe be used with another app? On 2026-12-29
+`node scripts/prove-swap.mjs` tried it on testnet with
+[Soroswap](https://github.com/soroswap/core), an exchange we didn't write. The
+safe's contract is the released one, unchanged. All 7 checks passed
+([saved run](evidence/safe-swap.json)):
+
+| Step | What happened | Transaction |
+| --- | --- | --- |
+| Move | An old account's XLM moved into a new safe. | [37f84c…](https://stellar.expert/explorer/testnet/tx/37f84ce0353b04753062154bbbfa8b724dc46fcca46a3026857a100b65896905) |
+| Close | The old account was closed, so its key can't have helped with the rest. | [946c30…](https://stellar.expert/explorer/testnet/tx/946c306bf8b42d3a38ed7ab286cedae6f4fc1682948870dbcf9dc8e9db0c1f3e) |
+| Swap | The main key signed once. Exactly 10 XLM left the safe and 3.7085487 USDC arrived. | [919f9b…](https://stellar.expert/explorer/testnet/tx/919f9b27413863dfbf9277c5e5fabd25c9d8bcef38d7514abfbc09b801483ce7) |
+| Send | The safe sent 1 USDC of it to another account. | [3421fd…](https://stellar.expert/explorer/testnet/tx/3421fdd51c6f36515a07c7e2041ce9812128d29288a8711e3028570aa1e337a1) |
+
+An exchange takes what you sell with a transfer of its own, so the one
+signature covers two calls: the swap and that payment. The client signs only if
+the exchange asks for exactly those two, with the amount, the pool, the least
+to accept and the deadline it was given. Without that instruction it refused to
+sign the same swap. An exchange that turned bad could take the amount being
+sold and nothing more.
+
+**What this doesn't show:** the web app has no swap. No other exchange or app
+was tried. This was not done on mainnet.
+
 ## Proven on testnet before building
 
 Run with throwaway accounts on 2026-12-15, before the contracts were written

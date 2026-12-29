@@ -78,7 +78,9 @@ What each key can do with a safe, as the contract enforces it:
   for exactly the call that was asked for, compared byte for byte, with
   nothing under it (`safeAuthProblems`). Key changes get the same check. A
   token that really needs a second approval to be sent can't be sent with
-  this client.
+  this client. The one exception is a swap (`scripts/lib/swap.mjs`, not in the
+  web app): the exchange's payment may sit under it, once, compared the same
+  way ([a real one](RESULTS.md#a-swap-from-the-safe)).
 - **Only the safe's own authorization is post-quantum.** The transaction that
   carries it is still signed by its submitter with Ed25519, as every Stellar
   transaction is today.
@@ -271,6 +273,7 @@ once at deployment. The move dropped to 0.41 XLM (with 2 tokens; 0.55 to
 | `crates/omnisafe-sdk` | Read-only Rust library: holdings, what a move allows, and records checked against the chain |
 | `crates/omnisafe-cli` | `omnisafe`, the command line over it |
 | `scripts/lib/omnisafe.mjs` | Client library: ML-DSA-87 keys, signed messages, listing, the authorization check, move, spend, key changes, close |
+| `scripts/lib/swap.mjs` | Swaps a token the safe holds on Soroswap. Not in the web app |
 | `scripts/demo.mjs` | The one-command testnet demo |
 | `scripts/benchmark.mjs` | Repeats the move with different holdings and measures each one ([Benchmarks](BENCHMARKS.md)) |
 | `scripts/lib/record.mjs` | Builds the migration record of a move |
@@ -279,6 +282,7 @@ once at deployment. The move dropped to 0.41 XLM (with 2 tokens; 0.55 to
 | `scripts/deploy-release.mjs` | Deploys on testnet from a GitHub release, after checking its sums and attestation |
 | `scripts/prove-facts.mjs` | The testnet checks the design rests on |
 | `scripts/prove-issuer-approval.mjs` | The testnet proof for tokens that need the issuer's approval |
+| `scripts/prove-swap.mjs` | The testnet proof that a safe can swap |
 | `scripts/test/` | Offline JavaScript tests and the message vectors shared with the Rust tests |
 | `scripts/browser/` | The browser proof page (`npm run browser-proof`) |
 | `web/spike/` | The wallet spike: a real wallet signs the move through Stellar Wallets Kit 2.8.0 (`npm run spike`; results in `docs/evidence/wallet-spike.json`) |

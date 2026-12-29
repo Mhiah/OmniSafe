@@ -54,6 +54,7 @@ None of them needs a key, a wallet or an account of yours.
 | It builds from a fresh clone and every README command worked | [The run, with times](docs/BENCHMARKS.md#from-a-fresh-clone) |
 | It moves everything | [24 of 25 measured moves](docs/BENCHMARKS.md), holding up to 12 tokens. Nothing was left behind in any of the 24. |
 | It works with a real wallet | [Two runs with Freighter](docs/RESULTS.md#the-web-app-with-a-real-wallet), one closed after the page was reloaded |
+| The safe can be used after the move | [It swapped XLM for USDC](docs/RESULTS.md#a-swap-from-the-safe) on Soroswap, then sent some of the USDC on. A script did this on testnet. The web app sends but doesn't swap. |
 | It does what the README says | `npm run verify` rechecks [23 claims](docs/VERIFY.md#recheck-the-claims-in-one-command) against the code, testnet and mainnet |
 
 **Weak spots:** one of the 25 moves stopped before signing because testnet's
@@ -111,7 +112,7 @@ also gives you a new address and an account with several signers can't move yet.
 
 | Answer | Proof |
 | --- | --- |
-| It is tested | [309 automated tests](docs/TESTING.md) and 5 browser tests on testnet. They run 93.5% of contract lines and 95.4% of the Rust library and command line. |
+| It is tested | [314 automated tests](docs/TESTING.md) and 5 browser tests on testnet. They run 93.5% of contract lines and 95.4% of the Rust library and command line. |
 | The main promise is tested on accounts nobody hand-picked | [96 generated accounts on each run](docs/TESTING.md#the-invariant-nothing-is-left-behind) |
 | The deployed code is this code | [Built and attested by GitHub](docs/VERIFY.md#verified-build). A build from this repo gives the same bytes. |
 | Two programs must agree | A [separate Rust checker](docs/RUST-SDK.md) recomputes what the JavaScript client did |

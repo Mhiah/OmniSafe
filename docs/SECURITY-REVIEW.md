@@ -40,7 +40,9 @@ into the safe and the owner would have had to send it.
 - **Fix:** the main key signs only if the approval is exactly the call asked
   for, with nothing under it (`safeAuthProblems` in
   [`scripts/lib/omnisafe.mjs`](../scripts/lib/omnisafe.mjs)). Key changes get
-  the same check. The move always had one.
+  the same check. The move always had one. Added on 2026-12-29, after this
+  review: a swap may carry its one payment to the exchange, compared the same
+  way ([a swap from the safe](RESULTS.md#a-swap-from-the-safe)).
 - **Test:** ten variations, each refused before any signing, in
   [`scripts/test/network.test.mjs`](../scripts/test/network.test.mjs).
 

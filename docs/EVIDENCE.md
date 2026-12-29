@@ -49,6 +49,8 @@ fails if a link or a test named on this page stops existing.
 | The backup key recovers a lost main key after a wait | [Start](https://stellar.expert/explorer/testnet/tx/1cc2041e045c8028cdd9ce89a715889e282790682a955c5aa1d4e13db05f9555), [finish](https://stellar.expert/explorer/testnet/tx/44727dbe90a1a2729403c8737d5821e7562dc4d492a90d828ae92b6a065d9237) on testnet | `npm run demo` |
 | The main key can stop a recovery | [Stopped on testnet](https://stellar.expert/explorer/testnet/tx/9fc4a1280212a70b4195e50f6de97ade6d69939e3def041be95371d727f8b03e), [`main_key_can_cancel_a_recovery_and_old_signatures_stop_working`](../contracts/safe/src/test.rs) | `npm run demo` |
 | A hostile token can't use a send to take the safe's other money | [Finding 1](SECURITY-REVIEW.md#1-a-hostile-token-could-empty-the-safe-when-sent), [`the safe signs exactly the call asked for`](../scripts/test/network.test.mjs) | `npm test` |
+| **V** The safe can swap on another app's contract | [Transaction](https://stellar.expert/explorer/testnet/tx/919f9b27413863dfbf9277c5e5fabd25c9d8bcef38d7514abfbc09b801483ce7), [results](RESULTS.md#a-swap-from-the-safe), [saved run](evidence/safe-swap.json). By script, not in the web app. | `node scripts/prove-swap.mjs` |
+| An exchange that asks for more than the swap is refused before signing | [`a swap that asks the safe for anything more, or anything else, is refused before any signing`](../scripts/test/swap.test.mjs) | `npm test` |
 | A move uses 2.6% of the CPU limit | [`migrate_cost_fits_network_limits`](../contracts/mover/src/test.rs) | `cargo test cost -- --nocapture` |
 
 ## The deployed code
