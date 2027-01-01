@@ -54,6 +54,12 @@ In all, the 25 runs made 2,078 requests and no connection dropped.
 
 ## Why the fees are so high
 
+**They have dropped since.** On 2027-01-01 a move with 2 classic tokens and 1
+Soroban-only token cost 0.34 test XLM ([99e62f…](https://stellar.expert/explorer/testnet/tx/99e62f5d18068c28bc1f0dcfd99c8acd8f25dfac7492c0c6daccedc8acb03a3a)) and a move with only XLM cost
+0.25 ([64a196…](https://stellar.expert/explorer/testnet/tx/64a196784639893f505e0ab58debfeb9484c5a41deb61e282e20231f6c7f953f)). Testnet's storage target
+is now 13 GB and it holds 9.35 GB, so it is back under its target. The rest of
+this section is about 2026-12-22.
+
 The same kind of move cost 0.76 XLM on 2026-12-17. The contracts are the same.
 What changed is testnet's price for storage.
 

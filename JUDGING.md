@@ -59,10 +59,11 @@ None of them needs a key, a wallet or an account of yours.
 
 **Weak spots:** one of the 25 moves stopped before signing because testnet's
 server was busy. Testnet's storage price
-[jumped on 22 December](docs/BENCHMARKS.md#why-the-fees-are-so-high), so a move
-there now costs far more test XLM than the 0.16 XLM it cost on mainnet. If it
-keeps rising, moves from your own wallet will be refused with the reason. The
-test account [has a way around that](docs/BENCHMARKS.md#keeping-it-working-if-fees-rise).
+[jumped on 22 December](docs/BENCHMARKS.md#why-the-fees-are-so-high) and a
+three-token move cost 161 test XLM. The price has dropped since: the same kind of
+move cost 0.34 test XLM on 1 January. If it jumps much higher than it did then,
+a move from your own wallet can be refused with the reason. The test account
+[has a way around that](docs/BENCHMARKS.md#keeping-it-working-if-fees-rise).
 
 ## Innovation (25 points)
 

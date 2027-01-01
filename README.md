@@ -244,7 +244,7 @@ is audited and ours is not
 | Formal proof | Not done: no Soroban tool we found can model the ML-DSA check | [Why](docs/TESTING.md#formal-verification-not-done-and-why) |
 | Verified build | GitHub built and attested the deployed Wasm. A build from this repo gives the same bytes. | [Verified build](docs/VERIFY.md#verified-build) |
 | Repeated moves | 24 of 25 worked on testnet, holding up to 12 tokens, in about 20 to 25 seconds each. Nothing was left behind. The other stopped before signing because testnet's server was busy. | [Benchmarks](docs/BENCHMARKS.md) |
-| Cost | Full move 0.76 XLM on 17 December and 2.6% of the CPU limit. On 22 December testnet's storage price jumped and the same move cost 161 test XLM. | [Why](docs/BENCHMARKS.md#why-the-fees-are-so-high) |
+| Cost | Full move 0.76 XLM on 17 December and 2.6% of the CPU limit. On 22 December testnet's storage price jumped and the same move cost 161 test XLM. On 1 January it cost 0.34. | [Why](docs/BENCHMARKS.md#why-the-fees-are-so-high) |
 
 ## How to run
 
